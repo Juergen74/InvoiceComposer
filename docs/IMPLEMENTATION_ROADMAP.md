@@ -406,7 +406,7 @@ full records are `M6_PAGINATION.md` and `M6_GUI_FRAMEWORK.md`.
   page 1 (never an empty table there). One `LaidOutDocument` with every
   page for PDF and preview. No carried-forward subtotals (later option:
   per-position values from InvoiceTool, displayed only).
-- **Theme format** (still v1, additive): `pages` and `multi_page_only` on
+- **Theme format** (v1; no backwards compatibility needed before release): `pages` and `multi_page_only` on
   elements, `following` and header `repeat`/`background`/`gap_after` on the
   table, `page.flow_bottom`, `{page.number}`/`{page.count}` outside the
   flow; the loader rejects page numbers and cross-flow anchors in the flow.

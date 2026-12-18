@@ -41,10 +41,12 @@ InvoiceDocument + theme
 
 Out of scope, not started: the designer (M7), InvoiceTool integration (M8).
 
-## 2. Theme format additions (still `format_version` 1)
+## 2. Theme format additions (`format_version` 1)
 
-Every M5 theme loads unchanged and lays out exactly as before as long as it
-fits one page; the additions are optional. `docs/theme.schema.json` has
+The new fields are optional because their defaults are what most elements
+need, which keeps themes short. Backwards compatibility is not a goal
+before the first release (Jonny, 2026-12-18): the format may still change
+in breaking ways where that makes it clearer. `docs/theme.schema.json` has
 them all.
 
 | Field | Where | Meaning |
