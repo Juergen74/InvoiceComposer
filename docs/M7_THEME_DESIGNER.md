@@ -184,7 +184,7 @@ The M6 spike (`spikes/studio-egui/`) is deleted.
 ## 9. To try on the Mac
 
 ```sh
-cd ~/Development/Claude/InvoiceComposer && git fetch && git checkout <PR branch>
+cd ~/Development/Claude/InvoiceComposer && git fetch && git checkout claude/project-thread-o8luzn
 cargo run --release -p composer-studio -- themes/layart \
     --font-dir ../InvoiceTool/resources/fonts
 ```
