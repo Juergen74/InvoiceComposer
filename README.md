@@ -1,0 +1,54 @@
+# InvoiceComposer
+
+Composes invoices from structured data and a portable theme, and renders them
+to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
+layout. Its first client is InvoiceTool.
+
+**Status: milestone M1** — workspace, crate boundaries, public facade
+skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
+validation, display-list data types, demo fixtures, CI and dependency checks.
+Nothing renders yet: layout, PDF and preview functions return a typed
+"not implemented" error naming their milestone. See
+[`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `crates/invoicecomposer` | Public facade, the only stable API |
+| `crates/composer-core` | Integration model, display list; theme and layout from M5 |
+| `crates/composer-pdf` | Display list → PDF/A-3b (from M3) |
+| `crates/composer-raster` | Display list → RGBA pixels, hit testing (from M4) |
+| `tools/layer-check` | Asserts the allowed crate edges and module directions |
+| `demo/` | Demonstration invoices (JSON); `demo/invalid/` holds rejected inputs |
+| `docs/` | Architecture, integration contract, roadmap, decisions |
+
+`composer-pdf` and `composer-raster` never depend on each other, and no library
+crate depends on a GUI crate. `tools/layer-check` and `deny.toml` enforce this.
+
+## Calculation contract
+
+InvoiceTool supplies final, already calculated and rounded display amounts.
+InvoiceComposer never performs monetary arithmetic and never rounds:
+`invoicecomposer::Decimal` is a validated decimal string with no arithmetic
+operations, which compile-fail tests guard. VAT rows are rendered exactly as
+supplied, one per (tax category, rate). See
+[`docs/INTEGRATION.md`](docs/INTEGRATION.md) §4.3.
+
+## Development
+
+Rust 1.95 or newer (edition 2024).
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --all-targets --locked
+cargo test --workspace --doc --locked     # includes the Decimal compile-fail tests
+cargo run -p layer-check --locked
+cargo deny --locked check                 # needs cargo-deny 0.22
+```
+
+The demo fixtures must stay in canonical JSON form (they are compared byte for
+byte). After an intended model change, rewrite them with
+`INVOICECOMPOSER_BLESS=1 cargo test -p invoicecomposer --test fixtures` and
+review the diff.

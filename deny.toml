@@ -1,0 +1,53 @@
+# cargo-deny configuration. Run: cargo deny --locked check
+# The same edges are asserted by tools/layer-check (docs/ARCHITECTURE.md section 3);
+# cargo-deny also sees transitive dependencies.
+# tools/layer-check/tests/cargo_deny.rs proves that forbidden edges are rejected.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+    # Each workspace crate may be used only by the crates listed as wrappers.
+    # composer-pdf and composer-raster never depend on each other.
+    { name = "composer-pdf", wrappers = ["invoicecomposer"] },
+    { name = "composer-raster", wrappers = ["invoicecomposer"] },
+    { name = "composer-core", wrappers = ["composer-pdf", "composer-raster", "invoicecomposer"] },
+
+    # External crates of M1: serde and serde_json only, in composer-core
+    # (and serde_json in the layer-check tool).
+    { name = "serde", wrappers = ["composer-core"] },
+    { name = "serde_json", wrappers = ["composer-core", "layer-check"] },
+
+    # No GUI crate anywhere until the designer application (composer-studio,
+    # M7) exists; it will then be the only wrapper allowed.
+    { name = "eframe" },
+    { name = "egui" },
+    { name = "iced" },
+    { name = "slint" },
+    { name = "gtk4" },
+    { name = "tauri" },
+    { name = "winit" },
+    { name = "wgpu" },
+    { name = "softbuffer" },
+
+    # Not in the product: PDFium (docs/TECHNOLOGY_ASSESSMENT.md) and a decimal
+    # arithmetic library (amounts are strings; InvoiceComposer never calculates).
+    { name = "pdfium-render" },
+    { name = "rust_decimal" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

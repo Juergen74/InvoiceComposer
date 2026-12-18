@@ -1,0 +1,17 @@
+[package]
+name = "invoicecomposer"
+description = "Turns invoice data and a theme into PDF/A-3b invoices and pixel previews. The only stable API of InvoiceComposer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+composer-core.workspace = true
+composer-pdf.workspace = true
+composer-raster.workspace = true
+
+[lints]
+workspace = true

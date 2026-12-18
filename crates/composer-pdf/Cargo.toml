@@ -1,0 +1,15 @@
+[package]
+name = "composer-pdf"
+description = "InvoiceComposer PDF/A-3b writer for the display list (implemented from M3). No stability promise; use the invoicecomposer facade."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+composer-core.workspace = true
+
+[lints]
+workspace = true

@@ -1,6 +1,6 @@
 # InvoiceComposer — Project Overview
 
-Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`). Nothing here is implemented yet.
+Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`). M1 (workspace, integration model, display-list types) is implemented; nothing renders yet.
 
 ## 1. Purpose
 

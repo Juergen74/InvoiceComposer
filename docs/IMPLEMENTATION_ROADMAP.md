@@ -1,6 +1,7 @@
 # InvoiceComposer — Implementation Roadmap
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
+**M1 accepted** (2026-12-18; see "M1 implementation notes").
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -84,6 +85,38 @@ Acceptance:
 - A test proves `Decimal` exposes no arithmetic and no rounding (compile-fail
   test).
 - Dependencies: serde, serde_json only.
+
+### M1 implementation notes
+
+Choices made while implementing M1, for review:
+
+- **Facade signatures.** `render_page` and `hit_test` return `Result` (typed
+  `RasterError`) instead of a bare value, so the M1 stubs can report
+  "not implemented" without panicking; later they report an invalid page
+  index the same way. `layout` and `compose_pdf` validate the document first.
+  `Theme` exists as a type, but `Theme::load` returns
+  `ThemeError::NotImplemented` until M5, so no theme can be created yet.
+  Added `parse_document`, `document_to_json` and `validate_document`.
+- **Display-list geometry** is stored as whole micrometres (`Length`, `i32`),
+  the 1/1000 mm grid of `ARCHITECTURE.md` §6.1, so guarantee G2 holds by
+  construction. M1 has the `Rect` and `Line` primitives only; `GlyphRun` (M2),
+  `Path` and `Image` are added as variants of the non-exhaustive `Primitive`.
+  Font and image sets join `LaidOutDocument` with them.
+- **JSON form.** Decimals, dates and codes are JSON strings; a JSON number
+  where a decimal is expected is rejected, so no amount ever passes through
+  floating point. Tax categories are their UNTDID 5305 code (`"S"`, `"AE"`,
+  unknown codes verbatim). Unknown fields are rejected. The canonical text is
+  `serde_json`'s pretty form plus a final newline; absent optional values and
+  empty optional lists are omitted.
+- **Validation** beyond §4.4 of `INTEGRATION.md`, all structural: a service
+  period must not end before it starts; custom field keys must be usable as
+  `custom.<key>` bindings (`a-z`, `0-9`, `_`) and unique; texts may contain
+  no control characters other than newline and tab. VAT rates are compared
+  for duplicates without trailing fractional zeros (`19` = `19.00`); this
+  drops zeros and never rounds.
+- **Decimal** syntax is `-?[0-9]+(\.[0-9]+)?` without superfluous leading
+  zeros, at most 64 characters; the scale is kept exactly.
+- **Licence.** MIT, as StrictPDF and StrictInvoice (decided in the M1 review).
 
 ## M2 — Fonts and text
 

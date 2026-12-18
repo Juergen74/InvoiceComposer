@@ -1,0 +1,215 @@
+{
+  "model": "invoicecomposer-invoice",
+  "model_version": 1,
+  "kind": "invoice",
+  "language": "de",
+  "title": "Rechnung",
+  "issuer": {
+    "name": "Musterfirma Design GmbH",
+    "contact_person": "Erika Mustermann",
+    "address": {
+      "lines": [
+        "Hauptstraße 12"
+      ],
+      "postal_code": "12345",
+      "city": "Musterstadt",
+      "country_code": "DE"
+    },
+    "contacts": {
+      "phone": "+49 123 456789-0",
+      "email": "info@musterfirma.example",
+      "website": "www.musterfirma.example"
+    },
+    "tax_ids": [
+      {
+        "kind": "tax_number",
+        "value": "12/345/67890"
+      },
+      {
+        "kind": "vat_id",
+        "value": "DE123456789"
+      }
+    ],
+    "bank_accounts": [
+      {
+        "bank_name": "Musterbank Musterstadt",
+        "account_holder": "Musterfirma Design GmbH",
+        "iban": "DE02 1203 0000 0000 2020 51",
+        "bic": "BYLADEM1001"
+      }
+    ]
+  },
+  "recipient": {
+    "name": "Beispiel Handels-AG",
+    "contact_person": "Max Beispiel",
+    "address": {
+      "lines": [
+        "Industriestraße 5",
+        "Gebäude B"
+      ],
+      "postal_code": "54321",
+      "city": "Beispielstadt",
+      "country_code": "DE"
+    }
+  },
+  "info": {
+    "number": "26120009",
+    "date": "2026-12-18",
+    "currency": "EUR",
+    "place": "Musterstadt"
+  },
+  "positions": [
+    {
+      "number": "1",
+      "description": [
+        {
+          "text": "Beratungsleistung Corporate Design"
+        }
+      ],
+      "quantity": "4",
+      "unit": "Stunden",
+      "unit_price": "95.00",
+      "vat_rate": "19",
+      "tax_category": "S",
+      "net_amount": "380.00"
+    },
+    {
+      "number": "2",
+      "description": [
+        {
+          "text": "Fachliteratur"
+        }
+      ],
+      "quantity": "3",
+      "unit": "Stück",
+      "unit_price": "29.80",
+      "vat_rate": "7",
+      "tax_category": "S",
+      "net_amount": "89.40"
+    },
+    {
+      "number": "3",
+      "description": [
+        {
+          "text": "Schulung Typografie (Bildungsleistung)"
+        }
+      ],
+      "quantity": "1",
+      "unit": "Tag",
+      "unit_price": "780.00",
+      "vat_rate": "0",
+      "tax_category": "E",
+      "tax_exemption_reason": "Steuerfrei nach § 4 Nr. 21 UStG",
+      "net_amount": "780.00"
+    },
+    {
+      "number": "4",
+      "description": [
+        {
+          "text": "Musterdrucke für Messestand (Lieferung in die EU)"
+        }
+      ],
+      "quantity": "200",
+      "unit": "Stück",
+      "unit_price": "1.25",
+      "vat_rate": "0",
+      "tax_category": "K",
+      "tax_exemption_reason": "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)",
+      "net_amount": "250.00"
+    },
+    {
+      "number": "5",
+      "description": [
+        {
+          "text": "Ausstellungsfläche Drittland"
+        }
+      ],
+      "quantity": "1",
+      "unit": "Pauschal",
+      "unit_price": "300.00",
+      "vat_rate": "0",
+      "tax_category": "O",
+      "tax_exemption_reason": "Nicht im Inland steuerbare Leistung",
+      "net_amount": "300.00"
+    },
+    {
+      "number": "6",
+      "description": [
+        {
+          "text": "Datenträger"
+        }
+      ],
+      "quantity": "2",
+      "unit": "Stück",
+      "unit_price": "4.50",
+      "vat_rate": "0",
+      "tax_category": "Z",
+      "net_amount": "9.00"
+    },
+    {
+      "number": "7",
+      "description": [
+        {
+          "text": "Nachbearbeitung Bildmaterial"
+        }
+      ],
+      "quantity": "1.25",
+      "unit": "Stunden",
+      "unit_price": "85.00",
+      "vat_rate": "19",
+      "tax_category": "S",
+      "net_amount": "106.25"
+    }
+  ],
+  "totals": {
+    "net_total": "1914.65",
+    "vat": [
+      {
+        "tax_category": "S",
+        "rate": "19",
+        "taxable_amount": "486.25",
+        "vat_amount": "92.39"
+      },
+      {
+        "tax_category": "S",
+        "rate": "7",
+        "taxable_amount": "89.40",
+        "vat_amount": "6.26"
+      },
+      {
+        "tax_category": "E",
+        "rate": "0",
+        "taxable_amount": "780.00",
+        "vat_amount": "0.00",
+        "exemption_reason": "Steuerfrei nach § 4 Nr. 21 UStG"
+      },
+      {
+        "tax_category": "K",
+        "rate": "0",
+        "taxable_amount": "250.00",
+        "vat_amount": "0.00",
+        "exemption_reason": "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)"
+      },
+      {
+        "tax_category": "O",
+        "rate": "0",
+        "taxable_amount": "300.00",
+        "vat_amount": "0.00",
+        "exemption_reason": "Nicht im Inland steuerbare Leistung"
+      },
+      {
+        "tax_category": "Z",
+        "rate": "0",
+        "taxable_amount": "9.00",
+        "vat_amount": "0.00"
+      }
+    ],
+    "gross_total": "2013.30",
+    "amount_due": "2013.30"
+  },
+  "payment": {
+    "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an.",
+    "means_code": "58"
+  }
+}
