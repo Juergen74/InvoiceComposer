@@ -126,7 +126,8 @@ pub fn validate_document(document: &InvoiceDocument) -> Result<(), DocumentError
     composer_core::model::v1::validate(document)
 }
 
-/// Validates the document and lays it out with the theme (one page).
+/// Validates the document and lays it out with the theme, on as many pages
+/// as it needs.
 /// Warnings are dropped; see [`layout_with_warnings`].
 pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError> {
     Ok(layout_with_warnings(document, theme)?.0)

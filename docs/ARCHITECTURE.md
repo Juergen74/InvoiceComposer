@@ -658,4 +658,4 @@ All questions were decided in the M0 review; the full record with rationale is
 | Q8 | Designer location | Independent app; InvoiceTool consumes the library and rendering API, never a second designer implementation |
 | Q9 | Non-Latin scripts / RTL | Shaping without bidi; RTL rejected; limitation documented (§6.3) |
 | Q10 | Factur-X self-check | InvoiceTool keeps its structural check as an independent check |
-| Q11 | GUI framework | Decided at M6; no GUI dependencies before; egui is a candidate |
+| Q11 | GUI framework | Decided at M6; no GUI dependencies before; egui is a candidate. M6 proposes egui/eframe (`M6_GUI_FRAMEWORK.md`) |

@@ -44,6 +44,8 @@ pub(crate) struct Values<'a> {
     pub(crate) document: &'a InvoiceDocument,
     pub(crate) formats: &'a Formats,
     pub(crate) labels: &'a std::collections::BTreeMap<String, Template>,
+    /// The page being laid out and the page count, once known.
+    pub(crate) page: Option<(usize, usize)>,
 }
 
 impl Values<'_> {
@@ -170,6 +172,24 @@ impl Values<'_> {
                     .unwrap_or_default();
                 (plain(text), format!("custom_fields.{key}"))
             }
+            // Outside the flow only (checked when the theme is loaded); the
+            // flow is laid out before the page count is known.
+            Field::PageNumber => (
+                plain(
+                    self.page
+                        .map(|(number, _)| number.to_string())
+                        .unwrap_or_default(),
+                ),
+                "page.number".into(),
+            ),
+            Field::PageCount => (
+                plain(
+                    self.page
+                        .map(|(_, count)| count.to_string())
+                        .unwrap_or_default(),
+                ),
+                "page.count".into(),
+            ),
             Field::Position(position_field) => {
                 let Row::Position(index, position) = row else {
                     return Ok((Vec::new(), String::new()));

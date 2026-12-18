@@ -1,0 +1,21 @@
+# M6 spike for the GUI framework decision (docs/M6_GUI_FRAMEWORK.md): the
+# designer's core loop in egui/eframe. Outside the workspace on purpose,
+# like fuzz/: it is never part of the product build, and its dependencies
+# are not part of layer-check or cargo deny until M7 creates
+# apps/composer-studio.
+[package]
+name = "studio-egui-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[dependencies]
+invoicecomposer = { path = "../../crates/invoicecomposer" }
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+
+[lints.rust]
+unsafe_code = "forbid"

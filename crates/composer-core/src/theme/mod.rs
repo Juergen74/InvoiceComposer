@@ -142,6 +142,8 @@ impl Theme {
 pub(crate) struct PageSize {
     pub(crate) width: Length,
     pub(crate) height: Length,
+    /// Lowest edge of the elements on the last page (`Pages::Last`).
+    pub(crate) flow_bottom: Length,
 }
 
 /// A named font role: the regular and the bold face.
@@ -274,7 +276,29 @@ pub(crate) struct Element {
     pub(crate) id: String,
     pub(crate) frame: Frame,
     pub(crate) anchor: Option<Anchor>,
+    /// The pages the element is on. The positions table is on every page
+    /// that has rows ([`Pages::Flow`]); the totals are on the last page.
+    pub(crate) pages: Pages,
+    /// Only when the document has more than one page (page numbers).
+    pub(crate) multi_page_only: bool,
     pub(crate) kind: ElementKind,
+}
+
+/// The pages an element is on (`docs/M6_PAGINATION.md`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pages {
+    /// The first page only (the default).
+    First,
+    /// Every page but the first.
+    Following,
+    /// Every page.
+    All,
+    /// The end of the document: below the last row of the positions table,
+    /// on the page where the table ends, or on a page of its own. Laid out
+    /// as one group with the other `Last` elements; may grow beyond its `h`.
+    Last,
+    /// The positions table: on every page it has rows on.
+    Flow,
 }
 
 /// What an element shows.
@@ -396,6 +420,8 @@ pub(crate) struct Table {
     pub(crate) row_min_height: Length,
     pub(crate) row_gap: Length,
     pub(crate) header: Option<TableHeader>,
+    /// `y` and `h` of the table on following pages (same `x` and `w`).
+    pub(crate) following: (Length, Length),
     pub(crate) columns: Vec<TableColumn>,
 }
 
@@ -406,6 +432,10 @@ pub(crate) struct TableHeader {
     pub(crate) height: Length,
     /// One template per column (same order as the columns), or none.
     pub(crate) cells: Vec<Option<Template>>,
+    /// Repeated on every page the table continues on.
+    pub(crate) repeat: bool,
+    pub(crate) background: Option<Color>,
+    pub(crate) gap_after: Length,
 }
 
 /// One column of the positions table.

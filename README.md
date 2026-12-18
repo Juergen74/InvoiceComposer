@@ -4,7 +4,7 @@ Composes invoices from structured data and a portable theme, and renders them
 to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
 layout. Its first client is InvoiceTool.
 
-**Status: milestone M5** — workspace, crate boundaries, public facade
+**Status: milestone M6** — workspace, crate boundaries, public facade
 skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
 validation, display-list data types, demo fixtures, CI and dependency checks
 (M1); fonts and text: font loading with the embedding-rights check, shaping,
@@ -19,8 +19,11 @@ testing, within the calibrated pixel tolerance G3 on every platform (M4, see
 (`theme.json` v1 with fonts, PNG and SVG assets, validated when loaded) and
 the single-page layout engine that turns a document and a theme into that
 display list, with InvoiceTool's invoice recreated as the LayArt theme (M5,
-see [`docs/M5_LAYOUT_ENGINE.md`](docs/M5_LAYOUT_ENGINE.md)). Pagination
-follows in M6. See
+see [`docs/M5_LAYOUT_ENGINE.md`](docs/M5_LAYOUT_ENGINE.md)); pagination
+over as many pages as an invoice needs, the bundled Classic and Modern
+themes and demo invoices with 1 to 60 positions (M6, see
+[`docs/M6_PAGINATION.md`](docs/M6_PAGINATION.md); the designer's GUI
+framework: [`docs/M6_GUI_FRAMEWORK.md`](docs/M6_GUI_FRAMEWORK.md)). See
 [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md).
 
 ## Layout
@@ -31,8 +34,11 @@ follows in M6. See
 | `crates/composer-core` | Integration model, fonts and text, PNG decoding, themes (incl. SVG import), layout, display list |
 | `crates/composer-pdf` | Display list → PDF/A-3b with the Factur-X attachment (pdf-writer) |
 | `crates/composer-raster` | Display list → RGBA pixels, overlays, hit testing (tiny-skia) |
-| `testdata/` | Display lists and the LayArt theme set-up shared by the tests |
+| `testdata/` | Display lists, the bundled themes' set-up and display-list dumps shared by the tests |
+| `themes/classic` | The bundled generic theme (Source Sans 3, OFL, included; placeholder logo) |
+| `themes/modern` | The bundled alternative theme (Lato, OFL, included; placeholder logo) |
 | `themes/layart` | InvoiceTool's invoice as a theme (Rotis supplied by the user, see `fonts/README.md`) |
+| `spikes/studio-egui` | M6 spike for the designer's GUI framework (outside the workspace, not built by CI) |
 | `fuzz/` | Fuzz targets for the theme parser and SVG import (cargo-fuzz, nightly) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
 | `demo/` | Demonstration invoices (JSON); `demo/invalid/` holds rejected inputs |
@@ -71,14 +77,18 @@ review the diff.
 The line breaks of the demo texts are compared with
 `crates/composer-core/tests/expected/wrap.txt`; after an intended change,
 rewrite it with `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test wrap`
-and review the diff. The LayArt theme's display lists and PDFs are compared
-the same way (`--test layart` in `composer-core` and `composer-pdf`).
+and review the diff. The display lists of every demo with every bundled theme
+(`--test pagination` in `composer-core`) and the golden PDFs (`--test layart`
+and `--test pages` in `composer-pdf`) are compared the same way.
 
 Compose an invoice from the command line:
 
 ```sh
 cargo run -p invoicecomposer --example compose -- themes/layart demo/domestic.json \
     out.pdf --font-dir ../InvoiceTool/resources/fonts --preview out.ppm
+# A bundled theme needs no font folder; several pages give out-p1.ppm, out-p2.ppm, …
+cargo run -p invoicecomposer --example compose -- themes/classic demo/sixty-positions.json \
+    out.pdf --preview out.ppm
 ```
 
 ## Fonts

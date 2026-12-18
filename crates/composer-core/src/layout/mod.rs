@@ -13,25 +13,28 @@
 //! supplied); fall back to another font; draw outside the page. Overflow is
 //! an error that names the element and both heights.
 //!
-//! M5 lays out one page. The positions table must fit its element; a table
-//! that does not is an overflow error until pagination arrives in M6.
+//! M6 paginates (module `pages`): the positions table continues over following
+//! pages, and the end of the document (totals, closing text, payment
+//! information) follows its last row. Elements outside that flow are fixed
+//! and still overflow with an error.
 
 mod format;
+mod pages;
 pub mod text;
 mod values;
 
 use std::fmt;
 
 use crate::display::{
-    DocumentMetadata, Fill, FillRule, FontSet, Item, LaidOutDocument, Length, Page, PathSegment,
-    Point, Primitive, Rect, Rgb, Size, SourceTag, Stroke,
+    DocumentMetadata, Fill, FillRule, FontSet, Item, LaidOutDocument, Length, PathSegment, Point,
+    Primitive, Rect, Rgb, Size, SourceTag, Stroke,
 };
 use crate::model::v1::InvoiceDocument;
 use crate::text::{Alignment, FontPair, FontSize, Span, TextBlock, TextError, TextWarning, wrap};
 use crate::theme::template::Template;
 use crate::theme::{
     Align, Asset, Color, Columns, Element, ElementKind, Entry, Fit, Formats, Frame, RichSource,
-    Table, TextContent, TextStyle, Theme, Totals, TotalsRow,
+    TextContent, TextStyle, Theme, Totals, TotalsRow,
 };
 use format::FormatError;
 use text::{TextPlacement, text_items};
@@ -171,7 +174,8 @@ impl fmt::Display for LayoutError {
 
 impl std::error::Error for LayoutError {}
 
-/// Lays out a document with a theme: one page in M5.
+/// Lays out a document with a theme, on as many pages as it needs
+/// (`docs/M6_PAGINATION.md`).
 pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<Layout, LayoutError> {
     let language = document.language.as_str();
     let key = pick_language(theme, language).ok_or_else(|| LayoutError::Language {
@@ -184,37 +188,27 @@ pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<Layout, Layou
             available: theme.labels.keys().cloned().collect(),
         });
     };
-    let page_size = Size::new(theme.page.width, theme.page.height);
     let mut engine = Engine {
         theme,
         values: Values {
             document,
             formats,
             labels,
+            page: None,
         },
         formats,
         fonts: FontSet::default(),
         images: crate::display::ImageSet::default(),
         items: Vec::new(),
         warnings: Vec::new(),
-        bottoms: Vec::with_capacity(theme.elements.len()),
+        grow: false,
     };
-    for element in &theme.elements {
-        let bottom = engine.element(element)?;
-        if bottom > theme.page.height.um() {
-            return Err(LayoutError::Overflow {
-                element: element.id.clone(),
-                required: Length::from_um(bottom),
-                available: theme.page.height,
-            });
-        }
-        engine.bottoms.push(bottom);
-    }
-    let mut page = Page::new(page_size);
-    page.items = engine.items;
-    let mut laid_out = LaidOutDocument::new(vec![page]);
-    laid_out.fonts = engine.fonts;
-    laid_out.images = engine.images;
+    let pages = engine.paginate()?;
+    let mut laid_out = LaidOutDocument::new(pages);
+    let (fonts, images) =
+        pages::canonical_resources(&mut laid_out.pages, &engine.fonts, &engine.images);
+    laid_out.fonts = fonts;
+    laid_out.images = images;
     laid_out.metadata = DocumentMetadata {
         title: Some(format!("{} {}", document.title, document.info.number)),
         author: Some(document.issuer.name.clone()).filter(|name| !name.trim().is_empty()),
@@ -253,8 +247,9 @@ struct Engine<'a> {
     images: crate::display::ImageSet,
     items: Vec<Item>,
     warnings: Vec<LayoutWarning>,
-    /// Bottom edge of each element laid out so far, in micrometres.
-    bottoms: Vec<i32>,
+    /// Laying out the end of the document (`pages: "last"`): content may
+    /// grow beyond the frame's height; the pagination checks the room.
+    grow: bool,
 }
 
 /// Set text, ready to be placed.
@@ -442,17 +437,21 @@ impl<'a> Engine<'a> {
         }
     }
 
-    /// Lays out one element; returns its bottom edge.
-    fn element(&mut self, element: &Element) -> Result<i32, LayoutError> {
-        let mut frame = element.frame;
-        if let Some(anchor) = element.anchor {
-            let below = self.bottoms.get(anchor.below).copied().unwrap_or(0);
-            let y = below.saturating_add(anchor.gap.um());
-            if y > frame.y.um() {
-                frame.y = um(y);
-            }
-        }
+    /// Lays out one element in `frame` (its frame, moved by its anchor);
+    /// returns its bottom edge: the frame's. While [`Self::grow`] is set
+    /// (the end of the document), text may need more height than the frame
+    /// has, and the bottom of an element with text is that of its content,
+    /// as for the totals in M5: what follows it follows the text.
+    fn element(&mut self, element: &Element, frame: Frame) -> Result<i32, LayoutError> {
         let bottom = frame.y.um().saturating_add(frame.h.um());
+        let grow = self.grow;
+        let grown = |used: i32| {
+            if grow {
+                frame.y.um().saturating_add(used)
+            } else {
+                bottom
+            }
+        };
         match &element.kind {
             ElementKind::Text {
                 style,
@@ -461,15 +460,13 @@ impl<'a> Engine<'a> {
                 min_size,
             } => {
                 let (runs, path) = self.text_content(content, &element.id)?;
-                match min_size {
+                let used = match min_size {
                     None => self.text_box(element, frame, &runs, *style, *align, path)?,
-                    Some(min_size) => {
-                        self.shrinking_text_box(
-                            element, frame, &runs, *style, *align, *min_size, path,
-                        )?;
-                    }
-                }
-                Ok(bottom)
+                    Some(min_size) => self.shrinking_text_box(
+                        element, frame, &runs, *style, *align, *min_size, path,
+                    )?,
+                };
+                Ok(grown(used))
             }
             ElementKind::Address {
                 style,
@@ -507,8 +504,8 @@ impl<'a> Engine<'a> {
                 );
                 let runs = vec![(lines.join("\n"), false)];
                 let path = Some(format!("{}.address", role.name()));
-                self.text_box(element, frame, &runs, *style, *align, path)?;
-                Ok(bottom)
+                let used = self.text_box(element, frame, &runs, *style, *align, path)?;
+                Ok(grown(used))
             }
             ElementKind::Fields {
                 style,
@@ -516,8 +513,8 @@ impl<'a> Engine<'a> {
                 gap,
                 rows,
             } => {
-                self.fields(element, frame, *style, *label_style, *gap, rows)?;
-                Ok(bottom)
+                let used = self.fields(element, frame, *style, *label_style, *gap, rows)?;
+                Ok(grown(used))
             }
             ElementKind::RichText {
                 style,
@@ -530,13 +527,14 @@ impl<'a> Engine<'a> {
                     RichSource::Closing => (&texts.closing, "closing"),
                     RichSource::Additional => (&texts.additional, "additional"),
                 };
+                let mut used = 0;
                 if let Some(text) = text {
                     let runs: Runs = text
                         .runs
                         .iter()
                         .map(|run| (run.text.clone(), run.bold))
                         .collect();
-                    self.text_box(
+                    used = self.text_box(
                         element,
                         frame,
                         &runs,
@@ -545,7 +543,7 @@ impl<'a> Engine<'a> {
                         Some(format!("texts.{name}")),
                     )?;
                 }
-                Ok(bottom)
+                Ok(grown(used))
             }
             ElementKind::Image { asset, fit } => {
                 self.image(element, frame, *asset, *fit);
@@ -579,10 +577,11 @@ impl<'a> Engine<'a> {
                 Ok(bottom)
             }
             ElementKind::Columns(columns) => {
-                self.columns(element, frame, columns)?;
-                Ok(bottom)
+                let used = self.columns(element, frame, columns)?;
+                Ok(grown(used))
             }
-            ElementKind::PositionsTable(table) => self.table(element, frame, table),
+            // Laid out by the pagination, row by row (`pages.rs`).
+            ElementKind::PositionsTable(_) => Ok(bottom),
             ElementKind::Totals(totals) => self.totals(element, frame, totals),
         }
     }
@@ -646,19 +645,23 @@ impl<'a> Engine<'a> {
         style: usize,
         align: Align,
         data_path: Option<String>,
-    ) -> Result<(), LayoutError> {
+    ) -> Result<i32, LayoutError> {
         if runs.iter().all(|(text, _)| text.is_empty()) {
-            return Ok(());
+            return Ok(0);
         }
         let style = self.style(style);
         let set = self.set(runs, style, frame.w.um(), align, &element.id)?;
         let required = fit_height(line_count(&set.block), style);
-        if required > frame.h.um() {
+        if required > frame.h.um() && !self.grow {
             return Err(Self::overflow(element, required, frame.h.um()));
         }
+        let frame = Frame {
+            h: um(required.max(frame.h.um())),
+            ..frame
+        };
         let source = self.tag(element, frame, data_path);
         self.place(&set, frame.x.um(), frame.y.um(), &source);
-        Ok(())
+        Ok(required)
     }
 
     /// Like [`Self::text_box`], but tries smaller sizes, in steps of
@@ -675,9 +678,9 @@ impl<'a> Engine<'a> {
         align: Align,
         min_size: FontSize,
         data_path: Option<String>,
-    ) -> Result<(), LayoutError> {
+    ) -> Result<i32, LayoutError> {
         if runs.iter().all(|(text, _)| text.is_empty()) {
-            return Ok(());
+            return Ok(0);
         }
         let base = self.style(style);
         let full = base.size.millipoints();
@@ -690,7 +693,7 @@ impl<'a> Engine<'a> {
             let warnings = self.warnings.len();
             let set = self.set(runs, &scaled, frame.w.um(), align, &element.id)?;
             let required = fit_height(line_count(&set.block), &scaled);
-            if required <= frame.h.um() {
+            if required <= frame.h.um() || self.grow {
                 if size < full {
                     self.warnings.push(LayoutWarning::Shrunk {
                         element: element.id.clone(),
@@ -703,7 +706,7 @@ impl<'a> Engine<'a> {
                     style: &scaled,
                 };
                 self.place(&set, frame.x.um(), frame.y.um(), &source);
-                return Ok(());
+                return Ok(required);
             }
             if size <= min_size.millipoints() {
                 return Err(Self::overflow(element, required, frame.h.um()));
@@ -722,7 +725,7 @@ impl<'a> Engine<'a> {
         label_style: usize,
         gap: Length,
         rows: &[(Template, Template)],
-    ) -> Result<(), LayoutError> {
+    ) -> Result<i32, LayoutError> {
         let value_style = self.style(style);
         let label_style = self.style(label_style);
         let mut shown = Vec::new();
@@ -749,6 +752,7 @@ impl<'a> Engine<'a> {
             return Err(Self::overflow(element, offset, frame.w.um()));
         }
         let mut y = frame.y.um();
+        let mut used = 0;
         for (label, value) in shown {
             let label_set = self.set(
                 &label.runs,
@@ -767,15 +771,16 @@ impl<'a> Engine<'a> {
             let lines = line_count(&value_set.block).max(line_count(&label_set.block));
             let height = lines * value_style.line_height.um();
             let needed = y + fit_height(lines, value_style) - frame.y.um();
-            if needed > frame.h.um() {
+            if needed > frame.h.um() && !self.grow {
                 return Err(Self::overflow(element, needed, frame.h.um()));
             }
+            used = needed;
             let source = self.tag(element, frame, value.data_path.clone());
             self.place(&label_set, frame.x.um(), y, &source);
             self.place(&value_set, frame.x.um() + offset, y, &source);
             y += height;
         }
-        Ok(())
+        Ok(used)
     }
 
     fn image(&mut self, element: &Element, frame: Frame, asset: usize, fit: Fit) {
@@ -867,7 +872,7 @@ impl<'a> Engine<'a> {
         element: &Element,
         frame: Frame,
         columns: &Columns,
-    ) -> Result<(), LayoutError> {
+    ) -> Result<i32, LayoutError> {
         let column_style = self.style(columns.style);
         struct Prepared<'s> {
             /// (label, value, style) or (text, style, wrap); `None` = empty.
@@ -985,6 +990,7 @@ impl<'a> Engine<'a> {
                 .collect::<Result<_, _>>()?
         };
         let line_height = column_style.line_height.um();
+        let mut max_used = 0;
         for ((column, prepared), left) in columns.columns.iter().zip(&prepared).zip(lefts) {
             let width = if columns.spread {
                 prepared.width
@@ -1027,95 +1033,12 @@ impl<'a> Engine<'a> {
                 slot += lines;
             }
             let used = column.y_offset.um() + slot * line_height;
-            if used > frame.h.um() {
+            if used > frame.h.um() && !self.grow {
                 return Err(Self::overflow(element, used, frame.h.um()));
             }
+            max_used = max_used.max(used);
         }
-        Ok(())
-    }
-
-    #[allow(clippy::too_many_lines)]
-    fn table(
-        &mut self,
-        element: &Element,
-        frame: Frame,
-        table: &Table,
-    ) -> Result<i32, LayoutError> {
-        let document = self.values.document;
-        let main = self.style(table.style);
-        let shared_baseline = baseline_offset(main);
-        let mut cursor = frame.y.um();
-        if let Some(header) = &table.header {
-            let style = self.style(header.style);
-            for (column, cell) in table.columns.iter().zip(&header.cells) {
-                let Some(cell) = cell else { continue };
-                let expanded = self.expand(cell, Row::None, &element.id)?;
-                let inner = column.w.um() - column.padding_left.um() - column.padding_right.um();
-                let set = self.set(&expanded.runs, style, inner, column.align, &element.id)?;
-                let source = self.tag(element, frame, None);
-                self.place(
-                    &set,
-                    frame.x.um() + column.x.um() + column.padding_left.um(),
-                    cursor,
-                    &source,
-                );
-            }
-            cursor += header.height.um();
-        }
-        let mut content_bottom = cursor;
-        for (index, position) in document.positions.iter().enumerate() {
-            let row_top = cursor;
-            let mut row_bottom = row_top;
-            for column in &table.columns {
-                let inner = column.w.um() - column.padding_left.um() - column.padding_right.um();
-                let x = frame.x.um() + column.x.um() + column.padding_left.um();
-                let mut previous_bottom: Option<i32> = None;
-                for block in &column.blocks {
-                    let expanded =
-                        self.expand(&block.text, Row::Position(index, position), &element.id)?;
-                    if expanded.is_hidden() {
-                        continue;
-                    }
-                    let style = self.style(block.style);
-                    let set = self.set(&expanded.runs, style, inner, column.align, &element.id)?;
-                    let source = self.tag(element, frame, expanded.data_path.clone());
-                    let top = match previous_bottom {
-                        Some(bottom) => bottom + block.gap_before.um(),
-                        None => row_top,
-                    };
-                    // The first block of every column shares the main style's
-                    // first baseline; later blocks hang below the block above.
-                    let baseline = if previous_bottom.is_none() {
-                        shared_baseline.or(baseline_offset(style))
-                    } else {
-                        baseline_offset(style)
-                    };
-                    let mut placement = TextPlacement::new(
-                        Point::new(um(x), um(top)),
-                        style.size,
-                        style.line_height,
-                        rgb(style.color),
-                    );
-                    if let Some(offset) = baseline {
-                        placement = placement.with_first_baseline(offset);
-                    }
-                    let pair = self.pair(style);
-                    let items = text_items(&set.block, pair, placement, &mut self.fonts, &source);
-                    self.items.extend(items);
-                    let bottom = top + line_count(&set.block) * style.line_height.um();
-                    previous_bottom = Some(bottom);
-                    row_bottom = row_bottom.max(bottom);
-                }
-            }
-            let height = (row_bottom - row_top).max(table.row_min_height.um());
-            content_bottom = row_top + height;
-            cursor = content_bottom + table.row_gap.um();
-        }
-        let required = content_bottom - frame.y.um();
-        if required > frame.h.um() {
-            return Err(Self::overflow(element, required, frame.h.um()));
-        }
-        Ok(frame.y.um() + frame.h.um())
+        Ok(max_used)
     }
 
     #[allow(clippy::too_many_lines)]
@@ -1290,7 +1213,7 @@ impl<'a> Engine<'a> {
         }
         let content_bottom = bottom + pad_bottom;
         let height = content_bottom - frame.y.um();
-        if height > frame.h.um() {
+        if height > frame.h.um() && !self.grow {
             return Err(Self::overflow(element, height, frame.h.um()));
         }
         let block = Frame {

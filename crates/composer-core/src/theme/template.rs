@@ -221,6 +221,10 @@ pub(crate) enum Field {
     PaymentInstructions,
     Totals(TotalsField),
     Custom(String),
+    /// The number of the page being laid out, from 1.
+    PageNumber,
+    /// The number of pages of the document.
+    PageCount,
     Position(PositionField),
     Vat(VatField),
     Adjustment(AdjustmentField),
@@ -247,6 +251,11 @@ impl Field {
                 _ => None,
             },
             "totals" => find(TOTALS_FIELDS, rest).map(Self::Totals),
+            "page" => match rest {
+                "number" => Some(Self::PageNumber),
+                "count" => Some(Self::PageCount),
+                _ => None,
+            },
             "custom" => (!rest.is_empty()
                 && rest.len() <= 64
                 && rest
@@ -258,6 +267,13 @@ impl Field {
             "adjustment" => find(ADJUSTMENT_FIELDS, rest).map(Self::Adjustment),
             _ => None,
         }
+    }
+
+    /// Whether the field is a page number (`page.*`): known only once the
+    /// document is paginated, so not usable in the flow (the positions
+    /// table and the elements on the last page).
+    pub(crate) fn is_page(&self) -> bool {
+        matches!(self, Self::PageNumber | Self::PageCount)
     }
 
     /// The context the field needs, or `None` if it is usable everywhere.

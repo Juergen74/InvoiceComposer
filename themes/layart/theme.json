@@ -4,7 +4,7 @@
   "id": "2d5097b3-56c6-4f65-8bd5-c5570d1e05b6",
   "name": "LayArt",
   "description": "The LayArt invoice: the letterhead of InvoiceTool's invoice_template.pdf redrawn as native assets, with the field positions of resources/layout.xml (no introductory text, return line without contact person). Set in Rotis Semi Sans, which the user supplies.",
-  "page": { "size": "A4" },
+  "page": { "size": "A4", "flow_bottom": 262 },
   "fonts": {
     "rotis": {
       "regular": "fonts/RotisSemiSansStd.otf",
@@ -33,6 +33,7 @@
     "totals_note": { "font": "rotis", "size": 8, "line_height": 3.2, "baseline": 0.8 },
     "closing": { "font": "rotis", "size": 11.6, "line_height": 5.08, "baseline": 0.8 },
     "footer": { "font": "rotis", "size": 8.73, "line_height": 3.8, "baseline": 0.8 },
+    "page_number": { "font": "rotis", "size": 8.73, "baseline": 0.8 },
     "footer_bold": { "font": "rotis", "size": 8.73, "bold": true, "line_height": 3.8, "baseline": 0.8 },
     "sidebar": { "font": "rotis", "size": 11.5, "bold": true, "color": "white", "line_height": 5.738, "baseline": 0.8 },
     "sidebar_dot": { "font": "rotis", "size": 18, "bold": true, "color": "white", "line_height": 5.738, "baseline": 0.8 }
@@ -54,6 +55,7 @@
       "tax_number": "St.-Nr.",
       "vat_id": "USt-IdNr.",
       "footer_width_sample": "USt-IdNr.: DE123456789",
+      "page": "Seite {page.number} von {page.count}",
       "services": "Briefpapier\nVisitenkarten\nHomepage\nHosting\nWerbung\nDesign\nAudio\nVideo"
     },
     "en": {
@@ -72,6 +74,7 @@
       "tax_number": "Tax no.",
       "vat_id": "VAT ID",
       "footer_width_sample": "USt-IdNr.: DE123456789",
+      "page": "Page {page.number} of {page.count}",
       "services": "Stationery\nCards\nWebsites\nHosting\nAdvertising\nDesign\nAudio\nVideo"
     }
   },
@@ -112,9 +115,9 @@
     }
   },
   "elements": [
-    { "id": "logo", "kind": "image", "x": 18, "y": 14, "w": 87, "h": 18, "asset": "assets/logo.svg", "fit": "fill" },
-    { "id": "cursor_shadow", "kind": "image", "x": 67.796, "y": 21.652, "w": 5.757, "h": 7.874, "asset": "assets/cursor-shadow.png", "fit": "fill" },
-    { "id": "cursor", "kind": "image", "x": 67.5, "y": 21.5, "w": 5.5, "h": 7.5, "asset": "assets/cursor.svg", "fit": "fill" },
+    { "id": "logo", "kind": "image", "x": 18, "y": 14, "w": 87, "h": 18, "asset": "assets/logo.svg", "fit": "fill", "pages": "all" },
+    { "id": "cursor_shadow", "kind": "image", "x": 67.796, "y": 21.652, "w": 5.757, "h": 7.874, "asset": "assets/cursor-shadow.png", "fit": "fill", "pages": "all" },
+    { "id": "cursor", "kind": "image", "x": 67.5, "y": 21.5, "w": 5.5, "h": 7.5, "asset": "assets/cursor.svg", "fit": "fill", "pages": "all" },
     { "id": "sidebar", "kind": "image", "x": 162, "y": 20, "w": 28, "h": 61, "asset": "assets/sidebar.svg", "fit": "fill" },
     { "id": "services", "kind": "text", "x": 162.5, "y": 28.031, "w": 24.109, "h": 46, "style": "sidebar", "align": "right", "text": "{label.services}" },
     { "id": "service_dots", "kind": "text", "x": 187.737, "y": 26.197, "w": 2.263, "h": 47, "style": "sidebar_dot", "text": ".\n.\n.\n.\n.\n.\n.\n." },
@@ -128,14 +131,18 @@
     { "id": "window_bottom_left_h", "kind": "line", "x": 20, "y": 90, "w": 3, "h": 0, "color": "rule", "width_pt": 0.25 },
     { "id": "window_bottom_left_v", "kind": "line", "x": 20, "y": 87, "w": 0, "h": 3, "color": "rule", "width_pt": 0.25 },
     { "id": "return_rule", "kind": "line", "x": 23, "y": 50, "w": 79, "h": 0, "color": "rule", "width_pt": 0.5 },
-    { "id": "fold_mark_top", "kind": "line", "x": 0, "y": 105, "w": 5, "h": 0, "color": "rule", "width_pt": 0.25 },
-    { "id": "punch_mark", "kind": "line", "x": 0, "y": 148.5, "w": 7.5, "h": 0, "color": "rule", "width_pt": 0.25 },
-    { "id": "fold_mark_bottom", "kind": "line", "x": 0, "y": 210, "w": 5, "h": 0, "color": "rule", "width_pt": 0.25 },
+    { "id": "fold_mark_top", "kind": "line", "x": 0, "y": 105, "w": 5, "h": 0, "color": "rule", "width_pt": 0.25, "pages": "all" },
+    { "id": "punch_mark", "kind": "line", "x": 0, "y": 148.5, "w": 7.5, "h": 0, "color": "rule", "width_pt": 0.25, "pages": "all" },
+    { "id": "fold_mark_bottom", "kind": "line", "x": 0, "y": 210, "w": 5, "h": 0, "color": "rule", "width_pt": 0.25, "pages": "all" },
     { "id": "heading_rule", "kind": "line", "x": 20, "y": 114, "w": 170, "h": 0, "color": "rule", "width_pt": 1 },
     { "id": "column_rule_quantity", "kind": "line", "x": 40, "y": 114, "w": 0, "h": 96, "color": "rule", "width_pt": 0.5 },
     { "id": "column_rule_unit_price", "kind": "line", "x": 150, "y": 114, "w": 0, "h": 96, "color": "rule", "width_pt": 0.5 },
     { "id": "column_rule_total", "kind": "line", "x": 168, "y": 114, "w": 0, "h": 96, "color": "rule", "width_pt": 0.5 },
-    { "id": "footer_rule", "kind": "line", "x": 20, "y": 267.35, "w": 170, "h": 0, "color": "rule", "width_pt": 0.5 },
+    { "id": "following_heading_rule", "kind": "line", "x": 20, "y": 44, "w": 170, "h": 0, "color": "rule", "width_pt": 1, "pages": "following" },
+    { "id": "following_column_rule_quantity", "kind": "line", "x": 40, "y": 44, "w": 0, "h": 166, "color": "rule", "width_pt": 0.5, "pages": "following" },
+    { "id": "following_column_rule_unit_price", "kind": "line", "x": 150, "y": 44, "w": 0, "h": 166, "color": "rule", "width_pt": 0.5, "pages": "following" },
+    { "id": "following_column_rule_total", "kind": "line", "x": 168, "y": 44, "w": 0, "h": 166, "color": "rule", "width_pt": 0.5, "pages": "following" },
+    { "id": "footer_rule", "kind": "line", "x": 20, "y": 267.35, "w": 170, "h": 0, "color": "rule", "width_pt": 0.5, "pages": "all" },
 
     {
       "id": "return_line", "kind": "text", "x": 23, "y": 46.5, "w": 79, "h": 4, "style": "return_line", "align": "center",
@@ -149,8 +156,14 @@
       "id": "invoice_date", "kind": "text", "x": 128, "y": 107.87, "w": 62, "h": 6, "style": "date", "align": "right",
       "parts": ["{info.place}", "{info.date}"], "separator": ", "
     },
+    { "id": "following_heading", "kind": "text", "x": 20, "y": 37.87, "w": 105, "h": 6, "style": "number", "text": "{document.title} {label.number_prefix} {info.number}", "pages": "following" },
+    {
+      "id": "following_date", "kind": "text", "x": 128, "y": 37.87, "w": 62, "h": 6, "style": "date", "align": "right",
+      "parts": ["{info.place}", "{info.date}"], "separator": ", ", "pages": "following"
+    },
     {
       "id": "positions", "kind": "positions_table", "x": 20, "y": 117, "w": 170, "h": 94, "style": "table",
+      "following": { "y": 47, "h": 164 },
       "row_min_height": 10.2, "row_gap": 3.5,
       "columns": [
         { "id": "quantity", "x": 0, "w": 20, "padding_right": 2, "align": "right", "cell": [{ "text": "{position.quantity} {position.unit}" }] },
@@ -177,10 +190,11 @@
       "labels": { "net_total": "{label.subtotal}", "vat": "{label.vat_row}", "gross_total": "{label.gross_total}" },
       "vat_note": { "text": "{vat.exemption_reason}", "style": "totals_note", "gap_before": 0.5 }
     },
-    { "id": "closing", "kind": "rich_text", "x": 20, "y": 228, "w": 75, "h": 16, "style": "closing", "source": "closing", "anchor": { "below": "totals" } },
-    { "id": "signature", "kind": "text", "x": 20, "y": 252.3, "w": 65, "h": 5, "style": "closing", "text": "{issuer.bank.account_holder|issuer.name}" },
+    { "id": "closing", "kind": "rich_text", "x": 20, "y": 228, "w": 75, "h": 16, "style": "closing", "source": "closing", "pages": "last", "anchor": { "below": "totals" } },
+    { "id": "signature", "kind": "text", "x": 20, "y": 252.3, "w": 65, "h": 5, "style": "closing", "text": "{issuer.bank.account_holder|issuer.name}", "pages": "last", "anchor": { "below": "closing" } },
+    { "id": "page_number", "kind": "text", "x": 128, "y": 262.6, "w": 62, "h": 4, "style": "page_number", "align": "right", "text": "{label.page}", "pages": "all", "multi_page_only": true },
     {
-      "id": "footer", "kind": "columns", "x": 20, "y": 269.4, "w": 170, "h": 20, "style": "footer",
+      "id": "footer", "kind": "columns", "x": 20, "y": 269.4, "w": 170, "h": 20, "style": "footer", "pages": "all",
       "distribute": "spread", "label_gap": 2, "empty_entries": "keep_space",
       "columns": [
         {

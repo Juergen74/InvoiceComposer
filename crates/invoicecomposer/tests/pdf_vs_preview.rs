@@ -17,8 +17,10 @@
 #[path = "../../../testdata/display/fixtures.rs"]
 mod display_fixtures;
 
-#[path = "../../../testdata/themes/layart.rs"]
-mod layart;
+#[path = "../../../testdata/themes/bundled.rs"]
+mod bundled;
+
+use bundled::layart;
 
 use std::path::PathBuf;
 
@@ -191,6 +193,32 @@ fn preview_matches_the_pdf_for_layart_invoices() {
             comparison.within(PDF_VS_PREVIEW),
             "{page}: {comparison} beyond {PDF_VS_PREVIEW:?}"
         );
+    }
+}
+
+/// M6: every page of multi-page invoices, with each bundled theme, looks
+/// the same in the preview and the PDF.
+#[test]
+fn preview_matches_the_pdf_on_every_page() {
+    for (theme_name, name) in [
+        ("layart", "mixed-tax"),
+        ("classic", "twelve-positions"),
+        ("modern", "long-texts"),
+    ] {
+        let document =
+            invoicecomposer::layout(&bundled::demo(name), &bundled::theme(theme_name)).unwrap();
+        let pdf = pdf_pages(&document);
+        let preview = preview_pages(&document);
+        assert_eq!(pdf.len(), document.pages.len());
+        assert!(pdf.len() > 1, "{theme_name}-{name}");
+        for (index, (pdf, preview)) in pdf.iter().zip(&preview).enumerate() {
+            let page = format!("{theme_name}-{name}-p{}", index + 1);
+            let comparison = compare_page(&page, pdf, preview);
+            assert!(
+                comparison.within(PDF_VS_PREVIEW),
+                "{page}: {comparison} beyond {PDF_VS_PREVIEW:?}"
+            );
+        }
     }
 }
 
