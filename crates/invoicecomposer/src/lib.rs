@@ -1,0 +1,190 @@
+//! InvoiceComposer: turns invoice data from InvoiceTool and a theme folder
+//! into a PDF/A-3b invoice with an embedded XML attachment, and into pixel
+//! previews of the same layout.
+//!
+//! This crate is the **only stable API**; the `composer-*` crates behind it
+//! carry no stability promise.
+//!
+//! # Status (milestone M1)
+//!
+//! Available now:
+//! - the versioned integration model ([`model::v1`], re-exported at the crate
+//!   root) with its JSON form: [`parse_document`], [`document_to_json`],
+//!   [`validate_document`];
+//! - the display-list data types ([`display`]);
+//! - the final signatures of [`layout`], [`compose_pdf`], [`write_pdf`],
+//!   [`render_page`] and [`hit_test`], which return a typed
+//!   "not implemented" error until their milestone (layout M5, PDF M3,
+//!   raster M4). Nothing panics.
+//!
+//! # Calculation contract
+//!
+//! InvoiceTool supplies final, calculated and rounded display amounts.
+//! InvoiceComposer never performs monetary arithmetic and never rounds:
+//! [`Decimal`] has no arithmetic operations (`docs/INTEGRATION.md` §4.3).
+//!
+//! ```
+//! let json = include_str!("../../../demo/domestic.json");
+//! let document = invoicecomposer::parse_document(json).unwrap();
+//! assert_eq!(document.info.number, "26120007");
+//! assert_eq!(invoicecomposer::document_to_json(&document).unwrap(), json);
+//! ```
+
+use std::fmt;
+
+/// The integration model, by version. The crate root re-exports the current
+/// version.
+pub mod model {
+    pub use composer_core::model::v1;
+    pub use composer_core::model::{
+        CountryCode, CurrencyCode, Date, Decimal, DocumentError, LanguageTag, OtherTaxCode,
+        TaxCategory, ValueError, ValueKind, limits,
+    };
+}
+
+/// The display list: pages of positioned primitives shared by the PDF
+/// writer and the preview.
+pub mod display {
+    pub use composer_core::display::{
+        DocumentMetadata, Item, LaidOutDocument, Length, Page, Point, Primitive, Rect, Rgb, Size,
+        SourceTag, Stroke,
+    };
+}
+
+pub use composer_core::NotImplemented;
+pub use composer_core::layout::LayoutError;
+pub use composer_core::model::v1::{
+    Address, Adjustment, BankAccount, Contacts, CustomField, DocumentKind, FooterEntry,
+    InvoiceDocument, InvoiceInfo, Party, Payment, Position, RenderStatus, RichText, ServiceDate,
+    ServicePeriod, TaxId, TaxIdKind, TextRun, Texts, Totals, VatLine,
+};
+pub use composer_core::model::{
+    CountryCode, CurrencyCode, Date, Decimal, DocumentError, LanguageTag, OtherTaxCode,
+    TaxCategory, ValueError, ValueKind,
+};
+pub use composer_core::theme::{Theme, ThemeError};
+pub use composer_pdf::{
+    AfRelationship, AssociatedFile, FacturXDocumentType, PdfError, PdfOptions, Timestamp,
+    XmpExtension,
+};
+pub use composer_raster::{RasterError, RgbaImage};
+
+use display::{LaidOutDocument, SourceTag};
+
+/// Parses and validates a document from its JSON form (any supported model
+/// version; converted to the current one).
+pub fn parse_document(json: &str) -> Result<InvoiceDocument, DocumentError> {
+    composer_core::model::from_json(json)
+}
+
+/// Validates a document and returns its canonical JSON form. Parsing that
+/// text and writing it again gives the same bytes.
+pub fn document_to_json(document: &InvoiceDocument) -> Result<String, DocumentError> {
+    composer_core::model::to_json(document)
+}
+
+/// Checks the structure of a document built in code (`docs/INTEGRATION.md`
+/// §4.4). Does not check that amounts add up.
+pub fn validate_document(document: &InvoiceDocument) -> Result<(), DocumentError> {
+    composer_core::model::v1::validate(document)
+}
+
+/// Validates the document and lays it out with the theme. Layout arrives in M5.
+pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError> {
+    validate_document(document)?;
+    Ok(composer_core::layout::layout(document, theme)?)
+}
+
+/// Validates, lays out and writes a PDF/A-3b in memory. Arrives with M3 and M5.
+pub fn compose_pdf(
+    document: &InvoiceDocument,
+    theme: &Theme,
+    options: &PdfOptions,
+) -> Result<Vec<u8>, ComposeError> {
+    let laid_out = layout(document, theme)?;
+    Ok(write_pdf(&laid_out, options)?)
+}
+
+/// Writes an already laid-out document as PDF/A-3b. Arrives in M3.
+pub fn write_pdf(laid_out: &LaidOutDocument, options: &PdfOptions) -> Result<Vec<u8>, PdfError> {
+    composer_pdf::write_pdf(laid_out, options)
+}
+
+/// Draws one page at `px_per_mm` pixels per millimetre. Arrives in M4.
+pub fn render_page(
+    laid_out: &LaidOutDocument,
+    page: usize,
+    px_per_mm: f32,
+) -> Result<RgbaImage, RasterError> {
+    composer_raster::render_page(laid_out, page, px_per_mm)
+}
+
+/// The source tags at a point of a page, topmost first. Arrives in M4.
+pub fn hit_test(
+    laid_out: &LaidOutDocument,
+    page: usize,
+    x_mm: f32,
+    y_mm: f32,
+) -> Result<Vec<SourceTag>, RasterError> {
+    composer_raster::hit_test(laid_out, page, x_mm, y_mm)
+}
+
+/// Why composing failed, by stage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ComposeError {
+    /// The document is invalid.
+    Document(DocumentError),
+    /// The theme could not be loaded or resolved.
+    Theme(ThemeError),
+    /// The document could not be laid out (e.g. overflow).
+    Layout(LayoutError),
+    /// The PDF could not be written.
+    Pdf(PdfError),
+}
+
+impl fmt::Display for ComposeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Document(error) => write!(f, "invalid document: {error}"),
+            Self::Theme(error) => write!(f, "theme: {error}"),
+            Self::Layout(error) => write!(f, "layout: {error}"),
+            Self::Pdf(error) => write!(f, "PDF: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for ComposeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Document(error) => Some(error),
+            Self::Theme(error) => Some(error),
+            Self::Layout(error) => Some(error),
+            Self::Pdf(error) => Some(error),
+        }
+    }
+}
+
+impl From<DocumentError> for ComposeError {
+    fn from(error: DocumentError) -> Self {
+        Self::Document(error)
+    }
+}
+
+impl From<ThemeError> for ComposeError {
+    fn from(error: ThemeError) -> Self {
+        Self::Theme(error)
+    }
+}
+
+impl From<LayoutError> for ComposeError {
+    fn from(error: LayoutError) -> Self {
+        Self::Layout(error)
+    }
+}
+
+impl From<PdfError> for ComposeError {
+    fn from(error: PdfError) -> Self {
+        Self::Pdf(error)
+    }
+}

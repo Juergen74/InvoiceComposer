@@ -1,0 +1,19 @@
+[package]
+name = "layer-check"
+description = "Asserts the crate edges documented in docs/ARCHITECTURE.md section 3."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+# Prints its own skip message, which the default harness would hide.
+[[test]]
+name = "cargo_deny"
+harness = false
+
+[lints]
+workspace = true

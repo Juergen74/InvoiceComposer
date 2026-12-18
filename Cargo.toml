@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/composer-core",
+    "crates/composer-pdf",
+    "crates/composer-raster",
+    "crates/invoicecomposer",
+    "tools/layer-check",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+repository = "https://github.com/Juergen74/InvoiceComposer"
+publish = false
+
+[workspace.dependencies]
+composer-core = { path = "crates/composer-core" }
+composer-pdf = { path = "crates/composer-pdf" }
+composer-raster = { path = "crates/composer-raster" }
+
+# External dependencies. Keep this list short; each entry is reviewed and is
+# also listed per crate in tools/layer-check (docs/ARCHITECTURE.md section 3).
+# M1 allows serde and serde_json only (docs/IMPLEMENTATION_ROADMAP.md, M1).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
