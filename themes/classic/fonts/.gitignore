@@ -1,0 +1,5 @@
+# Rotis Semi Sans is a commercial font: the user supplies the files and they
+# are never committed. Only this file and the README belong here.
+*
+!.gitignore
+!README.md

@@ -4,7 +4,7 @@ Composes invoices from structured data and a portable theme, and renders them
 to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
 layout. Its first client is InvoiceTool.
 
-**Status: milestone M4** — workspace, crate boundaries, public facade
+**Status: milestone M5** — workspace, crate boundaries, public facade
 skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
 validation, display-list data types, demo fixtures, CI and dependency checks
 (M1); fonts and text: font loading with the embedding-rights check, shaping,
@@ -15,8 +15,12 @@ byte-identical for identical input and validated by StrictPDF (M3, see
 [`docs/M3_PDF_BACKEND_DECISION.md`](docs/M3_PDF_BACKEND_DECISION.md)); the
 raster preview of the same display list with inspection overlays and hit
 testing, within the calibrated pixel tolerance G3 on every platform (M4, see
-[`docs/M4_RASTER_PREVIEW.md`](docs/M4_RASTER_PREVIEW.md)). Layout functions
-still return a typed "not implemented" error naming their milestone (M5). See
+[`docs/M4_RASTER_PREVIEW.md`](docs/M4_RASTER_PREVIEW.md)); theme folders
+(`theme.json` v1 with fonts, PNG and SVG assets, validated when loaded) and
+the single-page layout engine that turns a document and a theme into that
+display list, with InvoiceTool's invoice recreated as the Classic theme (M5,
+see [`docs/M5_LAYOUT_ENGINE.md`](docs/M5_LAYOUT_ENGINE.md)). Pagination
+follows in M6. See
 [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md).
 
 ## Layout
@@ -24,10 +28,12 @@ still return a typed "not implemented" error naming their milestone (M5). See
 | Path | Contents |
 |---|---|
 | `crates/invoicecomposer` | Public facade, the only stable API |
-| `crates/composer-core` | Integration model, fonts and text, PNG decoding, display list; theme and layout from M5 |
+| `crates/composer-core` | Integration model, fonts and text, PNG decoding, themes (incl. SVG import), layout, display list |
 | `crates/composer-pdf` | Display list → PDF/A-3b with the Factur-X attachment (pdf-writer) |
 | `crates/composer-raster` | Display list → RGBA pixels, overlays, hit testing (tiny-skia) |
-| `testdata/display` | Display lists shared by the PDF and preview tests |
+| `testdata/` | Display lists and the Classic theme set-up shared by the tests |
+| `themes/classic` | InvoiceTool's invoice as a theme (Rotis supplied by the user, see `fonts/README.md`) |
+| `fuzz/` | Fuzz targets for the theme parser and SVG import (cargo-fuzz, nightly) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
 | `demo/` | Demonstration invoices (JSON); `demo/invalid/` holds rejected inputs |
 | `docs/` | Architecture, integration contract, roadmap, decisions |
@@ -65,7 +71,15 @@ review the diff.
 The line breaks of the demo texts are compared with
 `crates/composer-core/tests/expected/wrap.txt`; after an intended change,
 rewrite it with `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test wrap`
-and review the diff.
+and review the diff. The Classic theme's display lists and PDFs are compared
+the same way (`--test classic` in `composer-core` and `composer-pdf`).
+
+Compose an invoice from the command line:
+
+```sh
+cargo run -p invoicecomposer --example compose -- themes/classic demo/domestic.json \
+    out.pdf --font-dir ../InvoiceTool/resources/fonts --preview out.ppm
+```
 
 ## Fonts
 
@@ -78,4 +92,6 @@ a local test that is ignored by default; point it at the folder holding
 ```sh
 INVOICECOMPOSER_ROTIS_DIR=../InvoiceTool/resources/fonts \
     cargo test -p composer-core --test rotis -- --ignored
+INVOICECOMPOSER_ROTIS_DIR=../InvoiceTool/resources/fonts \
+    cargo test -p composer-pdf --test classic -- --ignored
 ```

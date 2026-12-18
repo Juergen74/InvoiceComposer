@@ -134,6 +134,25 @@ pub fn cff() -> LaidOutDocument {
     document(items, fonts, "CFF (Source Sans 3)")
 }
 
+/// Tracked limitation L1: space and no-break space drawn with one glyph
+/// (as in Source Sans 3 and Lato). The no-break spaces keep amounts, units
+/// and the "Nr." label together; a copy must give them back as U+00A0.
+pub fn nbsp() -> LaidOutDocument {
+    let face = source_sans();
+    let mut fonts = FontSet::default();
+    let items = text(
+        FontPair::new(&face, &face),
+        &[Span::regular(
+            "Rechnung Nr.\u{a0}26 12 0007 · 1.234,56\u{a0}€ for 6,5\u{a0}Std. and 2\u{a0}Stk.",
+        )],
+        FontSize::from_points(11),
+        rect(20, 20, 170, 20),
+        &mut fonts,
+        "text",
+    );
+    document(items, fonts, "Space and no-break space")
+}
+
 /// Spike item 4: a PNG with an alpha channel over a coloured background,
 /// and an opaque grey PNG.
 pub fn png() -> LaidOutDocument {

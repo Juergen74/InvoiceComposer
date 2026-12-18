@@ -1,0 +1,38 @@
+# Fuzz targets (M5): the theme parser and the SVG importer, the two places
+# where InvoiceComposer reads files it did not write. Outside the workspace:
+# cargo-fuzz needs a nightly toolchain and libFuzzer, which the product and
+# its CI on stable never build. Run with
+#   cargo +nightly fuzz run theme_json -- -max_total_time=60
+#   cargo +nightly fuzz run svg -- -max_total_time=60
+# (cargo install cargo-fuzz). CI runs each for a fixed time every week.
+
+[package]
+name = "invoicecomposer-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+composer-core = { path = "../crates/composer-core" }
+
+# Not part of the product workspace.
+[workspace]
+
+[[bin]]
+name = "theme_json"
+path = "fuzz_targets/theme_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "svg"
+path = "fuzz_targets/svg.rs"
+test = false
+doc = false
+bench = false

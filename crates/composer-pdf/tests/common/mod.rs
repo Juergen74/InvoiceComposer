@@ -52,6 +52,7 @@ pub fn fixtures() -> Vec<(&'static str, LaidOutDocument, PdfOptions)> {
         ("paths", paths(), PdfOptions::default()),
         ("two-pages", two_pages(), dated.clone()),
         ("combined", combined(), factur_x_options()),
+        ("nbsp", nbsp(), dated),
     ]
 }
 

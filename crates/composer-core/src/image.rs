@@ -225,6 +225,42 @@ impl fmt::Debug for RasterImage {
     }
 }
 
+/// Colour information in a PNG that [`RasterImage::from_png`] ignores
+/// (tracked limitation L2): the samples are always taken as sRGB.
+///
+/// Empty when the file declares sRGB (`sRGB` chunk) or declares nothing.
+/// Otherwise names each chunk that would change the colours if it were
+/// honoured: `iCCP` (an embedded ICC profile), `gAMA` with a gamma other
+/// than sRGB's 1/2.2 (45 455), and `cHRM`. Theme loading reports these to
+/// the theme author, so a logo authored in another colour space is noticed.
+pub fn ignored_color_chunks(bytes: &[u8]) -> Result<Vec<&'static str>, ImageError> {
+    let decoder = png::Decoder::new_with_limits(
+        Cursor::new(bytes),
+        png::Limits {
+            bytes: MAX_DECODED_BYTES,
+        },
+    );
+    let reader = decoder.read_info().map_err(ImageError::png)?;
+    let info = reader.info();
+    let mut chunks = Vec::new();
+    if info.srgb.is_some() {
+        return Ok(chunks);
+    }
+    if info.icc_profile.is_some() {
+        chunks.push("iCCP");
+    }
+    if info
+        .gama_chunk
+        .is_some_and(|gamma| gamma.into_scaled() != 45_455)
+    {
+        chunks.push("gAMA");
+    }
+    if info.chrm_chunk.is_some() {
+        chunks.push("cHRM");
+    }
+    Ok(chunks)
+}
+
 /// Why an image could not be decoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

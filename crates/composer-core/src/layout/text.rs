@@ -17,6 +17,9 @@ pub struct TextPlacement {
     pub line_height: Length,
     /// Text colour.
     pub color: Rgb,
+    /// Distance from the top of the box to the first baseline; `None` =
+    /// the regular face's ascender.
+    pub first_baseline: Option<Length>,
 }
 
 impl TextPlacement {
@@ -27,13 +30,22 @@ impl TextPlacement {
             size,
             line_height,
             color,
+            first_baseline: None,
         }
+    }
+
+    /// The same placement with the first baseline at `offset` below the
+    /// top of the box (themes: `baseline` of a text style).
+    pub fn with_first_baseline(mut self, offset: Length) -> Self {
+        self.first_baseline = Some(offset);
+        self
     }
 }
 
-/// One glyph run per line run. The first baseline lies the regular face's
-/// ascender below the top of the box; each further line one `line_height`
-/// lower. Faces are added to `font_set`.
+/// One glyph run per line run. The first baseline lies the placement's
+/// `first_baseline` (by default the regular face's ascender) below the top
+/// of the box; each further line one `line_height` lower. Faces are added to
+/// `font_set`.
 pub fn text_items(
     block: &TextBlock,
     fonts: FontPair<'_>,
@@ -41,10 +53,13 @@ pub fn text_items(
     font_set: &mut FontSet,
     source: &SourceTag,
 ) -> Vec<Item> {
-    let ascender = fonts.regular.units_to_nm(
-        i64::from(fonts.regular.vertical_metrics().ascender),
-        placement.size,
-    );
+    let ascender = match placement.first_baseline {
+        Some(offset) => i64::from(offset.um()) * 1000,
+        None => fonts.regular.units_to_nm(
+            i64::from(fonts.regular.vertical_metrics().ascender),
+            placement.size,
+        ),
+    };
     let first_baseline_nm = i64::from(placement.origin.y.um()) * 1000 + ascender;
     let mut items = Vec::new();
     for (line_index, line) in block.lines.iter().enumerate() {
