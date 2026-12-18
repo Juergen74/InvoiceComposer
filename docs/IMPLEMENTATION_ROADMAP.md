@@ -138,7 +138,10 @@ Acceptance:
 
 ### M2 implementation notes
 
-Choices made while implementing M2, for review:
+Choices made while implementing M2. Reviewed 2026-12-18: the embedding check
+at load (M3 still rechecks at export), rejecting variable fonts and
+collections, the Zlib licence, and committing the unmodified OFL test fonts
+(Rotis stays local) are **accepted**.
 
 - **Dependencies.** skrifa 0.50 (`default-features = false`, `std`) and
   harfrust 0.16, both on read-fonts 0.47, in `composer-core` only; `deny.toml`
