@@ -2,8 +2,9 @@
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 **M1 accepted** (2026-12-18; see "M1 implementation notes").
-**M2–M6 accepted** (2026-12-18). **M7 implemented, in review** (see "M7
-implementation notes" and `M7_THEME_DESIGNER.md`).
+**M2–M7 accepted** (2026-12-18). **M8 implemented in InvoiceTool, in review**
+([InvoiceTool PR #9](https://github.com/Juergen74/InvoiceTool/pull/9); see "M8
+implementation notes").
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -492,6 +493,34 @@ Acceptance:
   extracted XML, extracted XML byte-identical to the exported XML file.
 - No regression in issuance workflow guarantees (numbering, atomic publish,
   draft fallback on failure).
+
+### M8 implementation notes
+
+Implemented in InvoiceTool (branch `claude/project-thread-1hamu0`, PR #9; its
+`docs/invoicecomposer_renderer.md`). InvoiceComposer itself is unchanged; the
+facade API of M7 was sufficient.
+
+- Dependency: `invoicecomposer` as a git dependency at a fixed revision
+  (`df14aa5`). InvoiceTool → `invoicecomposer` only.
+- Setting "Rechnungsdarstellung": template renderer (default) or
+  InvoiceComposer; `document_theme` is a theme folder, or none for the theme
+  InvoiceTool bundles (`resources/themes/layart`, a copy of `themes/layart`
+  whose Rotis files are found through `ThemeOptions::font_dirs` in
+  InvoiceTool's own font folder).
+- Adapter `composer_adapter::to_document` maps as in `INTEGRATION.md` §5.
+  VAT rows come from a new `calculation::vat_breakdown`, grouped by
+  (tax category, rate) like the CII export (a test compares both). Amounts are
+  padded to two decimals before they cross the boundary. Golden JSON fixtures in
+  InvoiceTool's `tests/fixtures/composer_adapter/`, readable by
+  `parse_document` (usable as demo data in the designer).
+- Final export: `compose_pdf` with `AssociatedFile::factur_x` and the Factur-X
+  XMP; InvoiceTool then runs its unchanged checks on the bytes
+  (`verify_facturx`, extracted XML == XML, StrictPDF) and publishes atomically.
+- Preview: `layout` + `render_page` for every page, stacked; PDFium is not
+  loaded when InvoiceComposer is selected.
+- Tests: every InvoiceTool export test runs with both renderers; StrictPDF
+  `Compliant` and StrictInvoice `Valid` with the official ZUGFeRD 2.5.2 package;
+  end-to-end issuance test (failed render keeps number and draft, retry works).
 
 ## M9 — Migration in InvoiceTool
 
