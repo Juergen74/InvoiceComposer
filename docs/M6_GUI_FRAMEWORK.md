@@ -106,4 +106,9 @@ purpose); immediate mode needs care for undo/redo (keep an explicit edit
 history of theme changes, not widget state); accessibility is weaker than
 Slint's (AccessKit is integrated, but less complete).
 
+**Decision (Jonny, 2026-12-18): egui/eframe accepted.** The version is
+pinned exactly (`=0.38.x`) in `apps/composer-studio` and upgraded on
+purpose; egui/eframe and every other GUI dependency stay inside that crate
+(the library crates never depend on them; M7 adds that rule to layer-check).
+
 M7 creates `apps/composer-studio` with eframe; the spike is then deleted.

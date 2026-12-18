@@ -164,7 +164,7 @@
     {
       "id": "positions", "kind": "positions_table", "x": 20, "y": 117, "w": 170, "h": 94, "style": "table",
       "following": { "y": 47, "h": 164 },
-      "row_min_height": 10.2, "row_gap": 3.5,
+      "row_min_height": 10.2, "row_gap": 3.5, "row_gap_min": 1.75, "row_gap_max": 5.25,
       "columns": [
         { "id": "quantity", "x": 0, "w": 20, "padding_right": 2, "align": "right", "cell": [{ "text": "{position.quantity} {position.unit}" }] },
         {

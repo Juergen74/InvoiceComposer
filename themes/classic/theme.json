@@ -436,6 +436,8 @@
       "h": 150,
       "style": "table",
       "row_gap": 2.2,
+      "row_gap_min": 1.1,
+      "row_gap_max": 3.3,
       "following": {
         "y": 40,
         "h": 223

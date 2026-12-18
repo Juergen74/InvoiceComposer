@@ -1023,6 +1023,14 @@
               "type": "number",
               "description": "Space between rows (mm, at most 3 decimals)"
             },
+            "row_gap_min": {
+              "type": "number",
+              "description": "Smallest space between rows when a page is squeezed so the totals fit (mm, at most 3 decimals; default row_gap)"
+            },
+            "row_gap_max": {
+              "type": "number",
+              "description": "Largest space between rows when a page the table continues from is stretched (mm, at most 3 decimals; default row_gap)"
+            },
             "header": {
               "type": "object",
               "properties": {

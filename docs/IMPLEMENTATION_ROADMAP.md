@@ -392,16 +392,20 @@ Acceptance:
 
 ### M6 implementation notes
 
-Proposed for review; the full records are `M6_PAGINATION.md` and
-`M6_GUI_FRAMEWORK.md`.
+Reviewed by Jonny on 2026-12-18 (decisions in `M6_PAGINATION.md` §7); the
+full records are `M6_PAGINATION.md` and `M6_GUI_FRAMEWORK.md`.
 
 - **Pagination in the existing engine** (`composer-core/src/layout/pages.rs`):
   rows set once, never split, onto as many pages as needed; the end of the
   document (`pages: "last"`: totals, closing text, payment information)
   laid out as one group under the last row, growing as its text needs,
   moving up or down within the page, taking the last position along to a
-  new page when it does not fit. One `LaidOutDocument` with every page for
-  PDF and preview. No carried-forward subtotals.
+  new page when it does not fit. Flexible space between rows
+  (`row_gap_min`/`row_gap_max`) squeezes the last page so the totals fit
+  and stretches pages the table continues from. A single position stays on
+  page 1 (never an empty table there). One `LaidOutDocument` with every
+  page for PDF and preview. No carried-forward subtotals (later option:
+  per-position values from InvoiceTool, displayed only).
 - **Theme format** (still v1, additive): `pages` and `multi_page_only` on
   elements, `following` and header `repeat`/`background`/`gap_after` on the
   table, `page.flow_bottom`, `{page.number}`/`{page.count}` outside the

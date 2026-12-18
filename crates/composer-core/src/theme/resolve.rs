@@ -989,12 +989,29 @@ impl<'f> Resolver<'f> {
                 style,
                 row_min_height,
                 row_gap,
+                row_gap_min,
+                row_gap_max,
                 header,
                 following,
                 columns,
                 anchor: an,
             } => {
                 let frame = frame(*x, *y, *w, *h)?;
+                let row_gap = mm(*row_gap, location, "row_gap", false)?;
+                let row_gap_min = match row_gap_min {
+                    Some(value) => mm(*value, location, "row_gap_min", false)?,
+                    None => row_gap,
+                };
+                let row_gap_max = match row_gap_max {
+                    Some(value) => mm(*value, location, "row_gap_max", false)?,
+                    None => row_gap,
+                };
+                if row_gap_min.um() > row_gap.um() || row_gap_max.um() < row_gap.um() {
+                    return Err(invalid(
+                        location,
+                        "needs `row_gap_min` ≤ `row_gap` ≤ `row_gap_max`",
+                    ));
+                }
                 let following = match following {
                     None => (frame.y, frame.h),
                     Some(spec) => {
@@ -1095,7 +1112,9 @@ impl<'f> Resolver<'f> {
                     ElementKind::PositionsTable(Table {
                         style,
                         row_min_height: mm(*row_min_height, location, "row_min_height", false)?,
-                        row_gap: mm(*row_gap, location, "row_gap", false)?,
+                        row_gap,
+                        row_gap_min,
+                        row_gap_max,
                         header,
                         following,
                         columns: resolved,

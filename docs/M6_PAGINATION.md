@@ -54,6 +54,7 @@ them all.
 | `following: {y, h}` | `positions_table` | the table's frame on following pages (same `x`, `w`); default its first-page frame |
 | `header.repeat` | `positions_table` | repeat the header on every page with rows (default `true`) |
 | `header.background`, `header.gap_after` | `positions_table` | fill behind the header row; space before the first row |
+| `row_gap_min`, `row_gap_max` | `positions_table` | the range the space between rows may shrink or grow to (default `row_gap`, i.e. fixed); see §3 |
 | `page.flow_bottom` | `page` | lowest edge of the end of the document (default the page height) |
 | `{page.number}`, `{page.count}` | templates, labels | page numbers; outside the flow only |
 
@@ -78,9 +79,9 @@ Rules, checked when the theme is loaded:
 **Rows.** Every row is set and measured once. A row that does not fit the
 rest of a page starts the next page; the first page's rows lie between the
 table frame's top (plus header) and its bottom, following pages use
-`following`. A row taller than a whole following page is
+`following`. A row taller than page 1's table area, or than a whole following page, is
 `LayoutError::Overflow { element: <table>, required: <row height>,
-available: <room on a following page> }`: a position is never split.
+available: <room on that page> }`: a position is never split.
 
 **The end of the document** is laid out as one group under the last row,
 at the theme's positions with its anchors applied:
@@ -98,6 +99,31 @@ at the theme's positions with its anchors applied:
   otherwise it goes onto a page of its own. If it does not fit even that,
   it is `Overflow` naming its lowest element, with the group's height and
   the room on an empty page.
+
+**Flexible space between rows** (`row_gap_min` ≤ `row_gap` ≤ `row_gap_max`,
+both default `row_gap`, so a theme without them keeps a fixed gap). Rows
+are first placed with `row_gap`; then, never changing the order, splitting
+a row or touching its content:
+
+1. *Squeeze*: if the end of the document does not fit under the last row,
+   the gaps on that page shrink, down to `row_gap_min`, to the largest gap
+   (integer µm, binary search) with which it fits. Only if even
+   `row_gap_min` is not enough does the last position move along with the
+   end group to the next page.
+2. *Stretch*: on every page the table continues from (not the last one),
+   the gaps grow evenly, up to `row_gap_max`, so the rows end closer to the
+   table's bottom instead of leaving a gap above the page break.
+
+The last page keeps `row_gap` (or the squeezed gap). LayArt uses 1.75 /
+3.5 / 5.25 mm (0.5×/1×/1.5×), Classic and Modern 1.1 / 2.2 / 3.3 mm.
+
+**A single position** (or a first position) that fits page 1 but leaves no
+room for the end of the document stays on page 1; the end group continues
+on page 2 (following-page elements, no table header since no rows follow).
+The last-position rule never moves the *only* row of a page, so page 1 never
+shows an empty table. A first position taller than page 1's whole table area
+is `LayoutError::Overflow` naming the table (required height, room on page
+1) instead of an empty table on page 1 and the row on page 2.
 
 **Pages** are painted in the theme's element order: elements of that page
 (`first`/`following`/`all`, `multi_page_only` when there are several pages,
@@ -189,7 +215,7 @@ loaded, every demo lays out.
 --preview OUT.ppm` writes one preview per page (`OUT-p1.ppm`, …). Fuzzing
 seeds now include every bundled theme and SVG.
 
-## 6. Questions for the review
+## 6. Questions for the review (answered in §7)
 
 1. **LayArt following pages** (§4.1): logo, short heading line, column
    rules, footer, no sidebar; page number above the footer rule on the
@@ -201,3 +227,28 @@ seeds now include every bundled theme and SVG.
    block). Acceptable, or should LayArt rather move the totals to the next
    page in that case?
 4. **GUI framework**: egui (`M6_GUI_FRAMEWORK.md`).
+
+## 7. Review decisions (Jonny, 2026-12-18)
+
+1. **LayArt following pages** (§4.1) accepted as proposed.
+2. **Last position goes along with the totals** kept, with better packing:
+   flexible space between rows (`row_gap_min`/`row_gap_max`, §3) first
+   squeezes the last page so the totals fit, and stretches pages the table
+   continues from. Order, content and rows are never changed or split;
+   integer µm arithmetic; the theme controls the range, a fixed gap is the
+   default.
+3. **LayArt tall totals** (`mixed-tax`, six VAT rows) accepted: the grey
+   totals block is drawn after the column rules (element order), so its
+   background masks them.
+4. **GUI framework: egui/eframe** accepted; the version is pinned in
+   `composer-studio` and GUI dependencies stay inside that crate.
+5. **Single position plus totals that do not fit one page**: the position
+   stays on page 1, the totals continue on page 2; never a page 1 with an
+   empty table. A first position taller than page 1's table area is an
+   overflow error (§3). Tests: `pagination.rs`
+   `a_single_position_keeps_page_one_and_the_totals_continue`,
+   `page_one_never_has_an_empty_table`.
+6. **Carried-forward subtotal ("Übertrag")**: not in M6. Possible later
+   model: InvoiceTool supplies a pre-calculated carry-forward amount per
+   position (a display string), and the composer only shows the one of the
+   last position before each page break; the composer still never sums.

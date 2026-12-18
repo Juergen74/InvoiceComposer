@@ -418,7 +418,12 @@ pub(crate) struct Table {
     /// The main style: its first baseline is shared by every column.
     pub(crate) style: usize,
     pub(crate) row_min_height: Length,
+    /// The preferred gap between rows.
     pub(crate) row_gap: Length,
+    /// The range the gap may shrink to (to fit the end of the document)
+    /// and grow to (on pages the table continues from).
+    pub(crate) row_gap_min: Length,
+    pub(crate) row_gap_max: Length,
     pub(crate) header: Option<TableHeader>,
     /// `y` and `h` of the table on following pages (same `x` and `w`).
     pub(crate) following: (Length, Length),

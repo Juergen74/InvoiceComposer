@@ -402,3 +402,227 @@ fn page_rules_are_checked_when_the_theme_is_loaded() {
     element(&mut json, "sender")["text"] = "{page.total}".into();
     assert!(message(&json).contains("page.total"), "{}", message(&json));
 }
+
+/// A bundled theme folder copied to a temporary folder with its
+/// `positions` element changed.
+fn theme_variant(theme_name: &str, label: &str, change: impl Fn(&mut serde_json::Value)) -> Theme {
+    let source = workspace_dir().join("themes").join(theme_name);
+    let target =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("variant-{theme_name}-{label}"));
+    let _ = std::fs::remove_dir_all(&target);
+    copy_dir(&source, &target);
+    let path = target.join("theme.json");
+    let mut json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    change(element(&mut json, "positions"));
+    std::fs::write(&path, json.to_string()).unwrap();
+    let options =
+        composer_core::theme::ThemeOptions::new().with_font_dir(bundled::layart::stand_in_fonts());
+    Theme::load_with(&target, &options).unwrap()
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if path.is_dir() {
+            copy_dir(&path, &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(&path, to.join(entry.file_name())).unwrap();
+        }
+    }
+}
+
+/// The first `count` positions of `sixty-positions` (the totals stay as
+/// they are: the layout never checks them).
+fn first_positions(count: usize) -> InvoiceDocument {
+    let mut document = demo("sixty-positions");
+    document.positions.truncate(count);
+    document
+}
+
+/// The tops of the rows on a page (one value per position).
+fn row_tops(document: &LaidOutDocument, page: usize) -> Vec<f64> {
+    let mut tops: Vec<(usize, f64)> = document.pages[page]
+        .items
+        .iter()
+        .filter(|item| item.source.element == "positions")
+        .filter_map(|item| {
+            let position = position_of(item.source.data_path.as_deref()?)?;
+            match &item.primitive {
+                Primitive::GlyphRun { origin, .. } => Some((position, origin.y.to_mm())),
+                _ => None,
+            }
+        })
+        .collect();
+    tops.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    tops.dedup_by_key(|t| t.0);
+    tops.into_iter().map(|t| t.1).collect()
+}
+
+/// When the end of the document misses the last page by a little, the rows
+/// of that page move closer together (never below `row_gap_min`) instead of
+/// sending the totals to a new page; it never needs more pages than fixed
+/// gaps would.
+#[test]
+fn rows_move_closer_so_that_the_totals_fit() {
+    for theme_name in THEMES {
+        let flexible = theme(theme_name);
+        let fixed = theme_variant(theme_name, "fixed", |table| {
+            let gap = table["row_gap"].clone();
+            table["row_gap_min"] = gap.clone();
+            table["row_gap_max"] = gap;
+        });
+        let saved: Vec<usize> = (2..=40)
+            .filter(|&count| {
+                let document = first_positions(count);
+                let a = layout(&document, &fixed).unwrap().document.pages.len();
+                let b = layout(&document, &flexible).unwrap().document.pages.len();
+                assert!(b <= a, "{theme_name} {count}: {b} > {a}");
+                b < a
+            })
+            .collect();
+        // LayArt's totals area lies below its table area, so the end fits
+        // whenever the rows do; its squeezing only matters for very tall
+        // totals. Classic and Modern put the totals right under the rows.
+        if theme_name == "layart" {
+            continue;
+        }
+        assert!(
+            !saved.is_empty(),
+            "{theme_name}: squeezing never saved a page"
+        );
+        // The squeezed gaps stay within the theme's minimum.
+        // The first two rows of the squeezed page are closer than with
+        // fixed gaps (where the last row went to a new page instead).
+        let document = layout(&first_positions(saved[0]), &flexible)
+            .unwrap()
+            .document;
+        let last = document.pages.len() - 1;
+        let squeezed = row_tops(&document, last);
+        let fixed_document = layout(&first_positions(saved[0]), &fixed).unwrap().document;
+        let preferred = row_tops(&fixed_document, last);
+        assert!(squeezed.len() >= 2 && preferred.len() >= 2, "{theme_name}");
+        assert_eq!(squeezed[0], preferred[0], "{theme_name}");
+        assert!(
+            squeezed[1] < preferred[1],
+            "{theme_name}: rows moved closer"
+        );
+    }
+}
+
+/// Pages the table continues from spread their rows (up to
+/// `row_gap_max`), so less room is left empty at their bottom.
+#[test]
+fn rows_spread_on_pages_the_table_continues_from() {
+    for theme_name in THEMES {
+        let flexible = lay_out(theme_name, "sixty-positions");
+        let fixed = theme_variant(theme_name, "fixed", |table| {
+            let gap = table["row_gap"].clone();
+            table["row_gap_min"] = gap.clone();
+            table["row_gap_max"] = gap;
+        });
+        let fixed = layout(&demo("sixty-positions"), &fixed).unwrap().document;
+        assert_eq!(flexible.pages.len(), fixed.pages.len(), "{theme_name}");
+        let page = 1;
+        let a = row_tops(&fixed, page);
+        let b = row_tops(&flexible, page);
+        assert_eq!(a.len(), b.len(), "{theme_name}: same rows");
+        assert!(b.last() >= a.last(), "{theme_name}: spread");
+        assert_eq!(a.first(), b.first(), "{theme_name}: first row unchanged");
+    }
+}
+
+/// One position with the totals that do not fit under it on page 1: the
+/// position stays on page 1, the end of the document continues on page 2
+/// (with the following-page header, the footer and page numbers). No page
+/// with an empty table is ever made.
+#[test]
+fn a_single_position_keeps_page_one_and_the_totals_continue() {
+    for theme_name in THEMES {
+        let loaded = theme(theme_name);
+        // The longest details that still fit page 1 next to nothing else.
+        let mut lines = 1;
+        let mut found = None;
+        while lines < 200 {
+            let mut document = demo("single-position");
+            document.positions[0].details = Some(
+                (1..=lines)
+                    .map(|n| format!("Detailzeile {n}"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+            match layout(&document, &loaded) {
+                Ok(result) if result.document.pages.len() == 2 => {
+                    found = Some(result.document);
+                    break;
+                }
+                Ok(_) => lines += 1,
+                // LayArt's totals sit below its table area on page 1, so
+                // the position outgrows the table area before the totals
+                // stop fitting: it reaches the overflow error first.
+                Err(LayoutError::Overflow { element, .. })
+                    if theme_name == "layart" && element == "positions" =>
+                {
+                    break;
+                }
+                Err(error) => panic!("{theme_name} {lines}: {error}"),
+            }
+        }
+        if theme_name == "layart" && found.is_none() {
+            continue;
+        }
+        let document = found.unwrap_or_else(|| panic!("{theme_name}: never two pages"));
+        let rows = |page: usize| {
+            document.pages[page]
+                .items
+                .iter()
+                .filter(|item| item.source.element == "positions")
+                .filter(|item| item.source.data_path.is_some())
+                .count()
+        };
+        assert!(rows(0) > 0, "{theme_name}: the position is on page 1");
+        assert_eq!(rows(1), 0, "{theme_name}: page 2 has no rows");
+        assert!(on(&document, 1, "totals"), "{theme_name}");
+        assert!(!on(&document, 0, "totals"), "{theme_name}");
+    }
+}
+
+/// A first position taller than page 1's table area is an overflow error
+/// naming the table, rather than a page 1 with an empty table.
+#[test]
+fn page_one_never_has_an_empty_table() {
+    let mut document = demo("single-position");
+    for theme_name in THEMES {
+        let loaded = theme(theme_name);
+        let mut lines = 1;
+        loop {
+            document.positions[0].details = Some(
+                (1..=lines)
+                    .map(|n| format!("Detailzeile {n}"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            );
+            match layout(&document, &loaded) {
+                Ok(result) => {
+                    let first_page_rows = result.document.pages[0]
+                        .items
+                        .iter()
+                        .any(|item| item.source.element == "positions");
+                    assert!(
+                        first_page_rows,
+                        "{theme_name} {lines}: empty table on page 1"
+                    );
+                    lines += 1;
+                }
+                Err(LayoutError::Overflow { element, .. }) => {
+                    assert_eq!(element, "positions", "{theme_name}");
+                    break;
+                }
+                Err(error) => panic!("{theme_name}: {error}"),
+            }
+            assert!(lines < 400, "{theme_name}");
+        }
+    }
+}

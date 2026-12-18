@@ -13,9 +13,12 @@
 //! 3. The end of the document is laid out as one group under the last row.
 //!    It keeps its theme positions, moved down when the last row reaches
 //!    into it, or up (never above the last row) when it grows past
-//!    `page.flow_bottom`. If it does not fit, the last row moves with it to
-//!    a new page (when its page keeps at least one row), else it goes to a
-//!    page of its own; if even that is too small, it is an overflow error.
+//!    `page.flow_bottom`. If it does not fit, the rows of the last page move
+//!    closer together (down to `row_gap_min`); if that is not enough, the
+//!    last row moves with it to a new page (when its page keeps at least
+//!    one row), else it goes to a page of its own; if even that is too
+//!    small, it is an overflow error. Pages the table continues from then
+//!    spread their rows (up to `row_gap_max`).
 //! 4. Now that the page count is known, every page is painted in the
 //!    theme's element order: elements of that page (with page numbers),
 //!    the table's header and rows, and on the last page the end group.
@@ -134,7 +137,10 @@ impl<'a> Engine<'a> {
                     cursor = plan.content_bottom + table.row_gap.um();
                     break;
                 }
-                if page > 0 && plans[page].rows.is_empty() {
+                // A row that does not fit an empty page: on a following
+                // page it fits nowhere; on page 1 it would leave page 1
+                // with an empty table. Both are errors, never a split.
+                if plans[page].rows.is_empty() {
                     return Err(LayoutError::Overflow {
                         element: table_element.id.clone(),
                         required: um(row.height),
@@ -153,11 +159,54 @@ impl<'a> Engine<'a> {
             let highest = flow_bottom - tail.bottom;
             (lowest <= highest).then_some(lowest.max(0).min(highest))
         };
+        // Rows of one page set `gap` apart from `start`.
+        let stack = |indices: &[usize], start: i32, gap: i32| -> PagePlan {
+            let mut placed = Vec::with_capacity(indices.len());
+            let mut cursor = start;
+            let mut bottom = start;
+            for &index in indices {
+                placed.push((index, cursor));
+                bottom = cursor + rows[index].height;
+                cursor = bottom + gap;
+            }
+            PagePlan {
+                rows: placed,
+                content_bottom: bottom,
+            }
+        };
+        let gap = table.row_gap.um();
         let last = plans.len() - 1;
         let mut placed = None;
         let tail = self.tail(table_index, plans[last].content_bottom)?;
         if let Some(delta) = fits(&tail, plans[last].content_bottom) {
             placed = Some((tail, delta));
+        }
+        // The rows of the last page move closer together, down to
+        // `row_gap_min`: the largest gap (in µm) with which the end fits.
+        let min_gap = table.row_gap_min.um();
+        if placed.is_none() && min_gap < gap && plans[last].rows.len() >= 2 {
+            let indices: Vec<usize> = plans[last].rows.iter().map(|r| r.0).collect();
+            let start = region(last).1;
+            let squeezed = stack(&indices, start, min_gap);
+            let tail = self.tail(table_index, squeezed.content_bottom)?;
+            if let Some(delta) = fits(&tail, squeezed.content_bottom) {
+                let (mut fitting, mut best, mut too_wide) = (min_gap, (squeezed, tail, delta), gap);
+                while too_wide - fitting > 1 {
+                    let middle = fitting + (too_wide - fitting) / 2;
+                    let plan = stack(&indices, start, middle);
+                    let tail = self.tail(table_index, plan.content_bottom)?;
+                    match fits(&tail, plan.content_bottom) {
+                        Some(delta) => {
+                            fitting = middle;
+                            best = (plan, tail, delta);
+                        }
+                        None => too_wide = middle,
+                    }
+                }
+                let (plan, tail, delta) = best;
+                plans[last] = plan;
+                placed = Some((tail, delta));
+            }
         }
         // The last row goes along to a new page, if its page keeps a row.
         if placed.is_none() && plans[last].rows.len() >= 2 {
@@ -203,8 +252,26 @@ impl<'a> Engine<'a> {
             }
         };
 
-        // 4. Paint.
+        // Pages the table continues from spread their rows, up to
+        // `row_gap_max`, so that less room is left empty at their bottom.
+        let max_gap = table.row_gap_max.um();
         let count = plans.len();
+        if max_gap > gap {
+            for (page, plan) in plans.iter_mut().enumerate().take(count - 1) {
+                let gaps = i32::try_from(plan.rows.len()).unwrap_or(1) - 1;
+                if gaps < 1 {
+                    continue;
+                }
+                let (_, start, bottom) = region(page);
+                let extra = ((bottom - plan.content_bottom) / gaps).clamp(0, max_gap - gap);
+                if extra > 0 {
+                    let indices: Vec<usize> = plan.rows.iter().map(|r| r.0).collect();
+                    *plan = stack(&indices, start, gap + extra);
+                }
+            }
+        }
+
+        // 4. Paint.
         let mut tail_parts = tail.parts;
         for part in &mut tail_parts {
             for item in &mut part.1 {

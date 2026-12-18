@@ -319,6 +319,14 @@ pub(crate) enum KindSpec {
         row_min_height: f64,
         #[serde(default)]
         row_gap: f64,
+        /// The least the gap between rows may shrink to so that the end of
+        /// the document fits under the last row (default `row_gap`).
+        #[serde(default)]
+        row_gap_min: Option<f64>,
+        /// The most the gap may grow to on a page the table continues
+        /// from (default `row_gap`).
+        #[serde(default)]
+        row_gap_max: Option<f64>,
         #[serde(default)]
         header: Option<HeaderSpec>,
         /// Where the table continues on following pages.
