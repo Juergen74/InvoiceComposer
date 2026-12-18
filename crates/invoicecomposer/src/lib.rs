@@ -5,13 +5,15 @@
 //! This crate is the **only stable API**; the `composer-*` crates behind it
 //! carry no stability promise.
 //!
-//! # Status (milestone M1)
+//! # Status (milestone M2)
 //!
 //! Available now:
 //! - the versioned integration model ([`model::v1`], re-exported at the crate
 //!   root) with its JSON form: [`parse_document`], [`document_to_json`],
 //!   [`validate_document`];
-//! - the display-list data types ([`display`]);
+//! - the display-list data types ([`display`]), including shaped text
+//!   ([`display::Primitive::GlyphRun`]);
+//! - font loading with the embedding-permission check ([`text::FontFace`]);
 //! - the final signatures of [`layout`], [`compose_pdf`], [`write_pdf`],
 //!   [`render_page`] and [`hit_test`], which return a typed
 //!   "not implemented" error until their milestone (layout M5, PDF M3,
@@ -46,8 +48,17 @@ pub mod model {
 /// writer and the preview.
 pub mod display {
     pub use composer_core::display::{
-        DocumentMetadata, Item, LaidOutDocument, Length, Page, Point, Primitive, Rect, Rgb, Size,
-        SourceTag, Stroke,
+        DocumentMetadata, FontId, FontSet, FontSize, GlyphId, Item, LaidOutDocument, Length, Page,
+        Point, PositionedGlyph, Primitive, Rect, Rgb, Size, SourceTag, Stroke,
+    };
+}
+
+/// Fonts and text: loading a font file with its embedding permission, and
+/// the errors and warnings of setting text. Themes (M5) load their fonts
+/// through this.
+pub mod text {
+    pub use composer_core::text::{
+        Embedding, EmbeddingRestriction, FontError, FontFace, OutlineFormat, TextError, TextWarning,
     };
 }
 

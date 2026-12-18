@@ -136,6 +136,54 @@ Acceptance:
 - Restricted-licence font (`fsType` = 2) is rejected.
 - The user's Rotis faces work in a local, uncommitted test (documented how to run).
 
+### M2 implementation notes
+
+Choices made while implementing M2. Reviewed 2026-12-18: the embedding check
+at load (M3 still rechecks at export), rejecting variable fonts and
+collections, the Zlib licence, and committing the unmodified OFL test fonts
+(Rotis stays local) are **accepted**.
+
+- **Dependencies.** skrifa 0.50 (`default-features = false`, `std`) and
+  harfrust 0.16, both on read-fonts 0.47, in `composer-core` only; `deny.toml`
+  and `layer-check` enforce this. New transitive licence: Zlib (foldhash).
+- **Modules.** `text` (fonts, shaping, line breaking) imports no sibling
+  module; `display` may use `text` (glyph types, the font set). The length
+  unit moved to a new `geometry` module (still re-exported as
+  `display::Length`) so `text` can measure in it without importing `display`.
+  `layout::text` turns set text into glyph runs; M5 builds on it.
+- **Embedding rights at load.** `FontFace::from_bytes` already rejects fonts
+  that may not be embedded (`fsType` restricted licence = 2, or bitmap only),
+  because every font ends up in a PDF/A file. Preview & print (Rotis) and
+  editable are accepted; `fsType` bit 8 (no subsetting) is reported for M3.
+  Missing OS/2 table = no restriction.
+- **Also rejected at load:** font collections (`.ttc`), variable fonts
+  (`fvar`; use static instances) and fonts without `glyf` or `CFF ` outlines
+  (CFF2, bitmap-only). All are typed `FontError`s.
+- **Exact measurement.** Shaping is in font units; font units become lengths
+  with integer arithmetic only (nanometres internally, micrometres in the
+  display list), so line breaks are identical on every platform (G2). Font
+  sizes are `FontSize` in millipoints (10.5 pt exact).
+- **`GlyphRun`** stores font id, size, colour, baseline origin and glyphs
+  with advances and offsets **in font units** plus the cluster text (for
+  `ToUnicode`). Back ends position glyphs from these numbers and never shape.
+  `LaidOutDocument` gained `fonts: FontSet`; it now serialises only (fonts
+  appear as descriptors in dumps), pages still round-trip.
+- **Line breaking** as InvoiceTool: at U+0020 and tab (set as a space),
+  never at no-break space; `\n` forces a line; spaces at a break are dropped,
+  leading spaces of a paragraph kept; an over-long word is broken between
+  characters with `TextWarning::LongWordBroken`. Bold and regular runs that
+  touch without a space form one word.
+- **RTL** characters (Hebrew, Arabic and other RTL blocks, RLM/RLE/RLO/RLI)
+  give `TextError::RightToLeft`. Vertical metrics follow OS/2 typo metrics
+  when `USE_TYPO_METRICS` is set, else `hhea`.
+- **Tests.** Lato (TrueType, 2000 upem) and Source Sans 3 Regular/Bold (CFF),
+  unmodified OFL files in `crates/composer-core/tests/fonts/`. Expected
+  advances, kerning and ligatures come from fontTools and HarfBuzz; the demo
+  text line breaks (`tests/expected/wrap.txt`) were cross-checked with an
+  independent line breaker on HarfBuzz advances. The Rotis test
+  (`tests/rotis.rs`) is ignored by default and was run against InvoiceTool's
+  Rotis files.
+
 ## M3 — PDF feasibility spike → PDF exporter v1
 
 **Goal:** prove PDF/A-3b output with an XML attachment from the display list.

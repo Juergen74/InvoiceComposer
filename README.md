@@ -4,11 +4,13 @@ Composes invoices from structured data and a portable theme, and renders them
 to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
 layout. Its first client is InvoiceTool.
 
-**Status: milestone M1** — workspace, crate boundaries, public facade
+**Status: milestone M2** — workspace, crate boundaries, public facade
 skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
-validation, display-list data types, demo fixtures, CI and dependency checks.
-Nothing renders yet: layout, PDF and preview functions return a typed
-"not implemented" error naming their milestone. See
+validation, display-list data types, demo fixtures, CI and dependency checks
+(M1); fonts and text: font loading with the embedding-rights check, shaping,
+line breaking and glyph runs in the display list (M2). Nothing renders yet:
+layout, PDF and preview functions return a typed "not implemented" error
+naming their milestone. See
 [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md).
 
 ## Layout
@@ -16,7 +18,7 @@ Nothing renders yet: layout, PDF and preview functions return a typed
 | Path | Contents |
 |---|---|
 | `crates/invoicecomposer` | Public facade, the only stable API |
-| `crates/composer-core` | Integration model, display list; theme and layout from M5 |
+| `crates/composer-core` | Integration model, fonts and text, display list; theme and layout from M5 |
 | `crates/composer-pdf` | Display list → PDF/A-3b (from M3) |
 | `crates/composer-raster` | Display list → RGBA pixels, hit testing (from M4) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
@@ -52,3 +54,21 @@ The demo fixtures must stay in canonical JSON form (they are compared byte for
 byte). After an intended model change, rewrite them with
 `INVOICECOMPOSER_BLESS=1 cargo test -p invoicecomposer --test fixtures` and
 review the diff.
+
+The line breaks of the demo texts are compared with
+`crates/composer-core/tests/expected/wrap.txt`; after an intended change,
+rewrite it with `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test wrap`
+and review the diff.
+
+## Fonts
+
+Tests use two SIL OFL fonts committed unmodified in
+`crates/composer-core/tests/fonts/` (Lato, TrueType; Source Sans 3, CFF).
+Commercial fonts are never committed. InvoiceTool's Rotis faces are checked by
+a local test that is ignored by default; point it at the folder holding
+`RotisSemiSansStd.otf` and `RotisSemiSansStd-Bold.otf`:
+
+```sh
+INVOICECOMPOSER_ROTIS_DIR=../InvoiceTool/resources/fonts \
+    cargo test -p composer-core --test rotis -- --ignored
+```

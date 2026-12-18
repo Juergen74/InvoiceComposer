@@ -201,8 +201,14 @@ fn a_lower_module_using_a_higher_one_is_rejected() {
     );
     fixture::write(&src.join("theme.rs"), "use crate::model::v1;\n");
     fixture::write(&src.join("display.rs"), "use crate::layout::layout;\n");
+    fixture::write(&src.join("geometry.rs"), "pub struct Length(i32);\n");
+    fixture::write(
+        &src.join("text/mod.rs"),
+        "use crate::geometry::Length;\nuse crate::display::Page;\n",
+    );
     let problems = check_modules(&src);
-    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert_eq!(problems.len(), 3, "{problems:?}");
     assert!(problems[0].starts_with("composer-core: module `model` uses `crate::display`"));
-    assert!(problems[1].starts_with("composer-core: module `display` uses `crate::layout`"));
+    assert!(problems[1].starts_with("composer-core: module `text` uses `crate::display`"));
+    assert!(problems[2].starts_with("composer-core: module `display` uses `crate::layout`"));
 }

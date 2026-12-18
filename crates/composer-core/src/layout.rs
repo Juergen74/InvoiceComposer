@@ -1,4 +1,7 @@
-//! The layout engine (`docs/ARCHITECTURE.md` §2.3). Placeholder until M5.
+//! The layout engine (`docs/ARCHITECTURE.md` §2.3). Placeholder until M5,
+//! except [`text`], which turns set text into glyph runs (M2).
+
+pub mod text;
 
 use std::fmt;
 
