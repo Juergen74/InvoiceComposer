@@ -390,6 +390,40 @@ Acceptance:
 - Golden display-list dumps for all demo × theme combinations, identical on all
   three OSes (guarantee G2).
 
+### M6 implementation notes
+
+Reviewed by Jonny on 2026-12-18 (decisions in `M6_PAGINATION.md` §7); the
+full records are `M6_PAGINATION.md` and `M6_GUI_FRAMEWORK.md`.
+
+- **Pagination in the existing engine** (`composer-core/src/layout/pages.rs`):
+  rows set once, never split, onto as many pages as needed; the end of the
+  document (`pages: "last"`: totals, closing text, payment information)
+  laid out as one group under the last row, growing as its text needs,
+  moving up or down within the page, taking the last position along to a
+  new page when it does not fit. Flexible space between rows
+  (`row_gap_min`/`row_gap_max`) squeezes the last page so the totals fit
+  and stretches pages the table continues from. A single position stays on
+  page 1 (never an empty table there). One `LaidOutDocument` with every
+  page for PDF and preview. No carried-forward subtotals (later option:
+  per-position values from InvoiceTool, displayed only).
+- **Theme format** (v1; no backwards compatibility needed before release): `pages` and `multi_page_only` on
+  elements, `following` and header `repeat`/`background`/`gap_after` on the
+  table, `page.flow_bottom`, `{page.number}`/`{page.count}` outside the
+  flow; the loader rejects page numbers and cross-flow anchors in the flow.
+- **LayArt**: page 1 unchanged (M5 golden files identical); following pages
+  with logo, heading line, column rules, footer; "Seite x von n" on
+  multi-page invoices only.
+- **Classic** (Source Sans 3) and **Modern** (Lato) bundled with their OFL
+  fonts and a placeholder logo, `de` and `en`.
+- **Demo data**: `single-position`, `twelve-positions` (en),
+  `sixty-positions`, plus the M1 demos, all with all three themes.
+- **Acceptance**: 24 golden dumps (`composer-core/tests/expected/pages/`),
+  24 PDFs StrictPDF `Compliant` (`composer-pdf/tests/pages.rs`), preview =
+  PDF on every page, typed overflow errors.
+- **GUI framework**: egui/eframe proposed after a spike
+  (`spikes/studio-egui/`, outside the workspace): one edit ≈ 50 ms of
+  layout and rendering, a tenth of M7's 0.5 s budget.
+
 ## M7 — Theme designer application (`composer-studio`)
 
 **Goal:** users create and adjust themes visually.

@@ -38,6 +38,10 @@ pub(crate) struct ThemeFile {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PageSpec {
     pub(crate) size: String,
+    /// Lowest edge of the elements on the last page (`pages: "last"`), in
+    /// mm from the top; default the page height.
+    #[serde(default)]
+    pub(crate) flow_bottom: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -103,15 +107,28 @@ pub(crate) struct NumberSpec {
     pub(crate) min_fraction_digits: u8,
 }
 
-/// One element: its `id`, and its `kind` with the kind's own fields.
+/// One element: its `id`, the pages it is on, and its `kind` with the
+/// kind's own fields.
 ///
 /// Read in two steps because serde's `flatten` cannot be combined with
-/// `deny_unknown_fields`: the `id` is taken out first, the rest must match
-/// the kind exactly.
+/// `deny_unknown_fields`: `id`, `pages` and `multi_page_only` are taken out
+/// first, the rest must match the kind exactly.
 #[derive(Debug)]
 pub(crate) struct ElementSpec {
     pub(crate) id: String,
+    pub(crate) pages: Option<PagesSpec>,
+    pub(crate) multi_page_only: bool,
     pub(crate) kind: KindSpec,
+}
+
+/// Which pages an element is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum PagesSpec {
+    First,
+    Following,
+    All,
+    Last,
 }
 
 impl<'de> Deserialize<'de> for ElementSpec {
@@ -123,9 +140,30 @@ impl<'de> Deserialize<'de> for ElementSpec {
             Some(_) => return Err(D::Error::custom("element `id` must be a string")),
             None => return Err(D::Error::missing_field("id")),
         };
+        let pages =
+            match object.remove("pages") {
+                None => None,
+                Some(value) => Some(PagesSpec::deserialize(value).map_err(|error| {
+                    D::Error::custom(format!("element `{id}`, `pages`: {error}"))
+                })?),
+            };
+        let multi_page_only = match object.remove("multi_page_only") {
+            None => false,
+            Some(serde_json::Value::Bool(value)) => value,
+            Some(_) => {
+                return Err(D::Error::custom(format!(
+                    "element `{id}`: `multi_page_only` must be true or false"
+                )));
+            }
+        };
         let kind = KindSpec::deserialize(serde_json::Value::Object(object))
             .map_err(|error| D::Error::custom(format!("element `{id}`: {error}")))?;
-        Ok(Self { id, kind })
+        Ok(Self {
+            id,
+            pages,
+            multi_page_only,
+            kind,
+        })
     }
 }
 
@@ -281,8 +319,19 @@ pub(crate) enum KindSpec {
         row_min_height: f64,
         #[serde(default)]
         row_gap: f64,
+        /// The least the gap between rows may shrink to so that the end of
+        /// the document fits under the last row (default `row_gap`).
+        #[serde(default)]
+        row_gap_min: Option<f64>,
+        /// The most the gap may grow to on a page the table continues
+        /// from (default `row_gap`).
+        #[serde(default)]
+        row_gap_max: Option<f64>,
         #[serde(default)]
         header: Option<HeaderSpec>,
+        /// Where the table continues on following pages.
+        #[serde(default)]
+        following: Option<FollowingSpec>,
         columns: Vec<TableColumnSpec>,
         #[serde(default)]
         anchor: Option<AnchorSpec>,
@@ -389,6 +438,28 @@ pub(crate) struct HeaderSpec {
     pub(crate) style: String,
     pub(crate) height: f64,
     pub(crate) cells: BTreeMap<String, String>,
+    /// Repeat the header on every page the table continues on.
+    #[serde(default = "yes")]
+    pub(crate) repeat: bool,
+    /// Fill of the header row (`height` high, the table's width).
+    #[serde(default)]
+    pub(crate) background: Option<String>,
+    /// Space between the header row and the first row.
+    #[serde(default)]
+    pub(crate) gap_after: f64,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// The table's frame on following pages: same `x` and `w`, its own `y`
+/// and `h`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FollowingSpec {
+    pub(crate) y: f64,
+    pub(crate) h: f64,
 }
 
 #[derive(Debug, Deserialize)]

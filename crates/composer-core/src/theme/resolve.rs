@@ -7,14 +7,14 @@ use std::path::{Component, Path, PathBuf};
 
 use super::schema::{self, AlignSpec, KindSpec, ThemeFile};
 use super::template::{
-    Context, Field, PartyRole, Template, TemplateError, check_context, is_key_byte,
+    Context, Field, PartyRole, Piece, Template, TemplateError, check_context, is_key_byte,
 };
 use super::{
     Align, AmountFormat, AmountPiece, Anchor, Asset, Block, Color, Column, Columns, DatePiece,
     Element, ElementKind, Entry, Fit, FontRole, Formats, Frame, MAX_FILE_BYTES,
-    MAX_THEME_JSON_BYTES, NumberFormat, PageSize, PeriodPiece, RichSource, Separator, THEME_FORMAT,
-    THEME_FORMAT_VERSION, Table, TableColumn, TableHeader, TextContent, TextStyle, Theme,
-    ThemeError, ThemeOptions, ThemeWarning, Totals, TotalsRow, VatNote, VectorGraphic,
+    MAX_THEME_JSON_BYTES, NumberFormat, PageSize, Pages, PeriodPiece, RichSource, Separator,
+    THEME_FORMAT, THEME_FORMAT_VERSION, Table, TableColumn, TableHeader, TextContent, TextStyle,
+    Theme, ThemeError, ThemeOptions, ThemeWarning, Totals, TotalsRow, VatNote, VectorGraphic,
 };
 use crate::geometry::Length;
 use crate::image::{RasterImage, ignored_color_chunks};
@@ -525,6 +525,7 @@ impl<'f> Resolver<'f> {
             "A4" => PageSize {
                 width: Length::from_um(210_000),
                 height: Length::from_um(297_000),
+                flow_bottom: Length::from_um(297_000),
             },
             other => {
                 return Err(invalid(
@@ -533,6 +534,17 @@ impl<'f> Resolver<'f> {
                 ));
             }
         };
+        let mut page = page;
+        if let Some(bottom) = file.page.flow_bottom {
+            let bottom = mm(bottom, "page", "flow_bottom", false)?;
+            if bottom.um() > page.height.um() || bottom.um() <= 0 {
+                return Err(invalid(
+                    "page, `flow_bottom`",
+                    "must lie on the page, below its top edge",
+                ));
+            }
+            page.flow_bottom = bottom;
+        }
         let formats = formats(file)?;
         if formats.keys().ne(self.labels.keys()) {
             return Err(invalid(
@@ -549,7 +561,16 @@ impl<'f> Resolver<'f> {
             if ids.insert(spec.id.clone(), elements.len()).is_some() {
                 return Err(invalid(&location, "the id is used twice"));
             }
-            let element = self.element(&spec.id, &spec.kind, &location, &ids)?;
+            let mut element = self.element(&spec.id, &spec.kind, &location, &ids)?;
+            self.pages(&mut element, spec, &elements, &location)?;
+            if element.pages == Pages::Last
+                && element.frame.y.um().saturating_add(element.frame.h.um()) > page.flow_bottom.um()
+            {
+                return Err(invalid(
+                    &location,
+                    "an element on the last page must end above `page.flow_bottom`",
+                ));
+            }
             match element.kind {
                 ElementKind::PositionsTable(_) => tables += 1,
                 ElementKind::Totals(_) => totals += 1,
@@ -968,11 +989,43 @@ impl<'f> Resolver<'f> {
                 style,
                 row_min_height,
                 row_gap,
+                row_gap_min,
+                row_gap_max,
                 header,
+                following,
                 columns,
                 anchor: an,
             } => {
                 let frame = frame(*x, *y, *w, *h)?;
+                let row_gap = mm(*row_gap, location, "row_gap", false)?;
+                let row_gap_min = match row_gap_min {
+                    Some(value) => mm(*value, location, "row_gap_min", false)?,
+                    None => row_gap,
+                };
+                let row_gap_max = match row_gap_max {
+                    Some(value) => mm(*value, location, "row_gap_max", false)?,
+                    None => row_gap,
+                };
+                if row_gap_min.um() > row_gap.um() || row_gap_max.um() < row_gap.um() {
+                    return Err(invalid(
+                        location,
+                        "needs `row_gap_min` ≤ `row_gap` ≤ `row_gap_max`",
+                    ));
+                }
+                let following = match following {
+                    None => (frame.y, frame.h),
+                    Some(spec) => {
+                        let at = format!("{location}, following");
+                        let fy = mm(spec.y, &at, "y", false)?;
+                        let fh = mm(spec.h, &at, "h", false)?;
+                        if i64::from(fy.um()) + i64::from(fh.um()) > 297_000 {
+                            return Err(ThemeError::OutsidePage {
+                                element: id.to_owned(),
+                            });
+                        }
+                        (fy, fh)
+                    }
+                };
                 let style = self.style(style, location)?;
                 if columns.is_empty() {
                     return Err(invalid(location, "needs at least one column"));
@@ -1043,6 +1096,13 @@ impl<'f> Resolver<'f> {
                                         .transpose()
                                 })
                                 .collect::<Result<_, _>>()?,
+                            repeat: spec.repeat,
+                            background: spec
+                                .background
+                                .as_deref()
+                                .map(|name| self.color(name, &at))
+                                .transpose()?,
+                            gap_after: mm(spec.gap_after, &at, "gap_after", false)?,
                         })
                     }
                 };
@@ -1052,8 +1112,11 @@ impl<'f> Resolver<'f> {
                     ElementKind::PositionsTable(Table {
                         style,
                         row_min_height: mm(*row_min_height, location, "row_min_height", false)?,
-                        row_gap: mm(*row_gap, location, "row_gap", false)?,
+                        row_gap,
+                        row_gap_min,
+                        row_gap_max,
                         header,
+                        following,
                         columns: resolved,
                     }),
                 )
@@ -1199,9 +1262,162 @@ impl<'f> Resolver<'f> {
             id: id.to_owned(),
             frame,
             anchor,
+            pages: Pages::First,
+            multi_page_only: false,
             kind,
         })
     }
+
+    /// Sets the pages of an element and checks what depends on them: the
+    /// table is on the pages it has rows on, the totals on the last page;
+    /// anchors stay inside the flow or outside it; the flow (laid out
+    /// before the page count is known) uses no page numbers.
+    fn pages(
+        &self,
+        element: &mut Element,
+        spec: &schema::ElementSpec,
+        earlier: &[Element],
+        location: &str,
+    ) -> Result<(), ThemeError> {
+        use schema::PagesSpec;
+        let at = format!("{location}, `pages`");
+        element.pages = match (&element.kind, spec.pages) {
+            (ElementKind::PositionsTable(_), None) => Pages::Flow,
+            (ElementKind::PositionsTable(_), Some(_)) => {
+                return Err(invalid(
+                    at,
+                    "cannot be set: the table is on every page it has rows on",
+                ));
+            }
+            (ElementKind::Totals(_), None | Some(PagesSpec::Last)) => Pages::Last,
+            (ElementKind::Totals(_), Some(_)) => {
+                return Err(invalid(at, "the totals are on the last page (\"last\")"));
+            }
+            (_, None | Some(PagesSpec::First)) => Pages::First,
+            (_, Some(PagesSpec::Following)) => Pages::Following,
+            (_, Some(PagesSpec::All)) => Pages::All,
+            (_, Some(PagesSpec::Last)) => Pages::Last,
+        };
+        let in_flow = |pages: Pages| matches!(pages, Pages::Flow | Pages::Last);
+        element.multi_page_only = spec.multi_page_only;
+        if spec.multi_page_only && in_flow(element.pages) {
+            return Err(invalid(
+                format!("{location}, `multi_page_only`"),
+                "is for elements outside the flow (not the table or `pages: \"last\"`)",
+            ));
+        }
+        if let Some(anchor) = element.anchor
+            && let Some(target) = earlier.get(anchor.below)
+        {
+            let allowed = match element.pages {
+                Pages::Last => in_flow(target.pages),
+                _ => !in_flow(target.pages),
+            };
+            if !allowed {
+                let reason = if element.pages == Pages::Last {
+                    format!(
+                        "an element on the last page can only follow the positions table or \
+                         another element with `pages: \"last\"`, not `{}`",
+                        target.id
+                    )
+                } else {
+                    format!(
+                        "`{}` is part of the flow (table or last page); only an element with \
+                         `pages: \"last\"` can follow it",
+                        target.id
+                    )
+                };
+                return Err(invalid(format!("{location}, `anchor`"), reason));
+            }
+        }
+        if in_flow(element.pages) {
+            for template in templates(&element.kind) {
+                if let Some(binding) = self.page_binding(template) {
+                    return Err(ThemeError::UnknownBinding {
+                        location: location.to_owned(),
+                        binding,
+                        reason: "is a page number, which the flow (the table and the last \
+                                 page) cannot show; put it in an element outside the flow"
+                            .into(),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The first `page.*` binding a template uses, directly or in a label.
+    fn page_binding(&self, template: &Template) -> Option<String> {
+        for piece in &template.pieces {
+            match piece {
+                Piece::Field { fields, source } if fields.iter().any(Field::is_page) => {
+                    return Some(source.clone());
+                }
+                Piece::Label(key) => {
+                    for labels in self.labels.values() {
+                        if let Some(label) = labels.get(key)
+                            && let Some(binding) = self.page_binding(label)
+                        {
+                            return Some(format!("label.{key}: {binding}"));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+}
+
+/// Every template of an element.
+fn templates(kind: &ElementKind) -> Vec<&Template> {
+    let mut list = Vec::new();
+    match kind {
+        ElementKind::Text { content, .. } => match content {
+            TextContent::Lines(lines) => list.extend(lines),
+            TextContent::Parts { parts, .. } => list.extend(parts),
+        },
+        ElementKind::Fields { rows, .. } => {
+            for (label, value) in rows {
+                list.push(label);
+                list.push(value);
+            }
+        }
+        ElementKind::Columns(columns) => {
+            for column in &columns.columns {
+                list.extend(&column.min_width_text);
+                for entry in &column.entries {
+                    match entry {
+                        Entry::Labeled { label, value, .. } => {
+                            list.push(label);
+                            list.push(value);
+                        }
+                        Entry::Text { text, .. } => list.push(text),
+                    }
+                }
+            }
+        }
+        ElementKind::PositionsTable(table) => {
+            if let Some(header) = &table.header {
+                list.extend(header.cells.iter().flatten());
+            }
+            for column in &table.columns {
+                list.extend(column.blocks.iter().map(|block| &block.text));
+            }
+        }
+        ElementKind::Totals(totals) => {
+            list.extend(totals.labels.values());
+            if let Some(note) = &totals.vat_note {
+                list.push(&note.text);
+            }
+        }
+        ElementKind::Address { .. }
+        | ElementKind::RichText { .. }
+        | ElementKind::Image { .. }
+        | ElementKind::Rect { .. }
+        | ElementKind::Line { .. } => {}
+    }
+    list
 }
 
 fn template_error(error: TemplateError, location: &str) -> ThemeError {

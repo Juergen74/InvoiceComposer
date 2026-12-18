@@ -7,7 +7,8 @@
 //!
 //! `--font-dir` names a folder with font files the theme describes but does
 //! not ship (e.g. Rotis for the LayArt theme). The preview is written at
-//! 150 dpi as a binary PPM, which needs no image library.
+//! 150 dpi as a binary PPM, which needs no image library; a document of
+//! several pages gets one file per page (`OUT-p1.ppm`, `OUT-p2.ppm`, …).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -60,13 +61,24 @@ fn run() -> Result<(), String> {
         invoicecomposer::write_pdf(&laid_out, &PdfOptions::default()).map_err(|e| e.to_string())?;
     std::fs::write(pdf, bytes).map_err(|e| format!("{pdf}: {e}"))?;
     if let Some(path) = preview {
-        let image =
-            invoicecomposer::render_page(&laid_out, 0, 150.0 / 25.4).map_err(|e| e.to_string())?;
-        let mut ppm = format!("P6\n{} {}\n255\n", image.width, image.height).into_bytes();
-        for [r, g, b, _] in image.pixels.as_chunks::<4>().0 {
-            ppm.extend_from_slice(&[*r, *g, *b]);
+        // One page: OUT.ppm; several: OUT-p1.ppm, OUT-p2.ppm, …
+        let count = laid_out.pages.len();
+        for index in 0..count {
+            let image = invoicecomposer::render_page(&laid_out, index, 150.0 / 25.4)
+                .map_err(|e| e.to_string())?;
+            let mut ppm = format!("P6\n{} {}\n255\n", image.width, image.height).into_bytes();
+            for [r, g, b, _] in image.pixels.as_chunks::<4>().0 {
+                ppm.extend_from_slice(&[*r, *g, *b]);
+            }
+            let target = if count == 1 {
+                path.clone()
+            } else {
+                let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned());
+                let name = format!("{}-p{}.ppm", stem.unwrap_or_default(), index + 1);
+                path.with_file_name(name)
+            };
+            std::fs::write(&target, ppm).map_err(|e| format!("{}: {e}", target.display()))?;
         }
-        std::fs::write(&path, ppm).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(())
 }

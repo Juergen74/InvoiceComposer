@@ -34,6 +34,10 @@
           "enum": [
             "A4"
           ]
+        },
+        "flow_bottom": {
+          "type": "number",
+          "description": "Lowest edge of the elements on the last page (`pages: \"last\"`), mm from the top (at most 3 decimals); default the page height. See docs/M6_PAGINATION.md."
         }
       },
       "required": [
@@ -195,7 +199,7 @@
     },
     "anchor": {
       "type": "object",
-      "description": "Moves the element down to `gap` below the bottom of an earlier element if that is lower than its own y",
+      "description": "Moves the element down to `gap` below the bottom of an earlier element if that is lower than its own y. Elements on the last page follow the positions table or other `last` elements (their content bottom); other elements follow elements outside the flow (their frame bottom). Anchored below an element, the positions table starts below that element's content on page 1 and keeps its bottom edge.",
       "properties": {
         "below": {
           "type": "string",
@@ -307,7 +311,7 @@
       "properties": {
         "text": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "style": {
           "type": "string",
@@ -329,15 +333,15 @@
       "properties": {
         "label": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "value": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "text": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "style": {
           "type": "string",
@@ -382,6 +386,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "style": {
               "type": "string",
               "description": "Text style"
@@ -391,13 +403,13 @@
             },
             "text": {
               "type": "string",
-              "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+              "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
             },
             "parts": {
               "type": "array",
               "items": {
                 "type": "string",
-                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
               }
             },
             "separator": {
@@ -449,6 +461,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "style": {
               "type": "string",
               "description": "Text style"
@@ -496,6 +516,14 @@
             },
             "anchor": {
               "$ref": "#/$defs/anchor"
+            },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
             },
             "style": {
               "type": "string",
@@ -556,6 +584,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "style": {
               "type": "string",
               "description": "Value style"
@@ -575,11 +611,11 @@
                 "properties": {
                   "label": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   },
                   "value": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   }
                 },
                 "required": [
@@ -630,6 +666,14 @@
             },
             "anchor": {
               "$ref": "#/$defs/anchor"
+            },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
             },
             "style": {
               "type": "string",
@@ -687,6 +731,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "asset": {
               "$ref": "#/$defs/path"
             },
@@ -738,6 +790,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "fill": {
               "$ref": "#/$defs/color"
             },
@@ -788,6 +848,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "color": {
               "$ref": "#/$defs/color"
             },
@@ -837,6 +905,14 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
+            "multi_page_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
+            },
             "style": {
               "type": "string",
               "description": "Text style"
@@ -878,7 +954,7 @@
                   },
                   "min_width_text": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   },
                   "entries": {
                     "type": "array",
@@ -908,7 +984,7 @@
         },
         {
           "type": "object",
-          "description": "The positions, one row each; the first block of every column shares the first baseline, later blocks hang below",
+          "description": "The positions, one row each; the first block of every column shares the first baseline, later blocks hang below; continues on following pages (rows are never split)",
           "properties": {
             "id": {
               "$ref": "#/$defs/id"
@@ -947,6 +1023,14 @@
               "type": "number",
               "description": "Space between rows (mm, at most 3 decimals)"
             },
+            "row_gap_min": {
+              "type": "number",
+              "description": "Smallest space between rows when a page is squeezed so the totals fit (mm, at most 3 decimals; default row_gap)"
+            },
+            "row_gap_max": {
+              "type": "number",
+              "description": "Largest space between rows when a page the table continues from is stretched (mm, at most 3 decimals; default row_gap)"
+            },
             "header": {
               "type": "object",
               "properties": {
@@ -963,14 +1047,46 @@
                   "description": "Column id → template",
                   "additionalProperties": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   }
+                },
+                "repeat": {
+                  "type": "boolean",
+                  "default": true,
+                  "description": "Repeat the header on every page the table continues on"
+                },
+                "background": {
+                  "type": "string",
+                  "description": "#RRGGBB or the name of a colour in `colors`: fill of the header row (`height` high, the table's width)"
+                },
+                "gap_after": {
+                  "type": "number",
+                  "description": "Space between the header row and the first row (mm, at most 3 decimals)"
                 }
               },
               "required": [
                 "style",
                 "height",
                 "cells"
+              ],
+              "additionalProperties": false
+            },
+            "following": {
+              "type": "object",
+              "description": "The table's frame on following pages: same x and w",
+              "properties": {
+                "y": {
+                  "type": "number",
+                  "description": "Top edge (mm, at most 3 decimals)"
+                },
+                "h": {
+                  "type": "number",
+                  "description": "Height (mm, at most 3 decimals)"
+                }
+              },
+              "required": [
+                "y",
+                "h"
               ],
               "additionalProperties": false
             },
@@ -1064,6 +1180,9 @@
             "anchor": {
               "$ref": "#/$defs/anchor"
             },
+            "pages": {
+              "$ref": "#/$defs/pages"
+            },
             "style": {
               "type": "string",
               "description": "Text style"
@@ -1153,7 +1272,7 @@
               "description": "Row → template; vat labels may use vat.*, adjustment labels adjustment.*",
               "additionalProperties": {
                 "type": "string",
-                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
               }
             },
             "vat_note": {
@@ -1162,7 +1281,7 @@
               "properties": {
                 "text": {
                   "type": "string",
-                  "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                  "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                 },
                 "style": {
                   "type": "string",
@@ -1196,6 +1315,16 @@
           "additionalProperties": false
         }
       ]
+    },
+    "pages": {
+      "enum": [
+        "first",
+        "following",
+        "all",
+        "last"
+      ],
+      "default": "first",
+      "description": "The pages the element is on: first page (default), every following page, every page, or the end of the document (`last`: laid out after the last row of the positions table, may grow beyond its h, moves as one group). The positions table is on every page it has rows on and takes no `pages`; the totals are always `last`. See docs/M6_PAGINATION.md."
     }
   }
 }

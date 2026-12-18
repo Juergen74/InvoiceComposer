@@ -1,25 +1,20 @@
 //! M5 acceptance for the LayArt theme: InvoiceTool's invoice recreated as a
 //! theme. Field positions match InvoiceTool's `resources/layout.xml` within
 //! 0.1 mm, amounts and VAT rows are printed exactly as supplied, layout is
-//! deterministic (guarantee G2), and documents that do not fit one page
-//! fail with a typed error.
+//! deterministic (guarantee G2). M6: longer documents continue on
+//! following pages.
 //!
-//! The display-list dumps in `tests/expected/layart-*.txt` are compared on
-//! every run. After an intended change, rewrite them with
-//! `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test layart` and
-//! review the diff.
+//! The display-list dumps of every demo with LayArt are compared in
+//! `tests/pagination.rs` (`tests/expected/pages/layart-*.txt`).
 
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 #[path = "../../../testdata/themes/layart.rs"]
 mod layart;
 
-use std::fmt::Write as _;
-use std::path::Path;
-
-use composer_core::display::{Item, LaidOutDocument, PathSegment, Primitive};
+use composer_core::display::{Item, LaidOutDocument, Primitive};
 use composer_core::geometry::Length;
-use composer_core::layout::{LayoutError, LayoutWarning, layout};
+use composer_core::layout::{LayoutWarning, layout};
 use composer_core::model::Decimal;
 use composer_core::model::v1::{TaxCategory, VatLine};
 use layart::{demo, layart};
@@ -230,23 +225,109 @@ fn layout_is_deterministic() {
     }
 }
 
+/// M6: documents longer than one page continue on following pages with
+/// the LayArt logo, a short heading and the footer; page 1 keeps every
+/// position of M5, and one-page invoices show no page number.
 #[test]
-fn documents_that_do_not_fit_one_page_fail_with_the_element_named() {
-    for (name, element) in [
-        ("long-texts", "closing"),
-        ("many-positions", "positions"),
-        ("mixed-tax", "totals"),
+fn long_documents_continue_on_following_pages() {
+    for (name, pages) in [
+        ("domestic", 1),
+        ("international", 1),
+        ("long-texts", 1),
+        ("mixed-tax", 2),
+        ("many-positions", 4),
     ] {
-        match layout(&demo(name), &layart()) {
-            Err(LayoutError::Overflow {
-                element: found,
-                required,
-                available,
-            }) => {
-                assert_eq!(found, element, "{name}");
-                assert!(required > available, "{name}");
+        let document = lay_out(name);
+        assert_eq!(document.pages.len(), pages, "{name}");
+        let on = |page: usize, element: &str| {
+            document.pages[page]
+                .items
+                .iter()
+                .any(|item| item.source.element == element)
+        };
+        let last = pages - 1;
+        assert!(on(last, "totals"), "{name}: totals on the last page");
+        assert!(on(last, "signature"), "{name}: signature on the last page");
+        for page in 0..pages {
+            assert!(on(page, "logo") && on(page, "footer"), "{name} p{page}");
+            assert_eq!(on(page, "recipient"), page == 0, "{name} p{page}");
+            assert_eq!(on(page, "following_heading"), page > 0, "{name} p{page}");
+            assert_eq!(on(page, "page_number"), pages > 1, "{name} p{page}");
+            if page < last {
+                assert!(!on(page, "totals"), "{name} p{page}");
             }
-            other => panic!("{name}: {other:?}"),
+        }
+    }
+    // Following pages: the table continues at 47 mm, below its heading rule.
+    let document = lay_out("many-positions");
+    let top = document.pages[1]
+        .items
+        .iter()
+        .find(|item| item.source.element == "positions")
+        .unwrap()
+        .source
+        .rect;
+    assert_near("following table y", mm(top.origin.y), 47.0);
+    assert_near("following table h", mm(top.size.height), 164.0);
+    let numbers: Vec<String> = (0..4)
+        .map(|page| {
+            document.pages[page]
+                .items
+                .iter()
+                .filter(|item| item.source.element == "page_number")
+                .filter_map(|item| match &item.primitive {
+                    Primitive::GlyphRun { glyphs, .. } => {
+                        Some(glyphs.iter().map(|g| g.text.as_str()).collect::<String>())
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect();
+    assert_eq!(
+        numbers,
+        [
+            "Seite 1 von 4",
+            "Seite 2 von 4",
+            "Seite 3 von 4",
+            "Seite 4 von 4"
+        ]
+    );
+}
+
+/// The totals of `mixed-tax` (six VAT rows with exemption reasons) are
+/// taller than LayArt's totals area: the end of the invoice moves up as a
+/// group, and the last position goes along to page 2 so that the totals
+/// are not alone there.
+#[test]
+fn tall_totals_move_up_with_the_last_position() {
+    let document = lay_out("mixed-tax");
+    let rows = |page: usize| -> std::collections::BTreeSet<String> {
+        document.pages[page]
+            .items
+            .iter()
+            .filter(|item| item.source.element == "positions")
+            .filter_map(|item| item.source.data_path.clone())
+            .filter_map(|path| path.split('.').next().map(str::to_owned))
+            .collect()
+    };
+    assert_eq!(rows(0).len(), 6);
+    assert_eq!(rows(1).len(), 1);
+    let totals = document.pages[1]
+        .items
+        .iter()
+        .find(|item| item.source.element == "totals")
+        .unwrap()
+        .source
+        .rect;
+    assert!(mm(totals.origin.y) < 210.0, "moved up: {totals:?}");
+    // Nothing of the end group reaches below page.flow_bottom (262 mm).
+    for item in &document.pages[1].items {
+        if ["totals", "closing", "signature"].contains(&item.source.element.as_str())
+            && let Primitive::GlyphRun { origin, .. } = &item.primitive
+        {
+            assert!(mm(origin.y) <= 262.0, "{}", item.source.element);
         }
     }
 }
@@ -324,107 +405,4 @@ fn english_documents_use_the_english_labels_and_formats() {
         totals.iter().any(|t| t.starts_with("Reverse charge")),
         "{totals:?}"
     );
-}
-
-/// FNV-1a over every coordinate of a path, in µm.
-fn checksum(segments: &[PathSegment]) -> u64 {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut add = |point: &composer_core::display::Point| {
-        for value in [point.x.um(), point.y.um()] {
-            for byte in value.to_le_bytes() {
-                hash ^= u64::from(byte);
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-        }
-    };
-    for segment in segments {
-        match segment {
-            PathSegment::MoveTo(p) | PathSegment::LineTo(p) => add(p),
-            PathSegment::CubicTo(a, b, c) => {
-                add(a);
-                add(b);
-                add(c);
-            }
-            PathSegment::Close => add(&composer_core::display::Point::default()),
-            _ => panic!("a new segment kind needs a checksum"),
-        }
-    }
-    hash
-}
-
-/// A compact dump of the display list: one line per item.
-fn dump(document: &LaidOutDocument) -> String {
-    let mut out = String::new();
-    let p = |point: composer_core::display::Point| format!("{:.3},{:.3}", mm(point.x), mm(point.y));
-    for item in &document.pages[0].items {
-        let source = &item.source;
-        write!(out, "{}", source.element).unwrap();
-        if let Some(path) = &source.data_path {
-            write!(out, " [{path}]").unwrap();
-        }
-        let line = match &item.primitive {
-            Primitive::GlyphRun {
-                font,
-                size,
-                origin,
-                glyphs,
-                ..
-            } => format!(
-                "text f{} {}pt @{} {:?}",
-                font.index(),
-                size.to_points(),
-                p(*origin),
-                glyphs.iter().map(|g| g.text.as_str()).collect::<String>()
-            ),
-            Primitive::Rect { rect, .. } => format!(
-                "rect @{} {:.3}x{:.3}",
-                p(rect.origin),
-                mm(rect.size.width),
-                mm(rect.size.height)
-            ),
-            Primitive::Line { from, to, stroke } => {
-                format!("line {} → {} {:.3}", p(*from), p(*to), mm(stroke.width))
-            }
-            // Coordinates come from SVG assets through floating point:
-            // the checksum makes CI on every platform compare them all.
-            Primitive::Path { segments, .. } => {
-                format!(
-                    "path {} segments, checksum {:016x}",
-                    segments.len(),
-                    checksum(segments)
-                )
-            }
-            Primitive::Image { image, rect } => format!(
-                "image {} @{} {:.3}x{:.3}",
-                image.index(),
-                p(rect.origin),
-                mm(rect.size.width),
-                mm(rect.size.height)
-            ),
-            _ => "other".to_owned(),
-        };
-        writeln!(out, " {line}").unwrap();
-    }
-    out
-}
-
-#[test]
-fn display_lists_match_the_expected_dumps() {
-    let bless = std::env::var_os("INVOICECOMPOSER_BLESS").is_some();
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
-    for name in ["domestic", "international"] {
-        let out = dump(&lay_out(name));
-        let path = dir.join(format!("layart-{name}.txt"));
-        if bless {
-            std::fs::write(&path, &out).unwrap();
-            continue;
-        }
-        let expected = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("{}: {e} (bless to create it)", path.display()));
-        assert!(
-            out == expected,
-            "{name}: display list differs from {}",
-            path.display()
-        );
-    }
 }
