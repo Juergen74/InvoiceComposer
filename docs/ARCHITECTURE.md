@@ -1,6 +1,6 @@
 # InvoiceComposer — Architecture
 
-Status: **M0 proposal for review** (2026-12-18).
+Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 Library choices referenced here are justified in `TECHNOLOGY_ASSESSMENT.md`;
 the InvoiceTool side is in `INTEGRATION.md`.
 
@@ -129,7 +129,7 @@ InvoiceComposer/
 | Crate | Contains | May depend on | Must not depend on |
 |---|---|---|---|
 | `composer-core` | `model`, `theme`, `text` (font loading, shaping, metrics), `layout`, `display`, `format` | serde, serde_json, skrifa, harfrust, usvg (no text feature), png, zune-jpeg | GUI, PDF writer, rasterizer |
-| `composer-pdf` | PDF writer, font subsetting/embedding, XMP, output intent, attachments | `composer-core`, pdf-writer, subsetter, flate2/miniz_oxide | rasterizer, GUI |
+| `composer-pdf` | PDF writer, font subsetting/embedding, XMP, output intent, attachments | `composer-core`, pdf-writer (initial candidate; krilla is the alternative, decided in M3), subsetter, flate2/miniz_oxide | rasterizer, GUI |
 | `composer-raster` | Rasterizer, hit testing | `composer-core`, tiny-skia | PDF writer, GUI |
 | `invoicecomposer` | Facade: `compose_pdf`, `render_preview`, `inspect`, re-exported model + theme API, optional `validate` feature (StrictPDF) | the three above; strictpdf (optional) | GUI |
 | `composer-studio` | GUI app | `invoicecomposer`, GUI framework | — |
@@ -322,9 +322,10 @@ dependency: `serde_json`.
 - Conversion to PDF space (points, bottom-left origin) happens in exactly one
   function in `composer-pdf`; conversion to pixels in exactly one function in
   `composer-raster`.
-- Determinism: all positions are rounded to a fixed grid (e.g. 1/1000 mm)
+- Determinism: all positions are quantised to a fixed grid (e.g. 1/1000 mm)
   when emitted into the display list, so float noise cannot produce
-  platform-dependent output.
+  platform-dependent output (guarantee G2, §6.6). This is geometry only; no
+  monetary value is ever rounded by InvoiceComposer.
 
 ### 6.2 Display list
 
@@ -411,6 +412,20 @@ Formatting is presentation and belongs here; calculation does not.
 - Unit display (InvoiceTool's `display_unit`: "Stunden" → "Std.") is a
   presentation mapping and moves to the theme's `formats.<lang>.units` table.
 
+### 6.6 Determinism guarantees
+
+Three separate guarantees, each with its own test. They are deliberately
+different in strength.
+
+| # | Output | Guarantee | Verified by |
+|---|---|---|---|
+| G1 | **PDF output** | **Byte-identical** for identical inputs (document, theme folder bytes, `PdfOptions` including the caller-supplied dates) on every supported platform (macOS, Linux, Windows) | Golden PDF files compared byte for byte; CI on all three OSes writes the same fixtures and compares hashes |
+| G2 | **Layout / display list** | **Identical** for identical inputs (document, theme, layout options): same pages, same primitives, same quantised coordinates, same glyph ids. Holds on every supported platform, because G1 depends on it | Golden JSON dumps of the display list compared exactly, on all three OSes |
+| G3 | **Raster preview** | **Visually equivalent within a defined pixel tolerance** of the golden images (initial proposal: per-channel difference ≤ 2/255 on ≥ 99.5 % of pixels, no pixel off by more than 32/255; to be calibrated in M4). Not promised to be pixel-identical across platforms: the rasteriser may use different SIMD code paths per CPU | Golden PNGs compared with the tolerance; PDF-vs-preview comparison (§7.4) with its own, looser tolerance |
+
+Pixel-identical previews across platforms would only be promised later if the
+implementation proves it in CI; nothing in the architecture depends on it.
+
 ## 7. Previewer architecture
 
 ### 7.1 Separation
@@ -436,13 +451,14 @@ rasterisation of an invoice page (a few hundred glyphs, some rects, one logo)
 takes a few milliseconds. That is fast enough to re-render on every keystroke
 with the 350 ms debounce InvoiceTool already uses, and on zoom. A GPU renderer
 (vello/wgpu) would add a large dependency tree, driver variability and
-non-deterministic output for no visible gain on single pages. CPU rendering is
-deterministic and therefore testable with golden images on all platforms.
+non-reproducible output for no visible gain on single pages. CPU rendering is
+reproducible and therefore testable with golden images on all platforms,
+within the tolerance of guarantee G3 (§6.6).
 
 Glyphs are drawn from the outlines in the font files (skrifa outline pen →
 tiny-skia path), so the preview uses the same fonts and glyph positions as the
 PDF. Hinting is off (matches PDF viewers' scaled rendering better and keeps
-output deterministic).
+output stable across platforms).
 
 ### 7.3 Inspection features (designer)
 
@@ -470,6 +486,10 @@ notarisation/bundling issues documented in `docs/pdfium_bundling.md`) can be
 dropped once the migration is complete.
 
 ## 8. PDF exporter architecture
+
+The PDF library is not fixed in M0: `pdf-writer` is the initial candidate and
+`krilla` the alternative (`TECHNOLOGY_ASSESSMENT.md` §5.2). The structure and
+requirements below apply to either; only `composer-pdf` depends on the choice.
 
 ### 8.1 Structure written
 
@@ -559,7 +579,7 @@ passing other values.
 
 ### 8.6 Determinism
 
-Same input ⇒ same bytes: object numbers assigned in a fixed traversal order,
+Guarantee G1 (§6.6) — same input ⇒ same bytes on every supported platform: object numbers assigned in a fixed traversal order,
 `BTreeMap`/`Vec` only (no `HashMap` iteration into output), fixed compression
 level, creation/modification dates passed in by the caller (no clock reads in
 the library), document ID derived from a hash of the content and metadata,
@@ -602,15 +622,19 @@ the result, not printed or stored in a global (InvoiceTool's
   test-only reader), byte-identical golden files, **StrictPDF `Compliant` on
   every fixture**, XML attachment round trip (extracted bytes == input bytes).
 - Preview: golden PNGs with tolerance; PDF-vs-preview comparison (§7.4).
-- Cross-platform CI: Linux, Windows, macOS produce identical bytes/pixels.
+- Cross-platform CI: Linux, Windows, macOS produce byte-identical PDFs (G1) and
+  identical display-list dumps (G2); previews match golden images within the
+  G3 tolerance.
 - Fuzzing of theme parsing and SVG normalisation (themes are exchanged files,
   i.e. untrusted input), following the StrictInvoice fuzz setup.
 
-## 12. Open questions for the review
+## 12. Open questions
+
+Status after the M0 review is recorded in `M0_REVIEW_DECISIONS.md`.
 
 | # | Question | Proposed default |
 |---|---|---|
-| Q1 | PDF back end: own writer on `pdf-writer` (proposed) or `krilla` + post-processing of XMP? See `TECHNOLOGY_ASSESSMENT.md` §5 | pdf-writer, decided by the M3 spike |
+| Q1 | PDF back end: `pdf-writer` is the initial candidate, `krilla` the alternative; no irreversible decision in M0. See `TECHNOLOGY_ASSESSMENT.md` §5.2 | Decided by the M3 feasibility spike; reassess krilla before building a substantial custom back end if any spike item is disproportionately difficult |
 | Q2 | Who owns label texts ("Zwischensumme", table headers): theme per language (proposed) or InvoiceTool? | Theme; InvoiceTool passes `language` |
 | Q3 | Document title: data (`document.title`) or theme label per `DocumentKind`? | Data, theme may override style only |
 | Q4 | Multi-page carried-forward subtotals ("Übertrag")? | Not in v1; would come from InvoiceTool |

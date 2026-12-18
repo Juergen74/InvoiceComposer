@@ -1,12 +1,12 @@
 # InvoiceComposer — Technology Assessment
 
-Status: **M0 assessment for review** (2026-12-18). Versions, dates and licences
+Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`). Versions, dates and licences
 were taken from crates.io on 2026-12-18; source was read where a claim matters
 (noted). **No dependency is added in M0.** Each choice below is a proposal; the
 risky ones are confirmed by a spike milestone before they are relied on.
 
 Selection criteria, in order: (1) correctness and suitability for PDF/A-3b,
-(2) determinism and testability, (3) pure Rust / no native libraries in the
+(2) reproducibility and testability (the guarantees G1–G3 in `ARCHITECTURE.md` §6.6), (3) pure Rust / no native libraries in the
 library crates, (4) small dependency footprint, (5) permissive licence
 (MIT/Apache-2.0/BSD/Zlib), (6) maintenance activity. Familiarity is not a criterion.
 
@@ -14,7 +14,7 @@ library crates, (4) small dependency footprint, (5) permissive licence
 
 | Area | Proposal | Alternatives considered |
 |---|---|---|
-| PDF writing | **pdf-writer** 0.16 + own small writer (fonts, images, XMP, attachments) | krilla 0.8, lopdf 0.48, printpdf 0.13, typst |
+| PDF writing | **pdf-writer** 0.16 + own small writer — *initial candidate*, confirmed or replaced by the M3 spike | **krilla** 0.8 (designated alternative); lopdf 0.48, printpdf 0.13, typst |
 | Font parsing, metrics, outlines | **skrifa** 0.50 (fontations) | ttf-parser 0.25, swash |
 | Text shaping | **harfrust** 0.16 | rustybuzz 0.20 (superseded), swash, no shaping |
 | Text layout (wrapping) | **own** (small: spaces + newlines) | parley 0.14, cosmic-text 0.19 |
@@ -34,12 +34,12 @@ library crates, (4) small dependency footprint, (5) permissive licence
 
 | Option | How | Pros | Cons | Verdict |
 |---|---|---|---|---|
-| **CPU rasteriser on the display list** (tiny-skia) | Draw glyph outlines, paths, rects, images into an RGBA buffer; GUI shows it as a texture | Pure Rust, small, deterministic, same fonts/glyphs as the PDF, works headless (tests, CI), GUI-independent, fast enough for one A4 page (ms) | Must implement drawing of each primitive (small: 5 primitive kinds); anti-aliasing differs slightly from PDF viewers | **Proposed** |
+| **CPU rasteriser on the display list** (tiny-skia) | Draw glyph outlines, paths, rects, images into an RGBA buffer; GUI shows it as a texture | Pure Rust, small, reproducible (within the G3 tolerance across platforms), same fonts/glyphs as the PDF, works headless (tests, CI), GUI-independent, fast enough for one A4 page (ms) | Must implement drawing of each primitive (small: 5 primitive kinds); anti-aliasing differs slightly from PDF viewers | **Proposed** |
 | CPU rasteriser vello_cpu 0.5 | Same idea, newer Linebender engine | Faster, modern, active | Young API (0.x, frequent breaking releases), larger | Keep as fallback; tiny-skia is mature and sufficient |
-| GPU renderer (vello on wgpu) | Upload paths to GPU | Very fast, smooth zoom | Large dependency tree (wgpu), driver differences, not deterministic, needs a window/GPU in tests | Not justified for single pages |
+| GPU renderer (vello on wgpu) | Upload paths to GPU | Very fast, smooth zoom | Large dependency tree (wgpu), driver differences, output varies by GPU/driver, needs a window/GPU in tests | Not justified for single pages |
 | Draw with the GUI toolkit's painter (e.g. egui shapes + egui text) | Map display list to GUI shapes | No extra crate | Text would be rendered with the toolkit's font system, not our fonts/glyph positions → preview ≠ PDF; ties preview to one GUI | Rejected |
 | Rasterise the generated PDF (PDFium, today's InvoiceTool approach; or hayro) | PDF → pixels | Shows exactly "a" PDF rendering | Needs a PDF interpreter (PDFium is a bundled C++ library with notarisation/bundling burden); no element inspection; it is the "general PDF viewer" the brief does not want | Rejected for the product; hayro used as a **test oracle** only |
-| Platform 2D APIs (CoreGraphics, Direct2D, Cairo) | Native drawing | Native quality | Three implementations, macOS-specific code, non-deterministic | Rejected |
+| Platform 2D APIs (CoreGraphics, Direct2D, Cairo) | Native drawing | Native quality | Three implementations, macOS-specific code, output varies by OS | Rejected |
 
 ## 3. GUI options (application only)
 
@@ -97,20 +97,36 @@ metrics in layout, PDF and preview, embedding-permission check, no system fonts.
 
 | Crate | Version / date / licence | Level | Assessment |
 |---|---|---|---|
-| **pdf-writer** (typst) | 0.16.0, 2026-12, MIT/Apache | Low-level, write-only, typed object writers (catalog, pages, fonts, XObjects, file specs incl. `AFRelationship`, output intents, metadata streams) | **Proposed.** Full control over every object, which is what PDF/A-3b + Factur-X need; deterministic; tiny dependency set; battle-tested by typst. We write fonts/images/XMP ourselves (~1.5–2.5k lines estimated) |
-| krilla | 0.8.2, 2026-06, MIT/Apache | High-level on pdf-writer: glyph runs, paths, images, subsetting, SVG (krilla-svg), PDF/A-1…4 export modes with built-in rule checks, embedded files with `AssociationKind` | Strong alternative and less work. **But** (verified in the 0.8.2 source): krilla generates the XMP packet itself and offers no way to add a custom XMP extension schema, so Factur-X's `fx:` properties would need a second library to rewrite the file afterwards (as InvoiceTool does with lopdf today). It also fixes the output-intent identifier to "Custom"/"sRGB", and it is a 0.x API with breaking releases |
+| **pdf-writer** (typst) | 0.16.0, 2026-12, MIT/Apache | Low-level, write-only, typed object writers (catalog, pages, fonts, XObjects, file specs incl. `AFRelationship`, output intents, metadata streams) | **Initial candidate.** Full control over every object, which is what PDF/A-3b + Factur-X need; byte-reproducible output; tiny dependency set; battle-tested by typst. We write fonts/images/XMP ourselves (~1.5–2.5k lines estimated) |
+| krilla | 0.8.2, 2026-06, MIT/Apache | High-level on pdf-writer: glyph runs, paths, images, subsetting, SVG (krilla-svg), PDF/A-1…4 export modes with built-in rule checks, embedded files with `AssociationKind` | **Designated alternative**, less work. **But** (verified in the 0.8.2 source): krilla generates the XMP packet itself and offers no way to add a custom XMP extension schema, so Factur-X's `fx:` properties would need a second library to rewrite the file afterwards (as InvoiceTool does with lopdf today). It also fixes the output-intent identifier to "Custom"/"sRGB", and it is a 0.x API with breaking releases |
 | lopdf | 0.48.0, 2026-12, MIT | Object model read/write | Good for editing existing PDFs (InvoiceTool's use case); for generation it offers no font/text help and no subsetting. Not needed once we generate from scratch |
 | printpdf | 0.13.4, 2026-12, MIT AND BSD-3-Clause | High-level on lopdf, plus its own HTML-ish layout | Larger, mixes layout concerns, PDF/A support is less rigorous |
 | typst (as a library) | 0.15.1, Apache-2.0 | Full typesetting system | Excellent output, but a markup language and a huge dependency; "general-purpose publishing system" the brief excludes |
 
 ### 5.2 Decision path
 
-Proposed: **pdf-writer**, confirmed by a spike in M3 that produces a one-page
-PDF with a subsetted CFF font, a subsetted TTF font, a PNG with alpha, a vector
-path, an sRGB output intent, Factur-X XMP and an XML attachment — and passes
-StrictPDF. If the spike shows font embedding is disproportionately costly,
-switch to krilla **plus** a minimal XMP post-processor, and record the decision.
-Either way the display list isolates the choice: only `composer-pdf` changes.
+No irreversible decision is taken in M0. `pdf-writer` is the initial candidate,
+`krilla` the alternative. The **M3 feasibility spike** must demonstrate, with
+`pdf-writer`, every item below; each ends in a PDF that StrictPDF reports
+`Compliant`:
+
+1. TrueType font embedding and subsetting.
+2. CFF font embedding and subsetting, including a **locally supplied Rotis
+   font** (user-provided, never committed).
+3. Correct ToUnicode extraction (extracted text equals the input strings).
+4. PNG with transparency (SMask).
+5. Vector paths.
+6. PDF/A-3b metadata (XMP identification) and sRGB output intent.
+7. Factur-X XMP extension schema and `fx:` properties.
+8. Associated XML attachment (`/AF`, `EmbeddedFiles`, `AFRelationship`,
+   MIME subtype, `/Params`), extracted bytes equal to the input.
+9. A StrictPDF `Compliant` result for the combined document.
+
+If any item is disproportionately difficult with `pdf-writer`, **reassess krilla
+before implementing a substantial custom PDF back end** — including how the
+Factur-X XMP extension would be added (krilla 0.8.2 has no custom-XMP hook) —
+and record the outcome in a decision record. Either way the display list
+isolates the choice: only `composer-pdf` changes.
 
 ### 5.3 PDF/A-3b specifics checked against StrictPDF
 
@@ -166,8 +182,8 @@ Logos are the main use. Supporting all of SVG is neither needed nor safe
 |---|---|
 | Native libraries | None in the library crates (all pure Rust). InvoiceTool's PDFium dependency disappears after migration |
 | Fonts | Never system fonts; only theme files → identical output on all OSes |
-| Determinism of floating point | Geometry in `f32` with IEEE semantics; no transcendental functions in layout; positions quantised before emission. PDF bytes must be identical on all three OSes (CI check) |
-| Rasteriser SIMD paths | tiny-skia picks SSE2/AVX2/NEON at runtime/compile time → golden images compared with a small tolerance, not byte equality |
+| Determinism of floating point | Geometry in `f32` with IEEE semantics; no transcendental functions in layout; positions quantised before emission. Display lists (G2) and PDF bytes (G1) must be identical on all three OSes (CI check) |
+| Rasteriser SIMD paths | tiny-skia picks SSE2/AVX2/NEON at runtime/compile time → previews are only guaranteed visually equivalent within the G3 pixel tolerance, not pixel-identical across platforms |
 | File paths | Theme paths are relative, `/`-separated, validated; no case-only differences allowed (Windows/macOS are case-insensitive) |
 | Line endings | JSON parsing independent of CRLF; text content newlines normalised to `\n` at the model boundary |
 | GUI | winit-based frameworks run on all three; macOS-specific APIs only behind the GUI crate if ever needed |
@@ -216,4 +232,4 @@ system font libraries (fontconfig etc.), C/C++ dependencies in library crates.
 | Preview and PDF look different | Same display list + same glyph outlines; PDF-vs-preview pixel comparison in CI |
 | 0.x crates break APIs (skrifa, harfrust, usvg, pdf-writer) | Pin versions; isolate each behind one module; update deliberately |
 | Theme files are untrusted input | Strict parsing, size limits, SVG subset, path validation, fuzzing |
-| Determinism across OSes | Byte-compare PDFs from all CI runners |
+| Reproducibility across OSes | Byte-compare PDFs (G1) and display-list dumps (G2) from all CI runners; previews within the G3 tolerance |

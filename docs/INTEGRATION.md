@@ -1,6 +1,6 @@
 # InvoiceComposer — Integration with InvoiceTool
 
-Status: **M0 proposal for review** (2026-12-18).
+Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 Basis: read-only inspection of InvoiceTool at commit `6ab7519` (v0.9.16),
 StrictPDF and StrictInvoice at `v1.0.0`. File references below point into
 InvoiceTool.
@@ -12,8 +12,10 @@ InvoiceTool.
 2. InvoiceTool owns an **adapter** (`invoice_tool::composer_adapter`, future)
    that maps its domain objects + calculated totals onto that model. All
    knowledge of InvoiceTool internals lives in the adapter, on InvoiceTool's side.
-3. The model contains **finished values**: every amount, rate and total is
-   computed by InvoiceTool. InvoiceComposer formats, never computes.
+3. The model contains **finished display values**: every amount, rate and
+   total is calculated **and rounded** by InvoiceTool before it crosses the
+   boundary. InvoiceComposer formats, never computes and never rounds
+   (contract in §4.3).
 4. The model is **plain data**: no references to GUI, storage, file paths of
    the data directory, or InvoiceTool types. It is serialisable to JSON so the
    designer can load real invoices and so integration tests can use fixtures.
@@ -74,8 +76,8 @@ InvoiceTool.
 | Requirement | Status in InvoiceTool | Proposed handling |
 |---|---|---|
 | Position number (printed) | Positions have UUID `id`, no display number | Adapter numbers 1..n; model field `number: String` so other schemes are possible |
-| Position net amount | Computed in the renderer (`net_amount()`), not stored | Adapter computes with `calculation::net_amount_per_position`, **rounded by InvoiceTool's rule** (see Q-I1) |
-| VAT amount per rate | `vat_by_rate` returns rate → VAT; taxable base per rate not exposed | Adapter supplies both base and VAT per rate (calculation helper needed) |
+| Position net amount | Computed in the renderer (`net_amount()`), not stored | Adapter computes with `calculation::net_amount_per_position` and rounds it to currency precision with InvoiceTool's rule (`round_currency`) before handing it over |
+| VAT breakdown per category and rate | `vat_by_rate` groups by rate only and returns rate → VAT; taxable base per group and the tax category are not exposed | Adapter supplies one entry per (tax category, rate) with category, exemption reason, rounded taxable base and rounded VAT (calculation helper needed in InvoiceTool) |
 | Service/delivery date at invoice level | Only per position; `latest_supply_date()` derives one | Adapter passes `service_date` or `service_period` explicitly |
 | Discounts / surcharges | Not modelled (CII export writes none) | Model has optional `adjustments`; adapter sends none for now |
 | Amount already paid / outstanding | Only `paid: bool`; no amounts | Model has optional `paid_amount`, `amount_due`; adapter sends `amount_due = gross` or omits |
@@ -199,17 +201,37 @@ pub struct Position {
     pub unit: String,                  // as entered; theme may abbreviate
     pub unit_price: Decimal,           // net
     pub vat_rate: Decimal,             // percent, e.g. "19"
-    pub net_amount: Decimal,           // computed by InvoiceTool
-    pub tax_note: Option<String>,      // e.g. exemption reason, reverse-charge note
+    pub tax_category: Option<TaxCategory>,     // preserved from InvoiceTool, never inferred
+    pub tax_exemption_reason: Option<String>,  // preserved from InvoiceTool
+    pub net_amount: Decimal,           // calculated and rounded by InvoiceTool
+}
+
+/// UNTDID 5305 tax category code, as InvoiceTool's `e_invoice::TaxCategory`.
+/// Unknown codes are preserved, never mapped to a known one.
+pub enum TaxCategory {
+    StandardRated,    // S
+    ZeroRated,        // Z
+    Exempt,           // E
+    NotSubjectToTax,  // O
+    ReverseCharge,    // AE
+    Other(String),    // any other code, kept verbatim
 }
 
 pub struct Totals {
     pub net_total: Decimal,
-    pub adjustments: Vec<Adjustment>,  // label, amount (signed), optional vat_rate – optional
-    pub vat: Vec<VatLine>,             // rate, taxable_amount, vat_amount, category label (optional)
+    pub adjustments: Vec<Adjustment>,  // label, amount (signed), optional vat_rate + tax_category – optional
+    pub vat: Vec<VatLine>,             // VAT breakdown, one entry per (tax_category, rate)
     pub gross_total: Decimal,
     pub paid_amount: Option<Decimal>,
     pub amount_due: Option<Decimal>,
+}
+
+pub struct VatLine {
+    pub tax_category: Option<TaxCategory>,     // where applicable; None only if InvoiceTool has none
+    pub rate: Decimal,                         // percent
+    pub taxable_amount: Decimal,               // rounded, from InvoiceTool
+    pub vat_amount: Decimal,                   // rounded, from InvoiceTool
+    pub exemption_reason: Option<String>,      // e.g. reverse charge / exemption text for this group
 }
 
 pub struct Payment {
@@ -240,29 +262,49 @@ let pdf = invoicecomposer::compose_pdf(&doc, &theme, &PdfOptions {
 })?;
 ```
 
-### 4.3 The `Decimal` boundary type
+### 4.3 Calculation contract and the `Decimal` boundary type
 
-`invoicecomposer::Decimal` is a validated, canonical decimal string
-(`-?[0-9]+(\.[0-9]+)?`) with **no arithmetic operations**. InvoiceTool converts
-`rust_decimal::Decimal` with `to_string()`; InvoiceComposer can only format it.
-Effects:
+**Contract.** InvoiceTool supplies **final, already calculated and already
+rounded display amounts**: position net amounts, net total, every VAT
+breakdown entry (taxable amount and VAT amount), adjustments, gross total, paid
+amount and amount due. It also decides the display precision of quantities and
+unit prices. Which VAT rows exist, and with which tax category, is InvoiceTool's
+decision. InvoiceComposer **never performs monetary arithmetic and never
+rounds**: it does not add, subtract, multiply, compare totals, derive missing
+values, or reduce the number of decimals of any value. It only formats the
+digits it receives (decimal and grouping separators, currency symbol, sign
+placement). If printed line amounts do not add up to a printed total because of
+InvoiceTool's rounding policy, that is InvoiceTool's documented behaviour, not
+something InvoiceComposer corrects or checks.
 
-- "InvoiceComposer never calculates invoice values" becomes a property of the
-  type system, not a review rule.
+**Type.** `invoicecomposer::Decimal` is a validated, canonical decimal string
+(`-?[0-9]+(\.[0-9]+)?`) with **no arithmetic operations and no rounding
+function**. InvoiceTool converts its rounded `rust_decimal::Decimal` with
+`to_string()`; InvoiceComposer can only format it. Effects:
+
+- "InvoiceComposer never calculates or rounds invoice values" is a property of
+  the type system, not a review rule.
 - No floating point for money anywhere (the layout uses `f32` only for
   geometry).
 - InvoiceComposer does not need `rust_decimal`.
 
-Formatting never rounds: amounts are printed at the scale they arrive with
-(InvoiceTool sends currency amounts rounded to two places); quantities and unit
-prices print their significant digits. A theme cannot request fewer decimals
-than a value has (that would be rounding) — it is a `DocumentError`.
+Amounts are printed at exactly the scale they arrive with. A theme format that
+would need fewer decimals than a value has (that would be rounding) is a
+`DocumentError`; padding with trailing zeros to a theme's minimum scale is
+allowed because it does not change the value.
+
+**Tax categories** are passed through unchanged, as on InvoiceTool's positions
+(`InvoicePosition::tax_category`, never inferred from the rate, see InvoiceTool
+`docs/e_invoice_data_model.md`). InvoiceComposer uses them only for
+presentation: a theme can show a category-specific label or note (e.g. a
+reverse-charge note, "steuerfrei") per position or per VAT breakdown entry. It
+never derives a category from a rate or a rate from a category.
 
 ### 4.4 Validation of the model
 
 InvoiceComposer checks only what it needs to render safely and consistently:
 known model version, non-empty number/date, currency code shape, decimal
-syntax, consistent VAT line list (no duplicate rates), text length limits
+syntax, consistent VAT breakdown (no duplicate (tax category, rate) entries), text length limits
 (hostile-input protection). It does **not** check that amounts add up — that is
 InvoiceTool's and StrictInvoice's job.
 
@@ -320,15 +362,16 @@ InvoiceTool's and StrictInvoice's job.
 | `unit` | `unit` (theme abbreviates) |
 | `unit_price` | `unit_price_net` |
 | `vat_rate` | `vat_rate.normalize()` |
-| `net_amount` | `calculation::net_amount_per_position` (rounding policy per Q-I1) |
-| `tax_note` | `tax_exemption_reason` |
+| `tax_category` | `tax_category` (code preserved, `Other(code)` kept verbatim, never inferred) |
+| `tax_exemption_reason` | `tax_exemption_reason` |
+| `net_amount` | `round_currency(calculation::net_amount_per_position(..))` — rounded by InvoiceTool |
 
 ### 5.5 Totals
 
 | Model | Source |
 |---|---|
 | `net_total` | `round_currency(calculate_totals().net_subtotal)` |
-| `vat[]` | `calculate_totals().vat_by_rate` (non-zero rates, as today) + taxable base per rate (new helper in `calculation.rs`) |
+| `vat[]` | One entry per (tax category, rate) from a new InvoiceTool helper next to `calculate_totals` (today it groups by rate only): category, rate, rounded taxable amount, rounded VAT amount, exemption reason. Which entries are sent (e.g. zero-rate or reverse-charge groups) is InvoiceTool's decision; today's PDF shows non-zero rates only |
 | `gross_total` | `calculate_totals().gross_total` |
 | `adjustments` | none (not modelled yet) |
 | `paid_amount` / `amount_due` | none, or `amount_due = gross_total` |
@@ -382,7 +425,8 @@ date supplied by InvoiceTool for determinism.
 
 | Question | Answer |
 |---|---|
-| Who computes a line total? | InvoiceTool |
+| Who computes and rounds a line total, totals and VAT breakdown? | InvoiceTool |
+| Who decides a position's or VAT group's tax category? | InvoiceTool (passed through unchanged) |
 | Who decides that 7 % and 19 % VAT rows are shown? | InvoiceTool (sends the rows) |
 | Who decides the label "+ 19 % MwSt." and its position? | Theme |
 | Who decides whether the VAT ID is printed? | InvoiceTool (sends or omits it) |
@@ -398,7 +442,8 @@ date supplied by InvoiceTool for determinism.
 
 | # | Question | Proposed default |
 |---|---|---|
-| Q-I1 | Position `net_amount`: InvoiceTool keeps full precision internally and rounds only for display. Should it send the full-precision value (composer must then round → forbidden) or a rounded display value (sum of printed lines may differ by a cent from the printed net total)? | InvoiceTool sends rounded values; the cent-difference behaviour is the same as today's PDF |
+| ~~Q-I1~~ | **Decided in the M0 review:** InvoiceTool sends final, rounded display amounts (§4.3). | — |
+| Q-I6 | VAT breakdown key: InvoiceTool groups by rate only today; the model asks for (tax category, rate). Does InvoiceTool's calculation change accordingly, and are zero-rate/reverse-charge groups printed? | InvoiceTool groups by (category, rate) like its CII export; printing rule decided there |
 | Q-I2 | Labels and formats: theme (proposed) or InvoiceTool i18n files (`resources/i18n`)? | Theme |
 | Q-I3 | The current look relies on artwork inside `invoice_template.pdf`. Recreate it as SVG/PNG assets for a "Classic" theme (manual work), or keep the template PDF during a transition? | Recreate as assets; no PDF background support in InvoiceComposer |
 | Q-I4 | Payment QR code (EPC/GiroCode) — wanted soon? It would need a QR encoder dependency | Later milestone, not v1 |
