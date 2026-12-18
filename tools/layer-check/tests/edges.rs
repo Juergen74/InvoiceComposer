@@ -139,6 +139,26 @@ fn a_permitted_external_edge_is_accepted() {
 }
 
 #[test]
+fn a_development_only_crate_is_rejected_as_a_normal_dependency() {
+    assert_eq!(
+        problems(
+            "dev_only_external",
+            &[("invoicecomposer", "hayro = \"0.10\"")],
+            None
+        ),
+        ["invoicecomposer: forbidden external normal dependency `hayro`"]
+    );
+    assert_eq!(
+        problems(
+            "dev_only_external_dev",
+            &[("invoicecomposer", "[dev-dependencies]\nhayro = \"0.10\"")],
+            None
+        ),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
 fn dev_build_and_target_dependencies_are_checked() {
     assert_eq!(
         problems(

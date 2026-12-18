@@ -5,7 +5,7 @@
 //! This crate is the **only stable API**; the `composer-*` crates behind it
 //! carry no stability promise.
 //!
-//! # Status (milestone M3)
+//! # Status (milestone M4)
 //!
 //! Available now:
 //! - the versioned integration model ([`model::v1`], re-exported at the crate
@@ -18,9 +18,14 @@
 //! - [`write_pdf`]: a display list as PDF/A-3b with the Factur-X XML
 //!   attachment ([`AssociatedFile`], [`XmpExtension`]), byte-identical for
 //!   identical input;
-//! - the final signatures of [`layout`], [`compose_pdf`], [`render_page`]
-//!   and [`hit_test`], which return a typed "not implemented" error until
-//!   their milestone (layout M5, raster M4). Nothing panics.
+//! - [`render_page`] / [`render_page_with`]: the same display list as RGBA
+//!   pixels, with inspection overlays ([`RenderOptions`]), and [`hit_test`]
+//!   from a point back to the element and data it shows. The preview draws
+//!   the glyphs and primitives the PDF writer writes; it never lays out or
+//!   shapes text itself. Within the pixel tolerance of guarantee G3
+//!   ([`tolerance::G3`]) on every platform;
+//! - the final signatures of [`layout`] and [`compose_pdf`], which return a
+//!   typed "not implemented" error until M5. Nothing panics.
 //!
 //! # Calculation contract
 //!
@@ -83,7 +88,13 @@ pub use composer_pdf::{
     AfRelationship, AssociatedFile, FacturXDocumentType, PdfError, PdfOptions, Timestamp,
     XmpExtension,
 };
-pub use composer_raster::{RasterError, RgbaImage};
+pub use composer_raster::{Margins, Overlays, RasterError, RenderOptions, RgbaImage};
+
+/// Comparing renderings within a pixel tolerance: guarantee G3 for previews
+/// across platforms. For tests of applications that show the preview.
+pub mod tolerance {
+    pub use composer_raster::tolerance::{Comparison, G3, Tolerance, check, compare};
+}
 
 use display::{LaidOutDocument, SourceTag};
 
@@ -128,7 +139,8 @@ pub fn write_pdf(laid_out: &LaidOutDocument, options: &PdfOptions) -> Result<Vec
     composer_pdf::write_pdf(laid_out, options)
 }
 
-/// Draws one page at `px_per_mm` pixels per millimetre. Arrives in M4.
+/// Draws one page at `px_per_mm` pixels per millimetre (150 dpi ≈ 5.906),
+/// white paper, no overlays. A4 at 150 dpi is 1240 × 1754 pixels.
 pub fn render_page(
     laid_out: &LaidOutDocument,
     page: usize,
@@ -137,7 +149,17 @@ pub fn render_page(
     composer_raster::render_page(laid_out, page, px_per_mm)
 }
 
-/// The source tags at a point of a page, topmost first. Arrives in M4.
+/// Draws one page with the scale and inspection overlays of `options`.
+pub fn render_page_with(
+    laid_out: &LaidOutDocument,
+    page: usize,
+    options: &RenderOptions,
+) -> Result<RgbaImage, RasterError> {
+    composer_raster::render_page_with(laid_out, page, options)
+}
+
+/// The source tags at a point of a page (millimetres from the top left),
+/// topmost first, each once (see [`composer_raster::hit_test`]).
 pub fn hit_test(
     laid_out: &LaidOutDocument,
     page: usize,

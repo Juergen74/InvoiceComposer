@@ -11,8 +11,9 @@ use invoicecomposer::model::limits;
 use invoicecomposer::{
     Address, ComposeError, CurrencyCode, CustomField, Date, Decimal, DocumentError, DocumentKind,
     InvoiceDocument, InvoiceInfo, LanguageTag, NotImplemented, Party, PdfError, PdfOptions,
-    Position, RasterError, RichText, TaxCategory, Theme, ThemeError, Totals, VatLine,
-    document_to_json, hit_test, parse_document, render_page, validate_document, write_pdf,
+    Position, RasterError, RenderOptions, RichText, TaxCategory, Theme, ThemeError, Totals,
+    VatLine, document_to_json, hit_test, parse_document, render_page, render_page_with, tolerance,
+    validate_document, write_pdf,
 };
 
 fn dec(text: &str) -> Decimal {
@@ -209,20 +210,19 @@ fn later_milestones_return_typed_errors_instead_of_panicking() {
         write_pdf(&LaidOutDocument::default(), &PdfOptions::default()),
         Err(PdfError::NoPages)
     );
-    assert!(matches!(
-        render_page(&laid_out, 0, 5.9),
-        Err(RasterError::NotImplemented(NotImplemented {
-            milestone: "M4",
-            ..
-        }))
-    ));
-    assert!(matches!(
-        hit_test(&laid_out, 0, 20.0, 20.0),
-        Err(RasterError::NotImplemented(NotImplemented {
-            milestone: "M4",
-            ..
-        }))
-    ));
+    // The preview is available since M4.
+    let image = render_page(&laid_out, 0, 150.0 / 25.4).unwrap();
+    assert_eq!((image.width, image.height), (1240, 1754));
+    let mut options = RenderOptions::at_dpi(72.0);
+    options.overlays.element_bounds = true;
+    assert_eq!(render_page_with(&laid_out, 0, &options).unwrap().width, 595);
+    assert_eq!(hit_test(&laid_out, 0, 20.0, 20.0), Ok(Vec::new()));
+    assert_eq!(
+        render_page(&laid_out, 1, 5.9),
+        Err(RasterError::PageOutOfRange { page: 1, pages: 1 })
+    );
+    let (within, _) = tolerance::check(&image, &image.clone(), tolerance::G3).unwrap();
+    assert!(within);
 
     let error: ComposeError = PdfError::NoPages.into();
     assert_eq!(error.to_string(), "PDF: the document has no pages");

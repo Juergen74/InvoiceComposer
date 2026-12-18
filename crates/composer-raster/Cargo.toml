@@ -10,6 +10,11 @@ publish.workspace = true
 
 [dependencies]
 composer-core.workspace = true
+tiny-skia.workspace = true
+
+[dev-dependencies]
+# Tests and the render example only: golden PNGs (guarantee G3).
+png.workspace = true
 
 [lints]
 workspace = true

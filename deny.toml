@@ -13,7 +13,9 @@ yanked = "deny"
 [licenses]
 version = 2
 # Zlib: foldhash, a dependency of read-fonts (under skrifa and harfrust).
-allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib"]
+# BSD-3-Clause: tiny-skia (M4, composer-raster); BSD-2-Clause: arrayref,
+# a dependency of tiny-skia.
+allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause", "BSD-2-Clause"]
 
 [bans]
 multiple-versions = "warn"
@@ -33,16 +35,25 @@ deny = [
 
     # M2: fonts and shaping, in composer-core only (module `text`). Both sit
     # on read-fonts, which nothing else may use directly.
-    { name = "skrifa", wrappers = ["composer-core"] },
+    # hayro-font: under hayro, a dev dependency of the facade (below).
+    { name = "skrifa", wrappers = ["composer-core", "hayro-font"] },
     { name = "harfrust", wrappers = ["composer-core"] },
     { name = "read-fonts", wrappers = ["skrifa", "harfrust"] },
 
     # M3: PNG decoding in composer-core only (module `image`); PDF writing,
     # font subsetting and compression in composer-pdf only.
-    { name = "png", wrappers = ["composer-core"] },
+    # composer-raster: dev dependency (golden PNGs). vello_cpu and
+    # vello_common: under hayro (dev only, below).
+    { name = "png", wrappers = ["composer-core", "composer-raster", "vello_cpu", "vello_common"] },
     { name = "pdf-writer", wrappers = ["composer-pdf"] },
     { name = "subsetter", wrappers = ["composer-pdf"] },
-    { name = "miniz_oxide", wrappers = ["composer-pdf", "png", "flate2"] },
+    # hayro-syntax: under hayro (dev only, below).
+    { name = "miniz_oxide", wrappers = ["composer-pdf", "png", "flate2", "hayro-syntax"] },
+    # M4: rasterisation in composer-raster only. hayro rasterises the PDFs
+    # for the PDF-vs-preview comparison in the facade's tests (dev
+    # dependency; tools/layer-check permits it as such only).
+    { name = "tiny-skia", wrappers = ["composer-raster"] },
+    { name = "hayro", wrappers = ["invoicecomposer"] },
     # StrictPDF validates the PDFs in composer-pdf's tests (dev dependency).
     { name = "strictpdf", wrappers = ["composer-pdf"] },
 
