@@ -5,7 +5,7 @@
 //!   too. In particular `composer-pdf` and `composer-raster` never depend on
 //!   each other, and only the facade depends on all three inner crates.
 //! - External crates must be permitted for the crate that uses them and come
-//!   from crates.io. A permitted crate that is not used yet is reported as a
+//!   from crates.io. Some are permitted as development dependencies only. A permitted crate that is not used yet is reported as a
 //!   note.
 //! - No library crate may depend on a GUI crate ([`GUI_CRATES`]), even if
 //!   someone adds it to the permitted list. Only an application may.
@@ -43,42 +43,52 @@ pub struct Rule {
     pub workspace: &'static [&'static str],
     /// At most these external crates.
     pub external: &'static [&'static str],
+    /// External crates permitted as development dependencies only (tests,
+    /// examples): never part of a product build.
+    pub dev_external: &'static [&'static str],
 }
 
-/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M3
+/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M4
 /// (external crates: serde and serde_json; skrifa and harfrust for fonts
 /// and shaping and png for images, in `composer-core` only; pdf-writer,
-/// subsetter and miniz_oxide in `composer-pdf` only).
+/// subsetter and miniz_oxide in `composer-pdf` only; tiny-skia in
+/// `composer-raster` only). Development only: png for the preview's golden
+/// images, hayro for the PDF-vs-preview comparison in the facade's tests.
 pub const RULES: &[Rule] = &[
     Rule {
         name: "composer-core",
         kind: Kind::Library,
         workspace: &[],
         external: &["serde", "serde_json", "skrifa", "harfrust", "png"],
+        dev_external: &[],
     },
     Rule {
         name: "composer-pdf",
         kind: Kind::Library,
         workspace: &["composer-core"],
         external: &["pdf-writer", "subsetter", "miniz_oxide"],
+        dev_external: &[],
     },
     Rule {
         name: "composer-raster",
         kind: Kind::Library,
         workspace: &["composer-core"],
-        external: &[],
+        external: &["tiny-skia"],
+        dev_external: &["png"],
     },
     Rule {
         name: "invoicecomposer",
         kind: Kind::Library,
         workspace: &["composer-core", "composer-pdf", "composer-raster"],
         external: &[],
+        dev_external: &["hayro"],
     },
     Rule {
         name: "layer-check",
         kind: Kind::Tool,
         workspace: &[],
         external: &["serde_json"],
+        dev_external: &[],
     },
 ];
 
@@ -234,6 +244,7 @@ fn check_package(rule: &Rule, package: &Value, outcome: &mut Outcome) {
                     ));
                 }
                 rule.external.contains(&target)
+                    || (kind == "dev" && rule.dev_external.contains(&target))
             };
             if !permitted {
                 let origin = if is_member { "workspace" } else { "external" };
@@ -253,7 +264,7 @@ fn check_package(rule: &Rule, package: &Value, outcome: &mut Outcome) {
             ));
         }
     }
-    for allowed in rule.external {
+    for allowed in rule.external.iter().chain(rule.dev_external) {
         if !seen.contains(allowed) {
             outcome.unused.push(format!("{name} -> {allowed}"));
         }

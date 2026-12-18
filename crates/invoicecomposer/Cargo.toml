@@ -13,5 +13,10 @@ composer-core.workspace = true
 composer-pdf.workspace = true
 composer-raster.workspace = true
 
+[dev-dependencies]
+# PDF-vs-preview comparison (docs/ARCHITECTURE.md section 7.4): rasterises
+# the PDFs that composer-pdf writes. Tests only, never shipped.
+hayro.workspace = true
+
 [lints]
 workspace = true

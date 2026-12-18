@@ -37,6 +37,13 @@ png = "0.18"
 pdf-writer = "0.16"
 subsetter = { version = "0.2", default-features = false }
 miniz_oxide = "0.9"
+# M4: CPU rasterisation in composer-raster only (docs/M4_RASTER_PREVIEW.md).
+# Without the png-format feature: composer-raster returns RGBA pixels and
+# encodes nothing.
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+# Tests only: rasterises the generated PDFs for the PDF-vs-preview comparison
+# (docs/ARCHITECTURE.md section 7.4). Never part of a product build.
+hayro = { version = "0.10", default-features = false }
 # Tests only: PDF/A-3b validation. A git dependency at a fixed tag, as in
 # InvoiceTool; not on crates.io.
 strictpdf = { git = "https://github.com/Juergen74/StrictPDF", tag = "v1.0.0" }

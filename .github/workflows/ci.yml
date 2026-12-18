@@ -49,6 +49,16 @@ jobs:
       # Includes the compile-fail tests proving that Decimal has no arithmetic.
       - name: Doc tests
         run: cargo +${{ matrix.toolchain }} test --workspace --doc --locked
+      # Record of guarantee G3 per platform (docs/M4_RASTER_PREVIEW.md): the
+      # measured difference of every preview page from its golden PNG, and
+      # of every preview from the PDF rasterised by hayro. The Test step
+      # above already enforces the tolerances; this only prints the numbers.
+      - name: Preview tolerance report
+        run: |
+          cargo +${{ matrix.toolchain }} test -p composer-raster --test golden --locked -- --nocapture --test-threads 1
+          cargo +${{ matrix.toolchain }} test -p invoicecomposer --test pdf_vs_preview --locked -- --nocapture --test-threads 1
+        env:
+          INVOICECOMPOSER_RASTER_REPORT: "1"
       - name: Layer check
         run: cargo +${{ matrix.toolchain }} run -p layer-check --locked
 

@@ -285,6 +285,33 @@ Acceptance:
 - An A4 page with the demo invoice renders in < 50 ms at 150 dpi on a
   developer machine (debug-free release build).
 
+### M4 implementation notes
+
+Choices made while implementing M4; accepted in the M4 review (2026-12-18,
+`M4_RASTER_PREVIEW.md` §8). The full record, with the calibration data, is
+`M4_RASTER_PREVIEW.md`.
+
+- **One display list, two consumers.** `composer-raster` draws the
+  `LaidOutDocument` that `composer-pdf` writes: glyph runs as the outlines of
+  their own faces at the positions the run states (M2 `GlyphOutlines`,
+  unhinted), rects/lines/paths with the PDF's default stroke rules, images
+  from the shared `ImageSet`. It never shapes, wraps or places anything.
+- **tiny-skia 0.12** (no `png-format`) in `composer-raster` only; png (golden
+  images) and hayro (PDF-vs-preview) are dev dependencies, which
+  `tools/layer-check` now distinguishes (`dev_external`).
+- **API.** `render_page`, `render_page_with(RenderOptions { px_per_mm,
+  overlays })`, `hit_test`, `page_size_px`, `tolerance::{G3, compare, check}`;
+  `RasterError` with typed variants instead of `NotImplemented`.
+- **G3 fixed** at ≤ 2/255 on ≥ 99.99 % of pixels, max 32/255; golden PNGs of
+  every fixture page at 72 and 150 dpi. PDF-vs-preview at 150 dpi on 4 × 4
+  pixel blocks: ≤ 16/255 on ≥ 99.9 %, max 64/255; both proven to catch a
+  moved line, a missing rule and a wrong colour.
+- **Fixtures** shared in `testdata/display/` (moved from `composer-pdf`), plus
+  an invoice page from `demo/many-positions.json` placed by hand until M5;
+  it renders in 13 ms at 150 dpi.
+- **Viewer**: the `render` example writes PNGs with optional overlays and
+  timing; no window toolkit before M7.
+
 ## M5 — Theme format and layout engine (single page)
 
 **Goal:** documents and themes produce real invoice pages.
@@ -389,13 +416,15 @@ pdfium-render; macOS bundle no longer contains `libpdfium.dylib`; all tests pass
 
 ## Tracked limitations
 
-Accepted simplifications that stay visible until they are resolved. Raised
-in the M3 review (2026-12-18); neither blocks M3.
+Accepted simplifications that stay visible until they are resolved. L1 and L2
+were raised in the M3 review, L3 in the M4 review (2026-12-18); none blocks
+its milestone.
 
 | # | Limitation | Why it matters | Revisit |
 |---|---|---|---|
 | L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | Whenever text or exporter requirements grow (M5 formats and rich text at the latest): add a fixture with space/NBSP on one glyph, then fix, e.g. one CID per (glyph, text) pair for TrueType and `/ActualText` spans for CFF. |
 | L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | M5 (PNG assets in themes): at least make the assumption visible to theme authors (theme validation reports a PNG with a non-sRGB profile); later, convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
+| L3 | **Preview size is limited per side only.** `MAX_SIDE_PX` (16 384 px) caps width and height, but both near the cap still allocate about 1 GiB of RGBA. | An accidental zoom or render request in the designer could exhaust memory. | Before the interactive designer (M7): add an explicit total-pixel or memory budget to `render_page`. |
 
 ## Candidate later milestones (not planned)
 
