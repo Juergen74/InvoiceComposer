@@ -104,9 +104,12 @@ pub mod theme_spec {
     pub use composer_core::theme::{THEME_FORMAT, THEME_FORMAT_VERSION};
 }
 
-/// Vector artwork of themes: the SVG subset a theme may use, as paths.
+/// Vector artwork of themes: the SVG subset a theme may use, as paths and
+/// embedded PNG images.
 pub mod vector {
-    pub use composer_core::theme::{SvgError, VectorGraphic, VectorPath, VectorSegment};
+    pub use composer_core::theme::{
+        SvgError, VectorGraphic, VectorImage, VectorPart, VectorPath, VectorSegment,
+    };
 }
 pub use composer_pdf::{
     AfRelationship, AssociatedFile, FacturXDocumentType, PdfError, PdfOptions, Timestamp,

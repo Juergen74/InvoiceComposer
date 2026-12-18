@@ -22,7 +22,7 @@ pub mod project;
 
 use std::fmt;
 
-pub use project::{Edit, ExportFormat, ExportReport, Face, FontSource, FontStatus, Project};
+pub use project::{Block, Edit, ExportFormat, ExportReport, Face, FontSource, FontStatus, Project};
 
 /// Why a designer operation failed. The text is meant for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]

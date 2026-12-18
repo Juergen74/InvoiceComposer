@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use invoicecomposer::display::LaidOutDocument;
-use invoicecomposer::theme_spec::{ElementSpec, KindSpec, TextStyleSpec};
+use invoicecomposer::theme_spec::{AlignSpec, ElementSpec, FitSpec, KindSpec, TextStyleSpec};
 use invoicecomposer::{
     InvoiceDocument, LayoutWarning, PdfOptions, Theme, ThemeError, ThemeFiles, ThemeOptions,
     ThemeSpec,
@@ -115,6 +115,60 @@ pub enum Edit {
         /// Its bytes.
         bytes: Vec<u8>,
     },
+    /// Adds an element (a block). Made with [`Project::new_block`] or as a
+    /// copy of an element with a new id ([`Project::duplicate_element`]).
+    AddElement {
+        /// The new element; its id must not be in use.
+        element: ElementSpec,
+        /// Where in the painting order (later = on top); `None` = on top.
+        index: Option<usize>,
+        /// The file of a new image element (name and bytes), copied into
+        /// `assets/` and set as its asset.
+        image: Option<(String, Vec<u8>)>,
+    },
+    /// Removes an element; its image file goes too unless something else
+    /// uses it. Refused while another element is anchored below it.
+    RemoveElement {
+        /// Element id.
+        element: String,
+    },
+    /// Moves an element in the painting order (later = drawn on top).
+    ReorderElement {
+        /// Element id.
+        element: String,
+        /// The new position in the list.
+        index: usize,
+    },
+}
+
+/// The kinds of block the designer adds from scratch. Other kinds (the
+/// address, the positions table, the totals …) come with the templates
+/// and can be duplicated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Block {
+    /// A text (template with `{…}` placeholders).
+    Text,
+    /// A PNG or SVG image.
+    Image,
+    /// A rectangle (box or filled area).
+    Rect,
+    /// A straight line.
+    Line,
+}
+
+impl Block {
+    /// All blocks, in menu order.
+    pub const ALL: [Self; 4] = [Self::Text, Self::Image, Self::Rect, Self::Line];
+
+    /// The name in the menu and the base of new ids.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::Image => "image",
+            Self::Rect => "box",
+            Self::Line => "line",
+        }
+    }
 }
 
 impl Edit {
@@ -130,7 +184,11 @@ impl Edit {
             Self::SetTextStyle { name, .. } => Some(format!("style:{name}")),
             Self::SetLabel { language, key, .. } => Some(format!("label:{language}:{key}")),
             Self::SetFlowBottom { .. } => Some("flow_bottom".into()),
-            Self::ReplaceImage { .. } | Self::SetFontFile { .. } => None,
+            Self::ReplaceImage { .. }
+            | Self::SetFontFile { .. }
+            | Self::AddElement { .. }
+            | Self::RemoveElement { .. }
+            | Self::ReorderElement { .. } => None,
         }
     }
 }
@@ -360,6 +418,133 @@ impl Project {
         self.theme = theme;
         self.update_modified();
         Ok(true)
+    }
+
+    /// An element id not in use yet: `base`, else `base_2`, `base_3` …
+    pub fn new_element_id(&self, base: &str) -> String {
+        let base: String = base
+            .chars()
+            .map(|c| {
+                let c = c.to_ascii_lowercase();
+                if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let base = if base.is_empty() {
+            "element".into()
+        } else {
+            base
+        };
+        let spec = &self.state.spec;
+        if spec.element(&base).is_none() {
+            return base;
+        }
+        (2..)
+            .map(|n| format!("{base}_{n}"))
+            .find(|id| spec.element(id).is_none())
+            .unwrap_or(base)
+    }
+
+    /// A new block with the theme's first text style and colour, near the
+    /// top left of the page. An image gets its file with the edit
+    /// ([`Edit::AddElement`]); its frame keeps the picture's proportions
+    /// when `proportions` (width / height) is given.
+    pub fn new_block(&self, block: Block, proportions: Option<f64>) -> ElementSpec {
+        let spec = &self.state.spec;
+        let style = ["body", "text"]
+            .iter()
+            .find(|name| spec.text_styles.contains_key(**name))
+            .map(|name| (*name).to_owned())
+            .or_else(|| spec.text_styles.keys().next().cloned())
+            .unwrap_or_default();
+        let color = ["rule", "text", "black"]
+            .iter()
+            .find(|name| spec.colors.contains_key(**name))
+            .map(|name| (*name).to_owned())
+            .or_else(|| spec.colors.keys().next().cloned())
+            .unwrap_or_else(|| "#000000".into());
+        // Each new block a little lower and further right, so that several
+        // added in a row do not hide each other.
+        let offset = 5.0 * (spec.elements.len() % 8) as f64;
+        let (x, y) = (snap(20.0 + offset), snap(20.0 + offset));
+        let kind = match block {
+            Block::Text => KindSpec::Text {
+                x,
+                y,
+                w: 60.0,
+                h: 10.0,
+                style,
+                align: AlignSpec::Left,
+                text: Some("Text".into()),
+                parts: None,
+                separator: None,
+                min_size: None,
+                anchor: None,
+            },
+            Block::Image => {
+                let w = 40.0;
+                let h = proportions
+                    .filter(|p| p.is_finite() && *p > 0.0)
+                    .map_or(20.0, |p| snap((w / p).clamp(1.0, 250.0)));
+                KindSpec::Image {
+                    x,
+                    y,
+                    w,
+                    h,
+                    asset: String::new(),
+                    fit: FitSpec::Contain,
+                    anchor: None,
+                }
+            }
+            Block::Rect => KindSpec::Rect {
+                x,
+                y,
+                w: 40.0,
+                h: 20.0,
+                fill: None,
+                stroke: Some(color),
+                stroke_width_pt: Some(0.5),
+                anchor: None,
+            },
+            Block::Line => KindSpec::Line {
+                x,
+                y,
+                w: 50.0,
+                h: 0.0,
+                color,
+                width_pt: 0.5,
+                anchor: None,
+            },
+        };
+        ElementSpec {
+            id: self.new_element_id(block.name()),
+            kind,
+            pages: None,
+            multi_page_only: false,
+        }
+    }
+
+    /// A copy of an element under a new id, a little lower and to the
+    /// right; `None` if there is no such element.
+    pub fn duplicate_element(&self, id: &str) -> Option<ElementSpec> {
+        let mut copy = self.state.spec.element(id)?.clone();
+        copy.id = self.new_element_id(id);
+        let [x, y, ..] = copy.kind.frame_mut();
+        *x = snap(*x + 5.0);
+        *y = snap(*y + 5.0);
+        Some(copy)
+    }
+
+    /// Width / height of an image element's picture, to keep its
+    /// proportions; `None` for other elements or an unreadable file.
+    pub fn image_proportions(&self, id: &str) -> Option<f64> {
+        let KindSpec::Image { asset, .. } = &self.state.spec.element(id)?.kind else {
+            return None;
+        };
+        proportions(asset, self.state.files.get(asset)?)
     }
 
     /// Ends the current undo step: the next edit is a step of its own even
@@ -592,6 +777,18 @@ fn no_element(id: &str) -> StudioError {
     StudioError::Refused(format!("the theme has no element `{id}`"))
 }
 
+/// Width / height of a PNG or SVG file; `None` if it cannot be read.
+pub fn proportions(file_name: &str, bytes: &[u8]) -> Option<f64> {
+    let (w, h) = if file_name.to_ascii_lowercase().ends_with(".svg") {
+        let graphic = invoicecomposer::vector::VectorGraphic::from_svg(bytes).ok()?;
+        (graphic.width, graphic.height)
+    } else {
+        let image = invoicecomposer::display::RasterImage::from_png(bytes).ok()?;
+        (f64::from(image.width()), f64::from(image.height()))
+    };
+    (w > 0.0 && h > 0.0).then_some(w / h)
+}
+
 fn apply_to(state: &mut State, edit: Edit) -> Result<(), StudioError> {
     let spec = &mut state.spec;
     match edit {
@@ -676,6 +873,66 @@ fn apply_to(state: &mut State, edit: Edit) -> Result<(), StudioError> {
             if old != path && !spec.referenced_files().contains(&old) {
                 state.files.remove(&old);
             }
+        }
+        Edit::AddElement {
+            mut element,
+            index,
+            image,
+        } => {
+            if spec.element(&element.id).is_some() {
+                return Err(StudioError::Refused(format!(
+                    "an element `{}` exists already",
+                    element.id
+                )));
+            }
+            if let Some((file_name, bytes)) = image {
+                let KindSpec::Image { asset, .. } = &mut element.kind else {
+                    return Err(StudioError::Refused(format!(
+                        "element `{}` is not an image",
+                        element.id
+                    )));
+                };
+                let path = unique_path("assets", &file_name, &bytes, &state.files);
+                state.files.insert(&path, bytes)?;
+                *asset = path;
+            }
+            let index = index
+                .unwrap_or(spec.elements.len())
+                .min(spec.elements.len());
+            spec.elements.insert(index, element);
+        }
+        Edit::RemoveElement { element } => {
+            let position = spec
+                .elements
+                .iter()
+                .position(|e| e.id == element)
+                .ok_or_else(|| no_element(&element))?;
+            if let Some(dependent) = spec.elements.iter().find(|e| {
+                e.kind
+                    .anchor()
+                    .is_some_and(|anchor| anchor.below == element)
+            }) {
+                return Err(StudioError::Refused(format!(
+                    "`{}` is placed below `{element}`: move or remove it first",
+                    dependent.id
+                )));
+            }
+            let removed = spec.elements.remove(position);
+            if let KindSpec::Image { asset, .. } = &removed.kind
+                && !spec.referenced_files().contains(asset)
+            {
+                state.files.remove(asset);
+            }
+        }
+        Edit::ReorderElement { element, index } => {
+            let position = spec
+                .elements
+                .iter()
+                .position(|e| e.id == element)
+                .ok_or_else(|| no_element(&element))?;
+            let moved = spec.elements.remove(position);
+            let index = index.min(spec.elements.len());
+            spec.elements.insert(index, moved);
         }
     }
     Ok(())

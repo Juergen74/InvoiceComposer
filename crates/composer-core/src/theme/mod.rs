@@ -35,7 +35,7 @@ use crate::image::{ImageError, RasterImage};
 use crate::text::{FontError, FontFace, FontSize};
 pub use files::{MAX_FOLDER_BYTES, MAX_FOLDER_FILES, ThemeFiles};
 pub use spec::ThemeSpec;
-pub use svg::{SvgError, VectorGraphic, VectorPath, VectorSegment};
+pub use svg::{SvgError, VectorGraphic, VectorImage, VectorPart, VectorPath, VectorSegment};
 use template::{PartyRole, Template};
 
 /// Value of the `"format"` header field.

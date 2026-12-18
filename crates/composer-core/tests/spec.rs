@@ -138,10 +138,8 @@ fn referenced_files_list_fonts_then_assets() {
         [
             "fonts/RotisSemiSansStd.otf",
             "fonts/RotisSemiSansStd-Bold.otf",
-            "assets/logo.svg",
-            "assets/cursor-shadow.png",
-            "assets/cursor.svg",
-            "assets/sidebar.svg",
+            "assets/layart-logo.svg",
+            "assets/layart-services.svg",
         ]
     );
     assert_eq!(

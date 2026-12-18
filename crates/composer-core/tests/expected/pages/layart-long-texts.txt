@@ -1,181 +1,226 @@
 === page 1 of 1 ===
-logo path 215 segments, checksum 164c2b78babc01f6
-logo path 152 segments, checksum 9863298244f6919e
-logo path 38 segments, checksum 25a8656dbf398cd5
-logo path 70 segments, checksum 8f7f80a385d3ec6b
-logo path 15 segments, checksum 1be3840750e6a7b1
-logo path 3 segments, checksum 84de205e20111310
-logo path 10 segments, checksum 8a6fb3d1abe28dce
-logo path 3 segments, checksum 0ba226879fb4ab07
-logo path 3 segments, checksum 8c9a39265e0dc413
-logo path 3 segments, checksum 4ab6ede4f32b850b
-logo path 10 segments, checksum e7af5ab79f6e9bce
-logo path 3 segments, checksum 5a7bb1108415b152
-logo path 3 segments, checksum 2db0ef8e619149cb
-logo path 4 segments, checksum 39462a34e268dd37
-logo path 4 segments, checksum f78cb4273da39fa3
-logo path 33 segments, checksum 68c6a1ba68c561df
-logo path 3 segments, checksum d9a5bb39af289e68
-logo path 4 segments, checksum c90d19d25247f98b
-logo path 4 segments, checksum 15572ed5b8c92d8a
-logo path 4 segments, checksum cdc797248a5dedbf
-logo path 3 segments, checksum 5ae37b5ed3ad30e5
-logo path 16 segments, checksum 4c39df1a05015ed2
-logo path 3 segments, checksum db14b0ddc0186d33
-logo path 29 segments, checksum bd0f898bcccebf18
-logo path 3 segments, checksum 4e78249efe14a977
-logo path 3 segments, checksum 920fa96c07fb898d
-logo path 3 segments, checksum 811cca781233bfbe
-logo path 4 segments, checksum 72bcd7860e0d4f99
-logo path 3 segments, checksum efa8db33657074ca
-logo path 4 segments, checksum 88c776b5f22596c7
-logo path 3 segments, checksum 77f7c4cef53fd54c
-logo path 3 segments, checksum 83fe9ab6bf9c36e3
-logo path 3 segments, checksum ebfdebc64783f9e4
-logo path 3 segments, checksum bc0ad7d595027b23
-logo path 4 segments, checksum b83a4459180a855d
-logo path 3 segments, checksum 1f81bb9fdc5fbbd3
-logo path 3 segments, checksum 0a0305fa371fd5fd
-logo path 3 segments, checksum 911c0c8fb4781d8e
-logo path 3 segments, checksum d7bdd2ff4e751fee
-logo path 3 segments, checksum ab830167f2e3c08e
-logo path 14 segments, checksum 535ae48933dc214e
-logo path 4 segments, checksum d3403a35a78a2984
-logo path 3 segments, checksum 096650a42ceefecf
-logo path 3 segments, checksum 6cc60dfab800b20e
-logo path 3 segments, checksum 357b7d9fad41d9dd
-logo path 3 segments, checksum af158a7ec650e833
-logo path 3 segments, checksum 4e4e0acc42505377
-logo path 3 segments, checksum 1073e5a0c0bb1aa1
-logo path 3 segments, checksum ffce28daee21bdad
-logo path 3 segments, checksum 2b174e6d29f86918
-logo path 3 segments, checksum 3c1ee0b5ade23af9
-logo path 4 segments, checksum ee36571f23cfc3d3
-logo path 12 segments, checksum 3b85e144e2af3832
-logo path 3 segments, checksum 778a67b95688fc9c
-logo path 3 segments, checksum 026e843e23c159f1
-logo path 4 segments, checksum 91df1e0892791e2a
-logo path 4 segments, checksum a03522765924442a
-logo path 3 segments, checksum fcd51d5901ffd48f
-logo path 4 segments, checksum df9f4f3b4b279129
-logo path 3 segments, checksum 189e1fa0f3c06513
-logo path 974 segments, checksum 1bceb7b6ceb09e06
-logo path 3 segments, checksum f75993ad1b173171
-logo path 4 segments, checksum bb47b841c0fb3f94
-logo path 5 segments, checksum dc927edf726bd05c
-logo path 5 segments, checksum 6da82e3756eb3460
-logo path 3 segments, checksum aa6a95433ff5f81a
-logo path 3 segments, checksum 04597768eb3a5b06
-logo path 4 segments, checksum 5eeffa305edc9a71
-logo path 4 segments, checksum d55d0592c92194cc
-logo path 4 segments, checksum f698189c770c3c1e
-logo path 4 segments, checksum 29b04e314995452e
-logo path 3 segments, checksum 0f70c679310bde90
-logo path 4 segments, checksum 6db1cfb8142f3df5
-logo path 3 segments, checksum e89e3416409ac612
-logo path 5 segments, checksum cb679db6ad2366c7
-logo path 3 segments, checksum d9cf83a0aab623e6
-logo path 3 segments, checksum a404f8a97a3fc3c1
-logo path 3 segments, checksum 1454fc3602ceb310
-logo path 7 segments, checksum 27e66baea3865607
-logo path 4 segments, checksum 0915e84bf3d4a29a
-logo path 3 segments, checksum b1738dd0bf74ec1e
-logo path 4 segments, checksum 1ab729f54de73c03
-logo path 3 segments, checksum 1af47e9d18aeb3fc
-logo path 3 segments, checksum 4c198c43a5b2a49e
-logo path 3 segments, checksum fcc5034326476fba
-logo path 4 segments, checksum 3997542c46c7d5b9
-logo path 4 segments, checksum 8a2105ceafc4c426
-logo path 3 segments, checksum bac5564cd27c5466
-logo path 3 segments, checksum 93e0e5cbe0443474
-logo path 5 segments, checksum 2b134ee3ffc52eda
-logo path 4 segments, checksum 57fdb237780db3c3
-logo path 3 segments, checksum 56ab7ccf7ebd07d1
-logo path 3 segments, checksum 9efd57f27d2ecd80
-logo path 4 segments, checksum e617ae4c723cafb0
-logo path 5 segments, checksum 55ba5f99afea7299
-logo path 5 segments, checksum 850446aba7e49b7b
-logo path 40 segments, checksum a3553f366363da58
-logo path 3 segments, checksum 0fd8d22d5ed5db18
-logo path 3 segments, checksum 84dff0ac769afe7d
-logo path 5 segments, checksum a37e4f8f2b34dd9d
-logo path 4 segments, checksum 7b6007d72bbce5f0
-logo path 4 segments, checksum 0a95ed4ddada0de3
-logo path 3 segments, checksum 97459cd7aff9c31b
-logo path 4 segments, checksum bfd5536b6b73450c
-logo path 3 segments, checksum 6bc3eaf431e1ad76
-logo path 20 segments, checksum 0a303b92a5b069e3
-logo path 3 segments, checksum b0ad37e8975b065d
-logo path 6 segments, checksum ebd09924097c3b4b
-logo path 5 segments, checksum 3ed634611f75f653
-logo path 4 segments, checksum dff3a0d3dda81de0
-logo path 4 segments, checksum eb8d3489aa63a1fb
-logo path 3 segments, checksum 53259e4dcd2dff2c
-logo path 4 segments, checksum 06c62f67d54489db
-logo path 4 segments, checksum 1bfd11ef8e5b9c53
-logo path 5 segments, checksum 0c5f9351f5d60ed7
-logo path 3 segments, checksum 960f9b7900d0ed52
-logo path 9 segments, checksum a52ff7de9d4d80f0
-logo path 3 segments, checksum 7e9d39e729f28e1c
-logo path 4 segments, checksum da6208cf627a4f40
-logo path 3 segments, checksum 323e6c0de67c9014
-logo path 3 segments, checksum 4d1fa7a7eacb8dcd
-logo path 3 segments, checksum cbaee2678b46a3a9
-logo path 3 segments, checksum 7d8e3a05d695f6b3
-logo path 3 segments, checksum ff4172394e7597de
-logo path 5 segments, checksum 1d743e9012ae2892
-logo path 5 segments, checksum 84467de46833f815
-cursor_shadow image 0 @67.796,21.652 5.757x7.874
-cursor path 9 segments, checksum cee90357a81d043e
-cursor path 58 segments, checksum aced88a39a4c0919
-sidebar path 5 segments, checksum aaa3488184e5ad89
-sidebar path 5 segments, checksum 30e3c7f5c83bec2d
-sidebar path 5 segments, checksum 8da1ec495e0d8df9
-sidebar path 10 segments, checksum c434bb1f8802aa69
-sidebar path 14 segments, checksum ef3304704b2b0dfc
-sidebar path 17 segments, checksum 7bafdaa9372d28a9
-sidebar path 10 segments, checksum 9f2e29bc52eebac9
-sidebar path 28 segments, checksum f5ffc8d703dc08dd
-sidebar path 5 segments, checksum 3044b2595c785bd9
-sidebar path 19 segments, checksum b12092a252de047c
-sidebar path 10 segments, checksum 087244e3f180f7fd
-sidebar path 19 segments, checksum 2c3977dc968d77ba
-sidebar path 10 segments, checksum 88c8009561594068
-sidebar path 17 segments, checksum 79a29eb76da6dc3d
-sidebar path 5 segments, checksum b8dd56f2f226c93d
-sidebar path 10 segments, checksum 4339576d7dc1c711
-sidebar path 10 segments, checksum 03554b11ea1fa7be
-sidebar path 21 segments, checksum 7ccc788a59cfbf32
-sidebar path 17 segments, checksum a86799e417ac5ae0
-sidebar path 17 segments, checksum 8f8c574a80d6dbd0
-sidebar path 17 segments, checksum 73bb7a3f57441547
-sidebar path 5 segments, checksum ddde5eb5d77ecf19
-sidebar path 5 segments, checksum 63f221aafe641f79
-sidebar path 19 segments, checksum 2e3863dbffa78942
-sidebar path 10 segments, checksum 5e2ee88e3db0257d
-sidebar path 19 segments, checksum b62c90cc2b196a6f
-sidebar path 10 segments, checksum f190b45f7a291dd8
-sidebar path 17 segments, checksum 23e7c5b87b8b87a9
-sidebar path 5 segments, checksum b6274d1dcabdeb2d
-sidebar path 10 segments, checksum 0137a93af4845d5a
-sidebar path 10 segments, checksum 0ae6203fa0bcde96
-sidebar path 21 segments, checksum bd759e576bbcdd56
-services text f0 11.5pt @166.377,31.277 "Briefpapier"
-services text f0 11.5pt @162.576,37.015 "Visitenkarten"
-services text f0 11.5pt @167.432,42.753 "Homepage"
-services text f0 11.5pt @172.767,48.491 "Hosting"
-services text f0 11.5pt @170.479,54.229 "Werbung"
-services text f0 11.5pt @174.527,59.967 "Design"
-services text f0 11.5pt @176.284,65.705 "Audio"
-services text f0 11.5pt @176.556,71.443 "Video"
-service_dots text f0 18pt @187.737,31.277 "."
-service_dots text f0 18pt @187.737,37.015 "."
-service_dots text f0 18pt @187.737,42.753 "."
-service_dots text f0 18pt @187.737,48.491 "."
-service_dots text f0 18pt @187.737,54.229 "."
-service_dots text f0 18pt @187.737,59.967 "."
-service_dots text f0 18pt @187.737,65.705 "."
-service_dots text f0 18pt @187.737,71.443 "."
+logo path 9 segments, checksum 37ac41702724fb4e
+logo path 12 segments, checksum 5bd0c4343d3d9267
+logo path 17 segments, checksum 6efb9e2532dbe138
+logo path 6 segments, checksum c9d23ee1ba8f1ff3
+logo path 14 segments, checksum ad733c14c30097ed
+logo path 17 segments, checksum 0fd6fb6913da29d0
+logo path 12 segments, checksum 0c9ccb4b681ca9ec
+logo path 18 segments, checksum cd722e8e553e9836
+logo path 12 segments, checksum 649091ad9b316651
+logo path 21 segments, checksum 095ea122729321b0
+logo path 14 segments, checksum c38f99844182887b
+logo path 14 segments, checksum 97c97a2f12b89f95
+logo path 17 segments, checksum 29f16a385f09809d
+logo path 18 segments, checksum 1782a105cf7ea854
+logo path 18 segments, checksum 7446217c6a9b2720
+logo path 12 segments, checksum 2d717982196bac81
+logo path 9 segments, checksum f5c0f8d66d80e41e
+logo path 79 segments, checksum 0760bb067cac9d93
+logo path 27 segments, checksum 8c4e0f1b0ff2998c
+logo path 50 segments, checksum 4890cc8a96dd0865
+logo path 9 segments, checksum 6058395eb243f661
+logo path 18 segments, checksum 5621ced6d769676b
+logo path 14 segments, checksum 3c765258d73c124f
+logo path 9 segments, checksum 6e12f38b08ccfa02
+logo path 21 segments, checksum bbdad98080abe734
+logo path 12 segments, checksum 454db6b1851a288d
+logo path 3 segments, checksum f0829faa9084ae71
+logo path 7 segments, checksum a081b5c418c4e3ce
+logo path 6 segments, checksum dd87b6630fefa594
+logo path 9 segments, checksum d3e04c99a43e3354
+logo path 8 segments, checksum 958681a3ffed0113
+logo path 22 segments, checksum 57ed021402fc31cc
+logo path 7 segments, checksum a336c55a0682e94c
+logo path 5 segments, checksum 9583f4a8c3bc0525
+logo path 4 segments, checksum c908cb511ed72c86
+logo path 4 segments, checksum d99364d5ddcb218d
+logo path 5 segments, checksum d8b09e49019507cb
+logo path 4 segments, checksum 8c1977709269020a
+logo path 11 segments, checksum 81499be1809a2c1f
+logo path 16 segments, checksum e14dbf34add8a567
+logo path 7 segments, checksum ca5e7a3446fa9c6c
+logo path 5 segments, checksum 77df59820857a0c9
+logo path 3 segments, checksum a328a446adc03b86
+logo path 2 segments, checksum 6b2f9c5be9bd4bcc
+logo path 5 segments, checksum 9fedf59ae6ca1892
+logo path 5 segments, checksum 9c28a77db0b79171
+logo path 4 segments, checksum 564fb02c07e737e3
+logo path 3 segments, checksum 8de48e17ad6372b6
+logo path 2 segments, checksum f3a36c82f9bb187b
+logo path 4 segments, checksum a38e61dc1c9141f1
+logo path 5 segments, checksum 76c75690090242a1
+logo path 3 segments, checksum cf41f7d10628b74e
+logo path 4 segments, checksum 24a18832a0c2497c
+logo path 4 segments, checksum 7091b166e556dd72
+logo path 1082 segments, checksum 586855b9e3b69732
+logo path 3 segments, checksum a280f74c2cc42477
+logo path 3 segments, checksum 7792f46fe4f2180e
+logo path 4 segments, checksum 8238b54986e08be1
+logo path 33 segments, checksum 55079179c11d5233
+logo path 3 segments, checksum be51141e879b5d63
+logo path 3 segments, checksum 1ff1162492b40622
+logo path 4 segments, checksum bb7fe8cc7919245a
+logo path 4 segments, checksum 759e64fc58c3660a
+logo path 4 segments, checksum 1a0104b870555012
+logo path 16 segments, checksum 5ddb47606b65ef3c
+logo path 3 segments, checksum 519bb533ecb45f9c
+logo path 5 segments, checksum ef93460c932ff365
+logo path 3 segments, checksum ab9a09f8a4d7481c
+logo path 5 segments, checksum 57e3fa604628faf9
+logo path 4 segments, checksum 033f1c72fa46b9ca
+logo path 3 segments, checksum 6fa7556954490970
+logo path 3 segments, checksum bbd66eda4ff73eac
+logo path 5 segments, checksum ccf7ba358637bd89
+logo path 3 segments, checksum d6e4a84e13ece21a
+logo path 3 segments, checksum 7cbf36b70b303024
+logo path 3 segments, checksum edd4791da40bc453
+logo path 3 segments, checksum 056e691fe4aca28c
+logo path 4 segments, checksum 2dd137a7fe1e23a5
+logo path 4 segments, checksum 9378072010e61907
+logo path 8 segments, checksum e82f52d91b95f9bc
+logo path 4 segments, checksum a8c95fb8dc351d5e
+logo path 6 segments, checksum 96f12e4d645ce8fc
+logo path 5 segments, checksum a747f15088255a5c
+logo path 3 segments, checksum a82bb687d3c931ec
+logo path 3 segments, checksum f7c8ea87e5b97eea
+logo path 3 segments, checksum 37a5d954a09f190c
+logo path 3 segments, checksum 0b45e95bd2f0ef0c
+logo path 10 segments, checksum 4bb1ee5c66cd8c6e
+logo path 4 segments, checksum c2a69bcaeae904c1
+logo path 5 segments, checksum 5142e140d94e992f
+logo path 3 segments, checksum b0df2f7b656ed342
+logo path 4 segments, checksum 0177ba78950c7ab0
+logo path 5 segments, checksum 4c0be878ba176655
+logo path 6 segments, checksum 605c9564ef52b252
+logo path 5 segments, checksum 43cd232750d13c04
+logo path 5 segments, checksum c21a337044bd051b
+logo path 3 segments, checksum 7755e876062a9734
+logo path 3 segments, checksum 86a494eb1bb27ebe
+logo path 7 segments, checksum ac419576391c1462
+logo path 4 segments, checksum dabe4fe77c384f9f
+logo path 3 segments, checksum bf21f2fe728ccc2f
+logo path 5 segments, checksum 6756ce5b6a1dd048
+logo path 3 segments, checksum cc3c1f6fe3d32a8e
+logo path 4 segments, checksum cd8e55f8cd7fdb9d
+logo path 6 segments, checksum 253567e01a2d72b4
+logo path 6 segments, checksum 83a13a30caaf536c
+logo path 3 segments, checksum 1912d40e0bd7e827
+logo path 5 segments, checksum fd34bbb5481c9d47
+logo path 5 segments, checksum e798b177beade336
+logo path 5 segments, checksum c382a3388700ff1b
+logo path 6 segments, checksum 0eba429f43db14e0
+logo path 3 segments, checksum 60fe30cec32f0f84
+logo path 9 segments, checksum 8921e98ffeed9358
+logo path 3 segments, checksum ff8aa506d8b71cfb
+logo path 3 segments, checksum e1aa0d0f9cbcaa3c
+logo path 6 segments, checksum 94528134b734ddec
+logo path 5 segments, checksum caddaf1b3a93ca81
+logo path 9 segments, checksum 26fc2c5cbb876124
+logo image 0 @67.596,21.607 5.842x7.874
+logo path 28 segments, checksum 29b81180d72c7bc8
+services path 5 segments, checksum 8ce346c4900a59d1
+services path 24 segments, checksum 776a62ddf5bdeec8
+services path 11 segments, checksum 49bd7285e7bc9a8e
+services path 12 segments, checksum b35a4901eb1636d4
+services path 15 segments, checksum 2f893d9bef7fe9a3
+services path 18 segments, checksum 526d13da9761fd34
+services path 19 segments, checksum dddd828a44025880
+services path 21 segments, checksum 1849a87ca58ce4b5
+services path 19 segments, checksum b1a92eae4d410fee
+services path 12 segments, checksum 26108eb91f0d10e1
+services path 15 segments, checksum d81816588f89b831
+services path 11 segments, checksum 82b5f79b799865e2
+services path 5 segments, checksum c281bb374c71e641
+services path 10 segments, checksum 471afb3c040758df
+services path 12 segments, checksum f28906f078e6ef1b
+services path 14 segments, checksum 75fac7196b3f69e5
+services path 12 segments, checksum ef4371160a2a8fff
+services path 18 segments, checksum 1593473ebf78fdc6
+services path 15 segments, checksum 9cfe09c69c509155
+services path 15 segments, checksum 013fc40ad77b0ef5
+services path 14 segments, checksum 0b4ea7c22b624fb0
+services path 21 segments, checksum ccfe55af3c128b9e
+services path 11 segments, checksum eb367c4534893263
+services path 18 segments, checksum ec91e612b60a40a7
+services path 15 segments, checksum 3ccc44b717797d70
+services path 15 segments, checksum c474df2a44b171e0
+services path 5 segments, checksum 6050e3393c85e7c9
+services path 14 segments, checksum 9c38fbaba622b48c
+services path 12 segments, checksum b0fc7cdfe8db909c
+services path 23 segments, checksum 2a083ccc6651bed0
+services path 15 segments, checksum dc45954dfc7e2b92
+services path 19 segments, checksum da28024ffb6b4ad1
+services path 21 segments, checksum 892fff930ce9faec
+services path 23 segments, checksum f2c7776234cf53e4
+services path 15 segments, checksum 473d5c5467cbe22d
+services path 5 segments, checksum 4d10f31781df1be1
+services path 14 segments, checksum f8110dc091c7f8b0
+services path 12 segments, checksum 18190c62b5696ed9
+services path 14 segments, checksum 6d53268760ccb1ec
+services path 18 segments, checksum e80748ecffc61985
+services path 12 segments, checksum e0081c9e4874e1f1
+services path 15 segments, checksum 11f3214548bae5e3
+services path 23 segments, checksum 901abfceace060b3
+services path 5 segments, checksum bac078c18a4cd4e1
+services path 18 segments, checksum 4677ca0a06a0b152
+services path 15 segments, checksum a832c4ad0bbc652b
+services path 11 segments, checksum bcc084a3d012bb46
+services path 16 segments, checksum 5b096c33dc91e10b
+services path 15 segments, checksum 9bc1607f1e013eb0
+services path 15 segments, checksum a509f7bc07709633
+services path 23 segments, checksum 745c098df73112af
+services path 5 segments, checksum 536a950ec32ce575
+services path 14 segments, checksum a3ffa204722e06ff
+services path 15 segments, checksum 9460a330bcf23d3f
+services path 14 segments, checksum 63a9fef2dc4634ff
+services path 12 segments, checksum 1cae884baa91b373
+services path 23 segments, checksum 863b84b908002865
+services path 15 segments, checksum 4271b46817ff61ec
+services path 5 segments, checksum edcc6790c8936b7d
+services path 16 segments, checksum c099b2bf9d87ab97
+services path 15 segments, checksum 2961eb7092088b88
+services path 19 segments, checksum 80f2f5464868f05e
+services path 12 segments, checksum 0df5f457d95e81e3
+services path 12 segments, checksum 33a3499819bc99bd
+services path 5 segments, checksum 1b624fc3a4e03769
+services path 10 segments, checksum ff021f4ae96d873f
+services path 12 segments, checksum 0b04ae3f9743c601
+services path 19 segments, checksum 344483484815ea3b
+services path 15 segments, checksum cf23c03bff2350f2
+services path 12 segments, checksum 4d1dcb7259c50147
+services path 5 segments, checksum 332189fedc00c401
+services path 5 segments, checksum 8db69c1252edddc5
+services path 5 segments, checksum ca6ce560fd6a1a1d
+services path 12 segments, checksum 7dacc7b0d7e0ee58
+services path 15 segments, checksum 318ca5c4229c6d0a
+services path 18 segments, checksum c039b2c78001d043
+services path 10 segments, checksum bd437d1e6233427f
+services path 29 segments, checksum c40488cbb60f5d12
+services path 5 segments, checksum 70bda1f16c0ecd81
+services path 21 segments, checksum bd22ffb543afba82
+services path 11 segments, checksum 8da0fd1a9db1d599
+services path 21 segments, checksum 52091fad1f7d00ef
+services path 11 segments, checksum 22b136215ff5565a
+services path 18 segments, checksum ec7be87b6b144e0f
+services path 5 segments, checksum 55e3bb9c401fee3d
+services path 10 segments, checksum f455273fe132bd2d
+services path 11 segments, checksum 3b5312f0ef7d9965
+services path 22 segments, checksum 9425ab51b540cfb9
+services path 18 segments, checksum 64e4ced5bc63274f
+services path 18 segments, checksum 2ef166cb3fcb7106
+services path 18 segments, checksum 9c2b87d0bb107745
+services path 5 segments, checksum 1ff2be776ea8d6e5
+services path 5 segments, checksum 20f92591f51b04f1
+services path 21 segments, checksum d79282baba0be183
+services path 11 segments, checksum 0f4c7ba1b781eba6
+services path 21 segments, checksum f70637a699eef14b
+services path 11 segments, checksum f2c0e285caff4b71
+services path 18 segments, checksum 8be268b669ad8265
+services path 5 segments, checksum b610bf67d50f028d
+services path 10 segments, checksum 2d17137e085ac6a3
+services path 11 segments, checksum 39f553ed9e15705c
+services path 22 segments, checksum 5747c41a4018c833
 window_top_left_v line 20.000,45.000 → 20.000,48.000 0.088
 window_top_left_h line 20.000,45.000 → 23.000,45.000 0.088
 window_top_right_h line 102.000,45.000 → 105.000,45.000 0.088
@@ -193,83 +238,83 @@ column_rule_quantity line 40.000,114.000 → 40.000,210.000 0.176
 column_rule_unit_price line 150.000,114.000 → 150.000,210.000 0.176
 column_rule_total line 168.000,114.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-return_line [issuer.name] text f1 8.5pt @23.131,48.899 "Musterfirma Design GmbH"
-return_line [issuer.name] text f1 8.5pt @55.915,48.899 " · "
-return_line [issuer.name] text f1 8.5pt @57.861,48.899 "Hauptstraße 12"
-return_line [issuer.name] text f1 8.5pt @77.040,48.899 " · "
-return_line [issuer.name] text f1 8.5pt @78.986,48.899 "12345 Musterstadt"
-recipient [recipient.address] text f1 12pt @26.000,60.987 "Beispiel Handels-AG"
-recipient [recipient.address] text f1 12pt @26.000,66.067 "Max Beispiel"
-recipient [recipient.address] text f1 12pt @26.000,71.147 "Industriestraße 5"
-recipient [recipient.address] text f1 12pt @26.000,76.227 "Gebäude B"
-recipient [recipient.address] text f1 12pt @26.000,86.387 "54321 Beispielstadt"
-heading [title] text f1 16pt @19.956,111.257 "Rechnung"
-invoice_number [info.number] text f0 12pt @50.000,111.257 "Nr.: DRAFT"
-invoice_date [info.place] text f1 12pt @148.221,111.257 "Musterstadt"
-invoice_date [info.place] text f1 12pt @169.159,111.257 ", "
-invoice_date [info.place] text f1 12pt @171.060,111.257 "18.12.2026"
-positions [positions[0].quantity] text f1 10pt @22.315,119.822 "1 Pauschal"
-positions [positions[0].description] text f1 10pt @42.000,119.822 "Konzeption: "
-positions [positions[0].description] text f0 10pt @60.457,119.822 "Neues Erscheinungsbild"
-positions [positions[0].description] text f1 10pt @97.577,119.822 " für alle Kommunikationsmittel"
-positions [positions[0].description] text f1 10pt @42.000,124.055 "des Unternehmens, Print und Digital"
-positions [positions[0].details] text f1 8pt @42.000,128.024 "Die Gestaltung umfasst die vollständige Überarbeitung des Erscheinungsbildes"
-positions [positions[0].details] text f1 8pt @42.000,131.224 "einschließlich Farbwelt, Schriftwahl, Bildsprache und Gestaltungsraster. Die Gestaltung"
-positions [positions[0].details] text f1 8pt @42.000,134.424 "umfasst die vollständige Überarbeitung des Erscheinungsbildes einschließlich Farbwelt,"
-positions [positions[0].details] text f1 8pt @42.000,137.624 "Schriftwahl, Bildsprache und Gestaltungsraster. Die Gestaltung umfasst die vollständige"
-positions [positions[0].details] text f1 8pt @42.000,140.824 "Überarbeitung des Erscheinungsbildes einschließlich Farbwelt, Schriftwahl, Bildsprache"
-positions [positions[0].details] text f1 8pt @42.000,144.024 "und Gestaltungsraster. Die Gestaltung umfasst die vollständige Überarbeitung des"
-positions [positions[0].details] text f1 8pt @42.000,147.224 "Erscheinungsbildes einschließlich Farbwelt, Schriftwahl, Bildsprache und"
-positions [positions[0].details] text f1 8pt @42.000,150.424 "Gestaltungsraster."
-positions [positions[0].details] text f1 8pt @42.000,153.624 "Phase 1: Analyse"
-positions [positions[0].details] text f1 8pt @42.000,156.824 "Phase 2: Entwurf"
-positions [positions[0].details] text f1 8pt @42.000,160.024 "Phase 3: Ausarbeitung"
-positions [positions[0].unit_price] text f1 8pt @152.225,119.822 "á 4.800,00\u{a0}€"
-positions [positions[0].net_amount] text f1 10pt @175.264,119.822 "4.800,00\u{a0}€"
-positions [positions[1].quantity] text f1 10pt @29.763,167.288 "3 Std."
-positions [positions[1].description] text f1 10pt @42.000,167.288 "Donaudampfschifffahrtsgesellschaftskapitänsmützenherstellungsbetrie"
-positions [positions[1].description] text f1 10pt @42.000,171.521 "bsberatung"
-positions [positions[1].details] text f1 8pt @42.000,175.490 "Ein sehr langes Wort ohne Trennmöglichkeit, um die Warnung für lange Wörter zu testen."
-positions [positions[1].unit_price] text f1 8pt @155.733,167.288 "á 95,00\u{a0}€"
-positions [positions[1].net_amount] text f1 10pt @177.896,167.288 "285,00\u{a0}€"
-positions [positions[2].quantity] text f1 10pt @24.464,182.754 "64 Seiten"
-positions [positions[2].service] text f1 10pt @42.000,182.754 "01.10.2026 – 15.12.2026"
-positions [positions[2].description] text f0 10pt @42.000,186.987 "Satz und Layout"
-positions [positions[2].description] text f1 10pt @42.000,191.220 "Geschäftsbericht 2026, 64 Seiten,"
-positions [positions[2].description] text f1 10pt @42.000,195.453 "zweisprachig Deutsch/Englisch"
-positions [positions[2].unit_price] text f1 8pt @155.733,182.754 "á 42,50\u{a0}€"
-positions [positions[2].net_amount] text f1 10pt @175.264,182.754 "2.720,00\u{a0}€"
+return_line [issuer.name] text f0 8.5pt @23.131,48.899 "Musterfirma Design GmbH"
+return_line [issuer.name] text f0 8.5pt @55.915,48.899 " · "
+return_line [issuer.name] text f0 8.5pt @57.861,48.899 "Hauptstraße 12"
+return_line [issuer.name] text f0 8.5pt @77.040,48.899 " · "
+return_line [issuer.name] text f0 8.5pt @78.986,48.899 "12345 Musterstadt"
+recipient [recipient.address] text f0 12pt @26.000,60.987 "Beispiel Handels-AG"
+recipient [recipient.address] text f0 12pt @26.000,66.067 "Max Beispiel"
+recipient [recipient.address] text f0 12pt @26.000,71.147 "Industriestraße 5"
+recipient [recipient.address] text f0 12pt @26.000,76.227 "Gebäude B"
+recipient [recipient.address] text f0 12pt @26.000,86.387 "54321 Beispielstadt"
+heading [title] text f0 16pt @19.956,111.257 "Rechnung"
+invoice_number [info.number] text f1 12pt @50.000,111.257 "Nr.: DRAFT"
+invoice_date [info.place] text f0 12pt @148.221,111.257 "Musterstadt"
+invoice_date [info.place] text f0 12pt @169.159,111.257 ", "
+invoice_date [info.place] text f0 12pt @171.060,111.257 "18.12.2026"
+positions [positions[0].quantity] text f0 10pt @22.315,119.822 "1 Pauschal"
+positions [positions[0].description] text f0 10pt @42.000,119.822 "Konzeption: "
+positions [positions[0].description] text f1 10pt @60.457,119.822 "Neues Erscheinungsbild"
+positions [positions[0].description] text f0 10pt @97.577,119.822 " für alle Kommunikationsmittel"
+positions [positions[0].description] text f0 10pt @42.000,124.055 "des Unternehmens, Print und Digital"
+positions [positions[0].details] text f0 8pt @42.000,128.024 "Die Gestaltung umfasst die vollständige Überarbeitung des Erscheinungsbildes"
+positions [positions[0].details] text f0 8pt @42.000,131.224 "einschließlich Farbwelt, Schriftwahl, Bildsprache und Gestaltungsraster. Die Gestaltung"
+positions [positions[0].details] text f0 8pt @42.000,134.424 "umfasst die vollständige Überarbeitung des Erscheinungsbildes einschließlich Farbwelt,"
+positions [positions[0].details] text f0 8pt @42.000,137.624 "Schriftwahl, Bildsprache und Gestaltungsraster. Die Gestaltung umfasst die vollständige"
+positions [positions[0].details] text f0 8pt @42.000,140.824 "Überarbeitung des Erscheinungsbildes einschließlich Farbwelt, Schriftwahl, Bildsprache"
+positions [positions[0].details] text f0 8pt @42.000,144.024 "und Gestaltungsraster. Die Gestaltung umfasst die vollständige Überarbeitung des"
+positions [positions[0].details] text f0 8pt @42.000,147.224 "Erscheinungsbildes einschließlich Farbwelt, Schriftwahl, Bildsprache und"
+positions [positions[0].details] text f0 8pt @42.000,150.424 "Gestaltungsraster."
+positions [positions[0].details] text f0 8pt @42.000,153.624 "Phase 1: Analyse"
+positions [positions[0].details] text f0 8pt @42.000,156.824 "Phase 2: Entwurf"
+positions [positions[0].details] text f0 8pt @42.000,160.024 "Phase 3: Ausarbeitung"
+positions [positions[0].unit_price] text f0 8pt @152.225,119.822 "á 4.800,00\u{a0}€"
+positions [positions[0].net_amount] text f0 10pt @175.264,119.822 "4.800,00\u{a0}€"
+positions [positions[1].quantity] text f0 10pt @29.763,167.288 "3 Std."
+positions [positions[1].description] text f0 10pt @42.000,167.288 "Donaudampfschifffahrtsgesellschaftskapitänsmützenherstellungsbetrie"
+positions [positions[1].description] text f0 10pt @42.000,171.521 "bsberatung"
+positions [positions[1].details] text f0 8pt @42.000,175.490 "Ein sehr langes Wort ohne Trennmöglichkeit, um die Warnung für lange Wörter zu testen."
+positions [positions[1].unit_price] text f0 8pt @155.733,167.288 "á 95,00\u{a0}€"
+positions [positions[1].net_amount] text f0 10pt @177.896,167.288 "285,00\u{a0}€"
+positions [positions[2].quantity] text f0 10pt @24.464,182.754 "64 Seiten"
+positions [positions[2].service] text f0 10pt @42.000,182.754 "01.10.2026 – 15.12.2026"
+positions [positions[2].description] text f1 10pt @42.000,186.987 "Satz und Layout"
+positions [positions[2].description] text f0 10pt @42.000,191.220 "Geschäftsbericht 2026, 64 Seiten,"
+positions [positions[2].description] text f0 10pt @42.000,195.453 "zweisprachig Deutsch/Englisch"
+positions [positions[2].unit_price] text f0 8pt @155.733,182.754 "á 42,50\u{a0}€"
+positions [positions[2].net_amount] text f0 10pt @175.264,182.754 "2.720,00\u{a0}€"
 totals rect @128.000,210.000 62.000x19.562
 totals line 130.000,222.393 → 188.000,222.393 0.176
-totals [totals.net_total] text f1 11pt @132.624,215.104 "Zwischensumme"
-totals [totals.net_total] text f1 11pt @171.791,215.104 "7.805,00\u{a0}€"
-totals [totals.vat[0]] text f1 11pt @138.841,220.504 "+ 19 % MwSt."
-totals [totals.vat[0]] text f1 11pt @171.791,220.504 "1.482,95\u{a0}€"
-totals [totals.gross_total] text f0 11pt @130.001,227.173 "Rechnungsbetrag"
-totals [totals.gross_total] text f0 11pt @170.553,227.173 "9.287,95\u{a0}€"
-closing [texts.closing] text f1 11.6pt @20.000,232.836 "Wir bedanken uns für die angenehme"
-closing [texts.closing] text f1 11.6pt @20.000,237.916 "Zusammenarbeit und freuen uns auf"
-closing [texts.closing] text f1 11.6pt @20.000,242.996 "weitere gemeinsame Projekte. "
-closing [texts.closing] text f0 11.6pt @72.352,242.996 "Mit"
-closing [texts.closing] text f0 11.6pt @20.000,248.076 "freundlichen Grüßen"
-signature [issuer.bank_accounts[0]] text f1 11.6pt @20.000,255.574 "Musterfirma Design GmbH"
-footer [issuer.name] text f1 8.73pt @20.000,271.864 "Musterfirma Design GmbH"
-footer [issuer.contact_person] text f1 8.73pt @20.000,275.664 "Erika Mustermann"
-footer [issuer.contact_person] text f1 8.73pt @20.000,279.464 "Hauptstraße 12"
-footer [issuer.contact_person] text f1 8.73pt @20.000,283.264 "12345 Musterstadt"
-footer [issuer.contacts.phone] text f1 8.73pt @56.921,271.864 "TEL"
-footer [issuer.contacts.phone] text f1 8.73pt @65.143,271.864 "+49 123 456789-0"
-footer [issuer.contacts.email] text f1 8.73pt @56.921,279.464 "MAIL"
-footer [issuer.contacts.email] text f1 8.73pt @65.143,279.464 "info@musterfirma.example"
-footer [issuer.contacts.website] text f1 8.73pt @56.921,283.264 "WEB"
-footer [issuer.contacts.website] text f1 8.73pt @65.143,283.264 "www.musterfirma.example"
-footer [issuer.bank_accounts[0]] text f1 8.73pt @103.574,272.064 "Musterbank Musterstadt"
-footer [issuer.bank_accounts[0]] text f1 8.73pt @103.574,275.864 "Kontoinhaber: Musterfirma Design GmbH"
-footer [issuer.bank_accounts[0]] text f1 8.73pt @103.574,279.664 "IBAN"
-footer [issuer.bank_accounts[0]] text f1 8.73pt @111.864,279.664 "DE02 1203 0000 0000 2020 51"
-footer [issuer.bank_accounts[0]] text f1 8.73pt @103.574,283.464 "BIC"
-footer [issuer.bank_accounts[0]] text f1 8.73pt @111.864,283.464 "BYLADEM1001"
-footer [issuer.tax_ids] text f1 8.73pt @159.707,272.164 "St.-Nr. 12/345/67890"
-footer [issuer.tax_ids] text f1 8.73pt @159.707,275.964 "USt-IdNr. DE123456789"
-footer [payment.terms] text f0 8.73pt @159.707,279.764 "Zahlbar innerhalb von"
-footer [payment.terms] text f0 8.73pt @159.707,283.564 "14 Tagen ohne Abzug."
+totals [totals.net_total] text f0 11pt @132.624,215.104 "Zwischensumme"
+totals [totals.net_total] text f0 11pt @171.791,215.104 "7.805,00\u{a0}€"
+totals [totals.vat[0]] text f0 11pt @138.841,220.504 "+ 19 % MwSt."
+totals [totals.vat[0]] text f0 11pt @171.791,220.504 "1.482,95\u{a0}€"
+totals [totals.gross_total] text f1 11pt @130.001,227.173 "Rechnungsbetrag"
+totals [totals.gross_total] text f1 11pt @170.553,227.173 "9.287,95\u{a0}€"
+closing [texts.closing] text f0 11.6pt @20.000,232.836 "Wir bedanken uns für die angenehme"
+closing [texts.closing] text f0 11.6pt @20.000,237.916 "Zusammenarbeit und freuen uns auf"
+closing [texts.closing] text f0 11.6pt @20.000,242.996 "weitere gemeinsame Projekte. "
+closing [texts.closing] text f1 11.6pt @72.352,242.996 "Mit"
+closing [texts.closing] text f1 11.6pt @20.000,248.076 "freundlichen Grüßen"
+signature [issuer.bank_accounts[0]] text f0 11.6pt @20.000,255.574 "Musterfirma Design GmbH"
+footer [issuer.name] text f0 8.73pt @20.000,271.864 "Musterfirma Design GmbH"
+footer [issuer.contact_person] text f0 8.73pt @20.000,275.664 "Erika Mustermann"
+footer [issuer.contact_person] text f0 8.73pt @20.000,279.464 "Hauptstraße 12"
+footer [issuer.contact_person] text f0 8.73pt @20.000,283.264 "12345 Musterstadt"
+footer [issuer.contacts.phone] text f0 8.73pt @56.921,271.864 "TEL"
+footer [issuer.contacts.phone] text f0 8.73pt @65.143,271.864 "+49 123 456789-0"
+footer [issuer.contacts.email] text f0 8.73pt @56.921,279.464 "MAIL"
+footer [issuer.contacts.email] text f0 8.73pt @65.143,279.464 "info@musterfirma.example"
+footer [issuer.contacts.website] text f0 8.73pt @56.921,283.264 "WEB"
+footer [issuer.contacts.website] text f0 8.73pt @65.143,283.264 "www.musterfirma.example"
+footer [issuer.bank_accounts[0]] text f0 8.73pt @103.574,272.064 "Musterbank Musterstadt"
+footer [issuer.bank_accounts[0]] text f0 8.73pt @103.574,275.864 "Kontoinhaber: Musterfirma Design GmbH"
+footer [issuer.bank_accounts[0]] text f0 8.73pt @103.574,279.664 "IBAN"
+footer [issuer.bank_accounts[0]] text f0 8.73pt @111.864,279.664 "DE02 1203 0000 0000 2020 51"
+footer [issuer.bank_accounts[0]] text f0 8.73pt @103.574,283.464 "BIC"
+footer [issuer.bank_accounts[0]] text f0 8.73pt @111.864,283.464 "BYLADEM1001"
+footer [issuer.tax_ids] text f0 8.73pt @159.707,272.164 "St.-Nr. 12/345/67890"
+footer [issuer.tax_ids] text f0 8.73pt @159.707,275.964 "USt-IdNr. DE123456789"
+footer [payment.terms] text f1 8.73pt @159.707,279.764 "Zahlbar innerhalb von"
+footer [payment.terms] text f1 8.73pt @159.707,283.564 "14 Tagen ohne Abzug."

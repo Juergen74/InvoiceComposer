@@ -828,7 +828,25 @@ impl<'a> Engine<'a> {
             Asset::Vector(graphic) => {
                 let point =
                     |x: f64, y: f64| Point::new(um(to_um(left + x * sx)), um(to_um(top + y * sy)));
-                for path in &graphic.paths {
+                for part in &graphic.parts {
+                    let path = match part {
+                        crate::theme::VectorPart::Path(path) => path,
+                        crate::theme::VectorPart::Image(embedded) => {
+                            let id = self.images.insert(&embedded.image);
+                            let x = to_um(left + embedded.x * sx);
+                            let y = to_um(top + embedded.y * sy);
+                            let w = to_um(left + (embedded.x + embedded.width) * sx) - x;
+                            let h = to_um(top + (embedded.y + embedded.height) * sy) - y;
+                            self.items.push(Item::new(
+                                source.clone(),
+                                Primitive::Image {
+                                    image: id,
+                                    rect: rect(x, y, w, h),
+                                },
+                            ));
+                            continue;
+                        }
+                    };
                     let segments = path
                         .segments
                         .iter()

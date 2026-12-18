@@ -503,7 +503,7 @@ impl<'f> Resolver<'f> {
             None => Asset::Vector(VectorGraphic {
                 width: 1.0,
                 height: 1.0,
-                paths: Vec::new(),
+                parts: Vec::new(),
             }),
             Some(files) => {
                 let bytes = files.read(written)?;

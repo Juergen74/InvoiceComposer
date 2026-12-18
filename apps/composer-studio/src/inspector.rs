@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use composer_studio::project::snap;
-use composer_studio::{Edit, Face, FontSource};
+use composer_studio::{Block, Edit, Face, FontSource};
 use eframe::egui;
 use invoicecomposer::theme_spec::{AlignSpec, ElementSpec, KindSpec, TextStyleSpec, ThemeSpec};
 
@@ -137,6 +137,18 @@ fn choice(ui: &mut egui::Ui, id: &str, value: &mut String, options: &[String]) {
         });
 }
 
+/// A colour of the theme, or none.
+fn optional_colour(ui: &mut egui::Ui, id: &str, value: &mut Option<String>, options: &[String]) {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(value.as_deref().unwrap_or("none"))
+        .show_ui(ui, |ui| {
+            ui.selectable_value(value, None, "none");
+            for option in options {
+                ui.selectable_value(value, Some(option.clone()), option);
+            }
+        });
+}
+
 fn align(ui: &mut egui::Ui, id: &str, value: &mut AlignSpec) {
     egui::ComboBox::from_id_salt(id)
         .selected_text(match value {
@@ -151,12 +163,38 @@ fn align(ui: &mut egui::Ui, id: &str, value: &mut AlignSpec) {
         });
 }
 
-fn pick_file(title: &str, filter: &str, extensions: &[&str]) -> Option<(PathBuf, Vec<u8>)> {
-    let path = rfd::FileDialog::new()
+/// A file chosen by the user: `Ok(None)` if the dialog was cancelled, an
+/// error text if the file cannot be read.
+fn pick_file(
+    title: &str,
+    filter: &str,
+    extensions: &[&str],
+) -> Result<Option<(PathBuf, Vec<u8>)>, String> {
+    let Some(path) = rfd::FileDialog::new()
         .set_title(title)
         .add_filter(filter, extensions)
-        .pick_file()?;
-    Some((path.clone(), read_limited(&path).ok()?))
+        .pick_file()
+    else {
+        return Ok(None);
+    };
+    match read_limited(&path) {
+        Ok(bytes) => Ok(Some((path, bytes))),
+        Err(error) => Err(format!("{}: {error}", path.display())),
+    }
+}
+
+/// Collects a picked file, or reports why it cannot be read.
+fn picked(
+    studio: &mut Studio,
+    result: Result<Option<(PathBuf, Vec<u8>)>, String>,
+) -> Option<(PathBuf, Vec<u8>)> {
+    match result {
+        Ok(file) => file,
+        Err(error) => {
+            studio.refused("The file cannot be read", error);
+            None
+        }
+    }
 }
 
 fn read_limited(path: &Path) -> std::io::Result<Vec<u8>> {
@@ -184,33 +222,154 @@ fn colour_names(spec: &ThemeSpec) -> Vec<String> {
 
 // ----- tabs -----
 
-fn element_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &mut Vec<Edit>) {
-    let selected_text = studio
-        .selected
-        .clone()
-        .unwrap_or_else(|| "Choose an element…".into());
-    let mut chosen = None;
-    egui::ComboBox::from_id_salt("element")
-        .selected_text(selected_text)
-        .width(ui.available_width() - 8.0)
-        .height(500.0)
-        .show_ui(ui, |ui| {
-            for element in &spec.elements {
-                let label = format!("{}  ({})", element.id, element.kind.name());
-                if ui
-                    .selectable_label(studio.selected.as_deref() == Some(&element.id), label)
-                    .clicked()
-                {
-                    chosen = Some(element.id.clone());
+/// The block list: every element of the theme in painting order (the last
+/// is drawn on top), with adding, duplicating, removing and reordering.
+/// Changes are applied at once, so that a new block can be selected.
+fn block_list(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec) {
+    let selected = studio.selected.clone();
+    let position = selected
+        .as_deref()
+        .and_then(|id| spec.elements.iter().position(|e| e.id == id));
+    let mut action: Option<Edit> = None;
+    let mut select_after: Option<String> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.menu_button("Add block", |ui| {
+            for block in Block::ALL {
+                let label = match block {
+                    Block::Text => "Text",
+                    Block::Image => "Image (PNG or SVG)…",
+                    Block::Rect => "Box",
+                    Block::Line => "Line",
+                };
+                if ui.button(label).clicked() {
+                    ui.close();
+                    let Some(project) = studio.project.as_ref() else {
+                        return;
+                    };
+                    if block == Block::Image {
+                        let result = pick_file("Choose the image", "Image", &["svg", "png"]);
+                        let Some((path, bytes)) = picked(studio, result) else {
+                            return;
+                        };
+                        let Some(project) = studio.project.as_ref() else {
+                            return;
+                        };
+                        let name = file_name(&path);
+                        let proportions = composer_studio::project::proportions(&name, &bytes);
+                        let mut element = project.new_block(block, proportions);
+                        let stem = path
+                            .file_stem()
+                            .map(|stem| stem.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        element.id = project.new_element_id(&stem);
+                        select_after = Some(element.id.clone());
+                        action = Some(Edit::AddElement {
+                            element,
+                            index: None,
+                            image: Some((name, bytes)),
+                        });
+                    } else {
+                        let element = project.new_block(block, None);
+                        select_after = Some(element.id.clone());
+                        action = Some(Edit::AddElement {
+                            element,
+                            index: None,
+                            image: None,
+                        });
+                    }
                 }
             }
         });
-    if chosen.is_some() {
-        studio.select(chosen);
+        ui.add_enabled_ui(position.is_some(), |ui| {
+            let id = selected.clone().unwrap_or_default();
+            let index = position.unwrap_or_default();
+            if ui.button("Duplicate").clicked()
+                && let Some(copy) = studio
+                    .project
+                    .as_ref()
+                    .and_then(|project| project.duplicate_element(&id))
+            {
+                select_after = Some(copy.id.clone());
+                action = Some(Edit::AddElement {
+                    element: copy,
+                    index: Some(index + 1),
+                    image: None,
+                });
+            }
+            if ui.button("Remove").clicked() {
+                action = Some(Edit::RemoveElement {
+                    element: id.clone(),
+                });
+            }
+            if ui
+                .add_enabled(index > 0, egui::Button::new("Backward"))
+                .on_hover_text("Drawn earlier: other elements may cover it")
+                .clicked()
+            {
+                action = Some(Edit::ReorderElement {
+                    element: id.clone(),
+                    index: index - 1,
+                });
+            }
+            if ui
+                .add_enabled(
+                    index + 1 < spec.elements.len(),
+                    egui::Button::new("Forward"),
+                )
+                .on_hover_text("Drawn later: on top of the elements before it")
+                .clicked()
+            {
+                action = Some(Edit::ReorderElement {
+                    element: id.clone(),
+                    index: index + 1,
+                });
+            }
+        });
+    });
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("blocks")
+            .max_height(200.0)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for element in &spec.elements {
+                    let is_selected = selected.as_deref() == Some(element.id.as_str());
+                    let label =
+                        egui::RichText::new(format!("{}   {}", element.id, element.kind.name()));
+                    let response = ui.selectable_label(is_selected, label);
+                    if is_selected && studio.scroll_to_selected {
+                        response.scroll_to_me(None);
+                    }
+                    if response.clicked() {
+                        select_after = Some(element.id.clone());
+                    }
+                }
+            });
+    });
+    studio.scroll_to_selected = false;
+    ui.label(
+        egui::RichText::new("Painting order: later blocks are drawn on top.")
+            .small()
+            .weak(),
+    );
+    let removed = matches!(action, Some(Edit::RemoveElement { .. }));
+    let applied = match action {
+        Some(edit) => studio.apply(edit),
+        None => true,
+    };
+    if removed && applied {
+        studio.select(None);
+    } else if applied && let Some(id) = select_after {
+        studio.select(Some(id));
     }
+}
+
+fn element_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &mut Vec<Edit>) {
+    block_list(studio, ui, spec);
+    ui.separator();
     let Some(original) = studio.selected.as_deref().and_then(|id| spec.element(id)) else {
         ui.label(
-            egui::RichText::new("Click an element in the preview, or choose one above.").weak(),
+            egui::RichText::new("Click an element in the preview or in the list above.").weak(),
         );
         return;
     };
@@ -299,19 +458,35 @@ fn kind_fields(
         }
         KindSpec::Image { asset, .. } => {
             ui.label(format!("Image: {asset}"));
-            if ui.button("Replace image (PNG or SVG)…").clicked()
-                && let Some((path, bytes)) = pick_file("Choose the image", "Image", &["svg", "png"])
-            {
-                edits.push(Edit::ReplaceImage {
-                    element: id.clone(),
-                    file_name: file_name(&path),
-                    bytes,
-                });
-            }
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Replace image (PNG or SVG)…").clicked() {
+                    let result = pick_file("Choose the image", "Image", &["svg", "png"]);
+                    if let Some((path, bytes)) = picked(studio, result) {
+                        edits.push(Edit::ReplaceImage {
+                            element: id.clone(),
+                            file_name: file_name(&path),
+                            bytes,
+                        });
+                    }
+                }
+                let proportions = studio
+                    .project
+                    .as_ref()
+                    .and_then(|project| project.image_proportions(&id));
+                if let Some(proportions) = proportions
+                    && ui
+                        .button("Match the picture's proportions")
+                        .on_hover_text("Keeps the width and sets the height")
+                        .clicked()
+                {
+                    let [_, _, w, h] = element.kind.frame_mut();
+                    *h = snap((*w / proportions).clamp(0.001, 1000.0));
+                }
+            });
             ui.label(
                 egui::RichText::new(
-                    "SVG: shapes and paths only (no text, filters or embedded images). \
-                     PNG: printed as sRGB.",
+                    "SVG: shapes, paths and embedded PNG pictures (no text, filters or \
+                     gradients); export from Affinity or Illustrator works. PNG: printed as sRGB.",
                 )
                 .small()
                 .weak(),
@@ -328,10 +503,21 @@ fn kind_fields(
             });
         }
         KindSpec::Rect {
-            stroke_width_pt, ..
+            fill,
+            stroke,
+            stroke_width_pt,
+            ..
         } => {
             egui::Grid::new("rect").num_columns(2).show(ui, |ui| {
-                optional(ui, "outline width", stroke_width_pt, 0.5, " pt");
+                ui.label("Fill");
+                optional_colour(ui, "rect_fill", fill, &colours);
+                ui.end_row();
+                ui.label("Outline");
+                optional_colour(ui, "rect_stroke", stroke, &colours);
+                ui.end_row();
+                if stroke.is_some() {
+                    optional(ui, "outline width", stroke_width_pt, 0.5, " pt");
+                }
             });
         }
         KindSpec::Columns { label_gap, .. } => {
@@ -611,16 +797,16 @@ fn fonts_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &m
                         }
                     }
                 });
-                if ui.button("Choose file…").clicked()
-                    && let Some((path, bytes)) =
-                        pick_file("Choose a font file", "Font", &["otf", "ttf"])
-                {
-                    edits.push(Edit::SetFontFile {
-                        role: font.role.clone(),
-                        face: font.face,
-                        file_name: file_name(&path),
-                        bytes,
-                    });
+                if ui.button("Choose file…").clicked() {
+                    let result = pick_file("Choose a font file", "Font", &["otf", "ttf"]);
+                    if let Some((path, bytes)) = picked(studio, result) {
+                        edits.push(Edit::SetFontFile {
+                            role: font.role.clone(),
+                            face: font.face,
+                            file_name: file_name(&path),
+                            bytes,
+                        });
+                    }
                 }
                 ui.end_row();
             }

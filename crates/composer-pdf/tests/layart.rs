@@ -77,7 +77,7 @@ fn layart_text_is_extracted_as_laid_out() {
 }
 
 #[test]
-fn layart_artwork_is_vector_paths_and_one_image() {
+fn layart_artwork_is_vector_paths_and_one_embedded_image() {
     let document = lay_out("domestic", &layart::layart());
     let count = |element: &str, path: bool| {
         document.pages[0]
@@ -87,14 +87,13 @@ fn layart_artwork_is_vector_paths_and_one_image() {
             .filter(|item| matches!(item.primitive, Primitive::Path { .. }) == path)
             .count()
     };
+    // Jonny's own files, as Affinity exports them (M7): the logo with
+    // the cursor's shadow as a PNG inside the SVG, the services as outlines.
     assert!(count("logo", true) > 50);
-    assert_eq!(count("logo", false), 0);
-    assert!(count("sidebar", true) > 10);
-    assert_eq!(
-        document.images.len(),
-        1,
-        "only the cursor's shadow is a raster image"
-    );
+    assert_eq!(count("logo", false), 1, "the cursor's shadow");
+    assert!(count("services", true) > 50);
+    assert_eq!(count("services", false), 0);
+    assert_eq!(document.images.len(), 1);
 }
 
 #[test]

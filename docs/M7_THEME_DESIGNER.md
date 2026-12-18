@@ -26,6 +26,10 @@ a live preview:
   the heading style first); the colour palette (picker or hex, new colours);
   labels per language; logo and other images (PNG/SVG); font files of each
   role (regular/bold); theme name, description, `page.flow_bottom`.
+- **Block list** (added after Jonny's first try, §11): every element of
+  the theme in painting order; add a text, image, box or line, duplicate
+  any element (address, fields, table … included), remove, move backward
+  or forward in the painting order.
 - **Undo/redo** of every edit (⌘Z, ⇧⌘Z); a drag or a typed value is one
   step. Closing or replacing a theme with unsaved changes asks first.
 
@@ -127,11 +131,29 @@ GUI code and is tested in CI on all three platforms without a display.
 
 ## 5. LayArt
 
-LayArt is not changed by M7: its `theme.json` and assets are untouched,
-the M5/M6 golden files are identical, and a test opens LayArt in the
-designer, saves it to a new folder and checks that the saved theme lays out
-exactly as the original (same display list for three demos) with every
-asset byte-identical.
+On Jonny's request (§11) the artwork of LayArt is now two plain image
+fields holding his own files, as Affinity exports them:
+
+- `logo` = `assets/layart-logo.svg` (letters, square, brush stroke, cursor
+  and its shadow, which is a PNG inside the SVG), 85.005 × 20.066 mm at
+  (18.43, 12.59), on every page;
+- `services` = `assets/layart-services.svg` (web address, orange box with
+  the services as outlines, e-mail address), 27.94 × 60.621 mm at
+  (162.1, 20.05), first page.
+
+The sizes are the files' own (300 dpi pixels); the positions were found by
+rendering old and new at 20 px/mm and matching them (within 0.05 mm). The
+redrawn artwork (`logo.svg`, `cursor.svg`, `cursor-shadow.png`,
+`sidebar.svg`), the `services` labels and the `sidebar` text styles are
+gone. Everything else of LayArt is unchanged: apart from the logo and
+services items, every LayArt golden file lists the same items at the same
+positions (checked line by line; font numbers shift because the bold
+sidebar face is no longer used). The services are no longer translated
+(the English labels are gone), as Jonny asked.
+
+A test opens LayArt in the designer, saves it to a new folder and checks
+that the saved theme lays out exactly as the original (same display list
+for three demos) with every asset byte-identical.
 
 ## 6. Tracked limitation L3: pixel budget
 
@@ -226,3 +248,35 @@ cargo run --release -p composer-studio -- themes/layart \
    keys or languages, table columns, footer column entries, date and
    amount formats; `pages` of an element. These remain hand edits of
    `theme.json` for now. Which of them matter for M7.1 besides drag handles?
+
+## 11. After Jonny's first try (2026-12-18)
+
+Jonny tried the designer on his Mac and asked for three things.
+
+1. **"Replace image" did nothing with his `layart-logo.svg`.** The status
+   bar said why, but it was easy to miss: the SVG subset refused every
+   DTD, and Affinity (like Illustrator) writes a plain
+   `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" …>` line; his logo also
+   holds the cursor's shadow as an embedded PNG. Now:
+   - a DOCTYPE without declarations is ignored (one with an internal subset,
+     `<!DOCTYPE svg [ … ]>`, is still refused: entities stay off);
+   - PNG images embedded as `data:image/png;base64,…` are drawn, upright
+     (scaled and moved; rotation or skew up to 1/1000 of the scale, the
+     rounding residue of design tools, is dropped; more is refused), in
+     painting order with the paths, at most 64 per file. They reach the
+     display list as ordinary `Primitive::Image` items, so the PDF and the
+     preview need nothing new. `VectorGraphic::paths` became `parts`
+     (paths and images).
+   - A refused image or font file now opens a dialog with the reason, as
+     does a file that cannot be read.
+2. **LayArt's logo and services as plain image fields**: §5.
+3. **A block list, like the Gutenberg editor**, to build an invoice from
+   scratch. M7 now has the list and four blocks made from scratch (text,
+   image, box, line) plus duplicating any element; an image block asks
+   for the file first and takes its proportions. "Match the picture's
+   proportions" sets an image's height from its width. Still to come
+   (proposal for M7.1): groups (move blocks together), blocks of the other
+   kinds from scratch (address window, fields, positions table, totals,
+   footer columns — today they come with Classic or Modern and can be
+   duplicated), drag handles on the page.
+

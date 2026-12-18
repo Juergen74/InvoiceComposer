@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use composer_studio::bundled::Template;
 use composer_studio::documents;
-use composer_studio::{Edit, ExportFormat, Face, FontSource, Project, StudioError};
+use composer_studio::{Block, Edit, ExportFormat, Face, FontSource, Project, StudioError};
 use invoicecomposer::theme_spec::{KindSpec, TextStyleSpec};
 use invoicecomposer::{Theme, ThemeError, ThemeOptions};
 
@@ -511,10 +511,8 @@ fn layart_is_unchanged_by_the_designer() {
         );
     }
     for file in [
-        "assets/logo.svg",
-        "assets/cursor.svg",
-        "assets/cursor-shadow.png",
-        "assets/sidebar.svg",
+        "assets/layart-logo.svg",
+        "assets/layart-services.svg",
         "fonts/.gitignore",
         "fonts/README.md",
     ] {
@@ -626,4 +624,149 @@ fn kind_specific_fields_are_edited_as_a_whole_element() {
         panic!("positions is a table");
     };
     assert_eq!(*row_gap, expected);
+}
+
+/// The block list: blocks are added, duplicated, reordered and removed,
+/// each one undo step; a removed image takes its file along.
+#[test]
+fn blocks_are_added_duplicated_reordered_and_removed() {
+    let mut project = classic();
+    let count = project.spec().elements.len();
+    let document = documents::demo("domestic").unwrap();
+
+    // Jonny's logo as Affinity exports it: a DOCTYPE line and the cursor's
+    // shadow as a PNG inside the SVG.
+    let logo = std::fs::read(workspace().join("themes/layart/assets/layart-logo.svg")).unwrap();
+    let proportions = composer_studio::project::proportions("layart-logo.svg", &logo).unwrap();
+    assert!((proportions - 1004.0 / 237.0).abs() < 1e-3, "{proportions}");
+    let mut image = project.new_block(Block::Image, Some(proportions));
+    image.id = project.new_element_id("LayArt Logo");
+    assert_eq!(image.id, "layart_logo");
+    assert!(
+        project
+            .apply(Edit::AddElement {
+                element: image,
+                index: None,
+                image: Some(("layart-logo.svg".into(), logo)),
+            })
+            .unwrap()
+    );
+    let added = project.spec().element("layart_logo").unwrap();
+    let KindSpec::Image { asset, .. } = &added.kind else {
+        panic!("an image");
+    };
+    assert_eq!(asset, "assets/layart-logo.svg");
+    let [_, _, w, h] = added.kind.frame();
+    assert!((w / h - proportions).abs() < 0.01);
+    let (laid_out, _) = project.layout(&document).unwrap();
+    let images = laid_out.pages[0]
+        .items
+        .iter()
+        .filter(|item| item.source.element == "layart_logo")
+        .filter(|item| {
+            matches!(
+                item.primitive,
+                invoicecomposer::display::Primitive::Image { .. }
+            )
+        })
+        .count();
+    assert_eq!(images, 1, "the embedded PNG is drawn");
+
+    for block in [Block::Text, Block::Rect, Block::Line] {
+        let element = project.new_block(block, None);
+        assert_eq!(element.id, block.name());
+        project
+            .apply(Edit::AddElement {
+                element,
+                index: None,
+                image: None,
+            })
+            .unwrap();
+    }
+    assert_eq!(project.spec().elements.len(), count + 4);
+    project.layout(&document).unwrap();
+
+    // Duplicate right after the original, with a new id.
+    let copy = project.duplicate_element("text").unwrap();
+    assert_eq!(copy.id, "text_2");
+    let at = project
+        .spec()
+        .elements
+        .iter()
+        .position(|e| e.id == "text")
+        .unwrap();
+    project
+        .apply(Edit::AddElement {
+            element: copy,
+            index: Some(at + 1),
+            image: None,
+        })
+        .unwrap();
+    assert_eq!(project.spec().elements[at + 1].id, "text_2");
+
+    // Reorder: to the bottom of the painting order.
+    project
+        .apply(Edit::ReorderElement {
+            element: "text_2".into(),
+            index: 0,
+        })
+        .unwrap();
+    assert_eq!(project.spec().elements[0].id, "text_2");
+
+    // A duplicate id is refused.
+    let mut twice = project.new_block(Block::Line, None);
+    twice.id = "line".into();
+    assert!(matches!(
+        project.apply(Edit::AddElement {
+            element: twice,
+            index: None,
+            image: None,
+        }),
+        Err(StudioError::Refused(_))
+    ));
+
+    // Removing the image removes its file.
+    project
+        .apply(Edit::RemoveElement {
+            element: "layart_logo".into(),
+        })
+        .unwrap();
+    assert!(project.spec().element("layart_logo").is_none());
+    assert!(!project.files().contains("assets/layart-logo.svg"));
+
+    // Each change was one undo step: back to the template.
+    while project.can_undo() {
+        project.undo();
+    }
+    assert_eq!(project.spec(), classic().spec());
+    assert_eq!(project.files(), classic().files());
+}
+
+/// An element another one is placed below cannot be removed, and the
+/// painting order cannot put an element before the one it is placed below.
+#[test]
+fn anchors_keep_blocks_in_place() {
+    let mut project = classic();
+    let (dependent, below) = project
+        .spec()
+        .elements
+        .iter()
+        .find_map(|e| e.kind.anchor().map(|a| (e.id.clone(), a.below.clone())))
+        .expect("Classic places an element below another");
+    let result = project.apply(Edit::RemoveElement {
+        element: below.clone(),
+    });
+    match result {
+        Err(StudioError::Refused(message)) => {
+            assert!(message.contains(&dependent), "{message}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    refused(
+        &mut project,
+        Edit::ReorderElement {
+            element: dependent,
+            index: 0,
+        },
+    );
 }

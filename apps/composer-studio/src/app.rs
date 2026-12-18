@@ -38,6 +38,8 @@ enum Dialog {
     },
     /// Duplicate under a new name.
     Duplicate { name: String },
+    /// A file the user chose was not used: why.
+    Refused { title: String, message: String },
 }
 
 /// The laid-out document and the texture of the shown page.
@@ -65,6 +67,9 @@ pub(crate) struct Studio {
     zoom: f32,
     bounds: bool,
     pub(crate) selected: Option<String>,
+    /// The block list scrolls to the selection once (after a click in the
+    /// preview).
+    pub(crate) scroll_to_selected: bool,
     pub(crate) tab: Tab,
     pub(crate) language: String,
     /// Text being typed into a field, by field: kept while the field has
@@ -95,6 +100,7 @@ impl Studio {
             zoom: 1.0,
             bounds: false,
             selected: None,
+            scroll_to_selected: false,
             tab: Tab::Element,
             language: String::new(),
             buffers: HashMap::new(),
@@ -118,6 +124,19 @@ impl Studio {
 
     pub(crate) fn error(&mut self, error: impl std::fmt::Display) {
         self.status = Some((error.to_string(), true));
+    }
+
+    /// A file the user chose was not used: shown in a dialog, so that it
+    /// cannot be missed, and in the status bar.
+    pub(crate) fn refused(&mut self, title: &str, message: impl std::fmt::Display) {
+        let message = message.to_string();
+        self.status = Some((message.clone(), true));
+        if self.dialog.is_none() {
+            self.dialog = Some(Dialog::Refused {
+                title: title.to_owned(),
+                message,
+            });
+        }
     }
 
     fn info(&mut self, text: impl Into<String>) {
@@ -158,6 +177,12 @@ impl Studio {
         let Some(project) = self.project.as_mut() else {
             return false;
         };
+        let with_file = match &edit {
+            Edit::ReplaceImage { .. } => Some("The image was not used"),
+            Edit::AddElement { image: Some(_), .. } => Some("The image was not added"),
+            Edit::SetFontFile { .. } => Some("The font was not used"),
+            _ => None,
+        };
         match project.apply(edit) {
             Ok(changed) => {
                 if changed {
@@ -169,7 +194,10 @@ impl Studio {
                 changed
             }
             Err(error) => {
-                self.error(error);
+                match with_file {
+                    Some(title) => self.refused(title, error),
+                    None => self.error(error),
+                }
                 false
             }
         }
@@ -469,6 +497,7 @@ impl Studio {
     pub(crate) fn select(&mut self, element: Option<String>) {
         if self.selected != element {
             self.selected = element;
+            self.scroll_to_selected = true;
             self.preview.needs_render = true;
         }
     }
@@ -827,6 +856,15 @@ impl Studio {
                     }
                 });
                 next = Some(Dialog::Duplicate { name });
+            }
+            Dialog::Refused { title, message } => {
+                ui.heading(title);
+                ui.set_max_width(460.0);
+                ui.label(message);
+                ui.add_space(6.0);
+                if ui.button("OK").clicked() {
+                    close = true;
+                }
             }
         });
         if !close && self.dialog.is_none() {
