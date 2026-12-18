@@ -14,7 +14,7 @@ library crates, (4) small dependency footprint, (5) permissive licence
 
 | Area | Proposal | Alternatives considered |
 |---|---|---|
-| PDF writing | **pdf-writer** 0.16 + own small writer — *initial candidate*, confirmed or replaced by the M3 spike | **krilla** 0.8 (designated alternative); lopdf 0.48, printpdf 0.13, typst |
+| PDF writing | **pdf-writer** 0.16 + own small writer — *initial candidate*, kept after the M3 spike (`M3_PDF_BACKEND_DECISION.md`) | **krilla** 0.8 (designated alternative); lopdf 0.48, printpdf 0.13, typst |
 | Font parsing, metrics, outlines | **skrifa** 0.50 (fontations) | ttf-parser 0.25, swash |
 | Text shaping | **harfrust** 0.16 | rustybuzz 0.20 (superseded), swash, no shaping |
 | Text layout (wrapping) | **own** (small: spaces + newlines) | parley 0.14, cosmic-text 0.19 |

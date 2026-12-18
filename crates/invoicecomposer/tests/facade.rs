@@ -199,13 +199,16 @@ fn later_milestones_return_typed_errors_instead_of_panicking() {
     );
 
     let laid_out = LaidOutDocument::new(vec![Page::new(Size::A4)]);
-    assert!(matches!(
-        write_pdf(&laid_out, &PdfOptions::default()),
-        Err(PdfError::NotImplemented(NotImplemented {
-            milestone: "M3",
-            ..
-        }))
-    ));
+    // PDF writing is available since M3.
+    assert!(
+        write_pdf(&laid_out, &PdfOptions::default())
+            .unwrap()
+            .starts_with(b"%PDF-1.7")
+    );
+    assert_eq!(
+        write_pdf(&LaidOutDocument::default(), &PdfOptions::default()),
+        Err(PdfError::NoPages)
+    );
     assert!(matches!(
         render_page(&laid_out, 0, 5.9),
         Err(RasterError::NotImplemented(NotImplemented {
@@ -221,11 +224,7 @@ fn later_milestones_return_typed_errors_instead_of_panicking() {
         }))
     ));
 
-    let error: ComposeError =
-        PdfError::NotImplemented(NotImplemented::new("PDF writing", "M3")).into();
-    assert_eq!(
-        error.to_string(),
-        "PDF: PDF writing is not implemented yet (planned for milestone M3)"
-    );
+    let error: ComposeError = PdfError::NoPages.into();
+    assert_eq!(error.to_string(), "PDF: the document has no pages");
     assert!(std::error::Error::source(&error).is_some());
 }

@@ -2,6 +2,8 @@
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 **M1 accepted** (2026-12-18; see "M1 implementation notes").
+**M2 accepted** (2026-12-18). **M3 implemented, in review** (see "M3
+implementation notes" and `M3_PDF_BACKEND_DECISION.md`).
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -220,6 +222,49 @@ Acceptance:
 - Guarantee G1 (`ARCHITECTURE.md` §6.6): generating twice gives byte-identical
   files, and Linux/Windows/macOS CI produce identical bytes.
 - Written decision record: pdf-writer kept or krilla adopted, with reasons.
+
+### M3 implementation notes
+
+Choices made while implementing M3, for review. The back-end decision and the
+evidence for each spike item are in `M3_PDF_BACKEND_DECISION.md`.
+
+- **Back end.** pdf-writer 0.16 kept; subsetter 0.2 (without its
+  variable-font feature, so no second skrifa) and miniz_oxide 0.9 in
+  `composer-pdf` only. The spike and exporter v1 are one piece of code: the
+  spike fixtures are the exporter's test suite.
+- **Display list.** New primitives `Path` (move/line/cubic/close, fill with
+  non-zero or even-odd rule, optional stroke; page coordinates, no
+  transform) and `Image` (an `ImageId` stretched into a rectangle; the layout
+  applies the fit mode). `LaidOutDocument` gained `images: ImageSet`, which
+  dumps as descriptors like the font set.
+- **PNG decoding** in `composer-core` (new module `image`, png 0.18, imports
+  no sibling module): every colour type and bit depth becomes 8-bit grey or
+  RGB plus an optional alpha channel; a fully opaque alpha is dropped; colour
+  profile chunks are ignored (sRGB). Limits: 16 384 px a side, 128 MiB decoded.
+- **Fonts.** Type0/Identity-H CID fonts, CIDs = subset glyph ids; `W` from
+  `hmtx`, kerning and offsets written as `TJ` adjustments and `Ts` rise
+  computed from integer font units, so nothing accumulates. `FontFace` gained
+  `descriptor_metrics()` (bbox, italic angle, weight, style) and
+  `check_embedding()`, which the writer calls before embedding each face
+  (export recheck of the embedding rights, decided in the M0 review).
+- **Metadata.** XMP written by hand from one template; Info always mirrors it
+  (`Producer`/`Creator` "InvoiceComposer", without a version, so output does
+  not change with releases that write the same objects). No dates are written
+  unless `PdfOptions::timestamp` is set. `Lang` and `DisplayDocTitle` from
+  the document metadata.
+- **Errors.** `PdfError` lost `NotImplemented` and gained `NoPages`,
+  `UnknownFont`, `UnknownImage`, `Font`, `InvalidPath`,
+  `UnsupportedPrimitive` and `InvalidAttachment` (bad file name or MIME type,
+  Factur-X metadata without the XML).
+- **Tests.** Fixtures per spike item plus a two-page and a combined
+  invoice-like page; StrictPDF on each; committed expected PDFs compared byte
+  for byte on all CI platforms (`INVOICECOMPOSER_BLESS=1` rewrites them); a
+  test-only reader checks `ToUnicode` text, the attachment and the font
+  objects. The Rotis test is local and ignored by default:
+  `INVOICECOMPOSER_ROTIS_DIR=… cargo test -p composer-pdf --test rotis -- --ignored`.
+- **StrictPDF** is a dev-dependency of `composer-pdf` at tag v1.0.0 (git).
+  `tools/layer-check` allows exactly that git source, only as a dev
+  dependency of `composer-pdf`; `deny.toml` allows the repository.
 
 ## M4 — Raster preview component
 

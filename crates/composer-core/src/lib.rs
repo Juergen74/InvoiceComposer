@@ -10,11 +10,13 @@
 //!
 //! M1 contains the integration model with its JSON form and validation, and
 //! the display-list data types. M2 adds `text` and the `GlyphRun` primitive.
+//! M3 adds `image` (PNG decoding) and the `Path` and `Image` primitives.
 //! `theme` and `layout` are placeholders that return [`NotImplemented`]
 //! errors until M5; only `layout::text` (set text → glyph runs) exists.
 
 pub mod display;
 pub mod geometry;
+pub mod image;
 pub mod layout;
 pub mod model;
 pub mod text;

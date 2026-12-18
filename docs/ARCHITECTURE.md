@@ -129,7 +129,7 @@ InvoiceComposer/
 | Crate | Contains | May depend on | Must not depend on |
 |---|---|---|---|
 | `composer-core` | `model`, `theme`, `text` (font loading, shaping, metrics), `layout`, `display`, `format` | serde, serde_json, skrifa, harfrust, usvg (no text feature), png, zune-jpeg | GUI, PDF writer, rasterizer |
-| `composer-pdf` | PDF writer, font subsetting/embedding, XMP, output intent, attachments | `composer-core`, pdf-writer (initial candidate; krilla is the alternative, decided in M3), subsetter, flate2/miniz_oxide | rasterizer, GUI |
+| `composer-pdf` | PDF writer, font subsetting/embedding, XMP, output intent, attachments | `composer-core`, pdf-writer (kept after the M3 spike, `M3_PDF_BACKEND_DECISION.md`), subsetter, miniz_oxide | rasterizer, GUI |
 | `composer-raster` | Rasterizer, hit testing | `composer-core`, tiny-skia | PDF writer, GUI |
 | `invoicecomposer` | Facade: `compose_pdf`, `render_preview`, `inspect`, re-exported model + theme API, optional `validate` feature (StrictPDF) | the three above; strictpdf (optional) | GUI |
 | `composer-studio` | GUI app | `invoicecomposer`, GUI framework | — |
@@ -648,7 +648,7 @@ All questions were decided in the M0 review; the full record with rationale is
 
 | # | Topic | Decision |
 |---|---|---|
-| Q1 | PDF back end | `pdf-writer` initial candidate, `krilla` alternative; decided by the M3 feasibility spike, no custom back end committed before it proves the difficult requirements (`TECHNOLOGY_ASSESSMENT.md` §5.2) |
+| Q1 | PDF back end | `pdf-writer` initial candidate, `krilla` alternative; decided by the M3 feasibility spike, no custom back end committed before it proves the difficult requirements (`TECHNOLOGY_ASSESSMENT.md` §5.2). **M3 result:** all nine items shown with pdf-writer, which is kept (`M3_PDF_BACKEND_DECISION.md`, in review) |
 | Q2 | Labels and table headings | Theme language resources; InvoiceTool supplies the language |
 | Q3 | Document title | Data (`title`, supplied by InvoiceTool); the theme controls appearance only |
 | Q4 | Carried-forward subtotals | Not in v1; if added later, InvoiceTool supplies the values |

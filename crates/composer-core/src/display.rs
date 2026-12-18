@@ -12,13 +12,16 @@
 //! Text arrives as [`Primitive::GlyphRun`]: glyph ids and advances, already
 //! shaped by [`crate::text`]. The fonts are in the document's [`FontSet`], so
 //! the PDF writer embeds and the preview draws exactly the faces the layout
-//! measured with. More primitives (`Path` and `Image` with M3–M5) are added
-//! as variants of the non-exhaustive [`Primitive`].
+//! measured with. Raster images are decoded once into the document's
+//! [`ImageSet`] and placed by [`Primitive::Image`]; vector graphics (SVG
+//! logos, from M5) arrive as [`Primitive::Path`]. More primitives can be
+//! added as variants of the non-exhaustive [`Primitive`].
 
 use serde::ser::SerializeSeq;
 use serde::{Deserialize, Serialize, Serializer};
 
 pub use crate::geometry::Length;
+pub use crate::image::{ImageColor, RasterImage};
 use crate::model::LanguageTag;
 use crate::text::{FontFace, OutlineFormat};
 pub use crate::text::{FontSize, GlyphId, PositionedGlyph};
@@ -125,6 +128,8 @@ pub struct LaidOutDocument {
     pub pages: Vec<Page>,
     /// The faces that glyph runs refer to by [`FontId`].
     pub fonts: FontSet,
+    /// The images that image items refer to by [`ImageId`].
+    pub images: ImageSet,
     /// Document metadata for the PDF.
     pub metadata: DocumentMetadata,
 }
@@ -135,6 +140,7 @@ impl LaidOutDocument {
         Self {
             pages,
             fonts: FontSet::default(),
+            images: ImageSet::default(),
             metadata: DocumentMetadata::default(),
         }
     }
@@ -224,6 +230,93 @@ impl Serialize for FontSet {
                 glyph_count: face.glyph_count(),
                 bytes: face.data().len(),
                 fnv1a: format!("{:016x}", face.fingerprint()),
+            })?;
+        }
+        seq.end()
+    }
+}
+
+/// Index of an image in a document's [`ImageSet`].
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+pub struct ImageId(u32);
+
+impl ImageId {
+    /// The index in the image set.
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The raster images of a document, in first-use order. Shared by both back
+/// ends.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImageSet {
+    images: Vec<RasterImage>,
+}
+
+impl ImageSet {
+    /// Adds an image, or finds it if an equal image (same pixels) is present.
+    pub fn insert(&mut self, image: &RasterImage) -> ImageId {
+        let index = match self.images.iter().position(|known| known == image) {
+            Some(index) => index,
+            None => {
+                self.images.push(image.clone());
+                self.images.len() - 1
+            }
+        };
+        ImageId(u32::try_from(index).unwrap_or(u32::MAX))
+    }
+
+    /// The image for an id.
+    pub fn get(&self, id: ImageId) -> Option<&RasterImage> {
+        self.images.get(id.index())
+    }
+
+    /// All images with their ids.
+    pub fn iter(&self) -> impl Iterator<Item = (ImageId, &RasterImage)> {
+        self.images
+            .iter()
+            .enumerate()
+            .map(|(index, image)| (ImageId(u32::try_from(index).unwrap_or(u32::MAX)), image))
+    }
+
+    /// Number of images.
+    pub fn len(&self) -> usize {
+        self.images.len()
+    }
+
+    /// Whether there are no images.
+    pub fn is_empty(&self) -> bool {
+        self.images.is_empty()
+    }
+}
+
+/// One image in a dump: enough to tell which pixels were used.
+#[derive(Serialize)]
+struct ImageDescriptor {
+    width: u32,
+    height: u32,
+    color: &'static str,
+    alpha: bool,
+    fnv1a: String,
+}
+
+impl Serialize for ImageSet {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut seq = serializer.serialize_seq(Some(self.images.len()))?;
+        for image in &self.images {
+            seq.serialize_element(&ImageDescriptor {
+                width: image.width(),
+                height: image.height(),
+                color: match image.color() {
+                    ImageColor::Gray => "gray",
+                    ImageColor::Rgb => "rgb",
+                },
+                alpha: image.alpha().is_some(),
+                fnv1a: format!("{:016x}", image.fingerprint()),
             })?;
         }
         seq.end()
@@ -322,6 +415,66 @@ pub enum Primitive {
         /// Line style.
         stroke: Stroke,
     },
+    /// A vector path in page coordinates, filled and/or outlined.
+    Path {
+        /// The segments; each subpath starts with [`PathSegment::MoveTo`].
+        segments: Vec<PathSegment>,
+        /// Fill colour and rule.
+        fill: Option<Fill>,
+        /// Outline.
+        stroke: Option<Stroke>,
+    },
+    /// A raster image stretched to fill a rectangle (the layout has already
+    /// applied the fit mode).
+    Image {
+        /// The image, in the document's image set.
+        image: ImageId,
+        /// Where it is drawn.
+        rect: Rect,
+    },
+}
+
+/// One segment of a [`Primitive::Path`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum PathSegment {
+    /// Starts a subpath.
+    MoveTo(Point),
+    /// A straight line to the point.
+    LineTo(Point),
+    /// A cubic Bézier curve: two control points and the end point.
+    CubicTo(Point, Point, Point),
+    /// Closes the subpath.
+    Close,
+}
+
+/// How the inside of a path is decided.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FillRule {
+    /// Non-zero winding (SVG `nonzero`, the default).
+    #[default]
+    NonZero,
+    /// Even-odd (SVG `evenodd`).
+    EvenOdd,
+}
+
+/// A path fill: colour and rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Fill {
+    /// Fill colour.
+    pub color: Rgb,
+    /// Fill rule.
+    pub rule: FillRule,
+}
+
+impl Fill {
+    /// A fill.
+    pub const fn new(color: Rgb, rule: FillRule) -> Self {
+        Self { color, rule }
+    }
 }
 
 /// Origin of an item: the theme element, the data it shows, and the
@@ -389,8 +542,31 @@ mod tests {
                 }],
             },
         ));
+        page.items.push(Item::new(
+            SourceTag::new("logo", rect),
+            Primitive::Path {
+                segments: vec![
+                    PathSegment::MoveTo(Point::new(mm(1), mm(2))),
+                    PathSegment::CubicTo(
+                        Point::new(mm(3), mm(4)),
+                        Point::new(mm(5), mm(6)),
+                        Point::new(mm(7), mm(8)),
+                    ),
+                    PathSegment::Close,
+                ],
+                fill: Some(Fill::new(Rgb::new(1, 2, 3), FillRule::EvenOdd)),
+                stroke: None,
+            },
+        ));
+        page.items.push(Item::new(
+            SourceTag::new("logo", rect),
+            Primitive::Image {
+                image: ImageId::default(),
+                rect,
+            },
+        ));
         // Pages round-trip; the whole document only serialises (its fonts
-        // appear as descriptors, without bytes).
+        // and images appear as descriptors, without bytes).
         let json = serde_json::to_string(&page).unwrap();
         let back: Page = serde_json::from_str(&json).unwrap();
         assert_eq!(back, page);
@@ -398,8 +574,17 @@ mod tests {
         assert!(json.contains(
             r#"{"glyph_run":{"font":0,"size":10500,"color":{"r":0,"g":75,"b":135},"origin":{"x":20000,"y":35000},"glyphs":[{"glyph":36,"x_advance":937,"text":"T"}]}}"#
         ));
-        let document = LaidOutDocument::new(vec![page]);
+        assert!(json.contains(r#""segments":[{"move_to":{"x":1000,"y":2000}},{"cubic_to":[{"x":3000,"y":4000},{"x":5000,"y":6000},{"x":7000,"y":8000}]},"close"]"#));
+        assert!(json.contains(r#""fill":{"color":{"r":1,"g":2,"b":3},"rule":"even_odd"}"#));
+        let mut document = LaidOutDocument::new(vec![page]);
+        let image =
+            RasterImage::from_samples(1, 1, ImageColor::Rgb, vec![1, 2, 3], Some(vec![0])).unwrap();
+        assert_eq!(document.images.insert(&image), ImageId::default());
+        assert_eq!(document.images.insert(&image.clone()), ImageId::default());
         let json = serde_json::to_string(&document).unwrap();
+        assert!(
+            json.contains(r#""images":[{"width":1,"height":1,"color":"rgb","alpha":true,"fnv1a":"#)
+        );
         assert!(json.contains(r#""fonts":[]"#));
         assert_eq!(Length::from_um(1500).to_mm(), 1.5);
     }

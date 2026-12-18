@@ -5,19 +5,22 @@
 //! This crate is the **only stable API**; the `composer-*` crates behind it
 //! carry no stability promise.
 //!
-//! # Status (milestone M2)
+//! # Status (milestone M3)
 //!
 //! Available now:
 //! - the versioned integration model ([`model::v1`], re-exported at the crate
 //!   root) with its JSON form: [`parse_document`], [`document_to_json`],
 //!   [`validate_document`];
 //! - the display-list data types ([`display`]), including shaped text
-//!   ([`display::Primitive::GlyphRun`]);
+//!   ([`display::Primitive::GlyphRun`]), vector paths and PNG images
+//!   ([`display::RasterImage`]);
 //! - font loading with the embedding-permission check ([`text::FontFace`]);
-//! - the final signatures of [`layout`], [`compose_pdf`], [`write_pdf`],
-//!   [`render_page`] and [`hit_test`], which return a typed
-//!   "not implemented" error until their milestone (layout M5, PDF M3,
-//!   raster M4). Nothing panics.
+//! - [`write_pdf`]: a display list as PDF/A-3b with the Factur-X XML
+//!   attachment ([`AssociatedFile`], [`XmpExtension`]), byte-identical for
+//!   identical input;
+//! - the final signatures of [`layout`], [`compose_pdf`], [`render_page`]
+//!   and [`hit_test`], which return a typed "not implemented" error until
+//!   their milestone (layout M5, raster M4). Nothing panics.
 //!
 //! # Calculation contract
 //!
@@ -48,9 +51,11 @@ pub mod model {
 /// writer and the preview.
 pub mod display {
     pub use composer_core::display::{
-        DocumentMetadata, FontId, FontSet, FontSize, GlyphId, Item, LaidOutDocument, Length, Page,
-        Point, PositionedGlyph, Primitive, Rect, Rgb, Size, SourceTag, Stroke,
+        DocumentMetadata, Fill, FillRule, FontId, FontSet, FontSize, GlyphId, ImageColor, ImageId,
+        ImageSet, Item, LaidOutDocument, Length, Page, PathSegment, Point, PositionedGlyph,
+        Primitive, RasterImage, Rect, Rgb, Size, SourceTag, Stroke,
     };
+    pub use composer_core::image::ImageError;
 }
 
 /// Fonts and text: loading a font file with its embedding permission, and
@@ -106,7 +111,8 @@ pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<LaidOutDocume
     Ok(composer_core::layout::layout(document, theme)?)
 }
 
-/// Validates, lays out and writes a PDF/A-3b in memory. Arrives with M3 and M5.
+/// Validates, lays out and writes a PDF/A-3b in memory. Layout arrives in M5;
+/// until then this returns the layout's "not implemented" error.
 pub fn compose_pdf(
     document: &InvoiceDocument,
     theme: &Theme,
@@ -116,7 +122,8 @@ pub fn compose_pdf(
     Ok(write_pdf(&laid_out, options)?)
 }
 
-/// Writes an already laid-out document as PDF/A-3b. Arrives in M3.
+/// Writes an already laid-out document as PDF/A-3b (see
+/// [`composer_pdf::write_pdf`]).
 pub fn write_pdf(laid_out: &LaidOutDocument, options: &PdfOptions) -> Result<Vec<u8>, PdfError> {
     composer_pdf::write_pdf(laid_out, options)
 }

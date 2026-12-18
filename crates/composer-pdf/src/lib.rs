@@ -1,17 +1,31 @@
 //! Display list → PDF/A-3b bytes (`docs/ARCHITECTURE.md` §8). **No stability
 //! promise**: use the `invoicecomposer` facade.
 //!
-//! M1 defines the option types the caller passes (attachment, Factur-X XMP
-//! extension, timestamps) and the signature of [`write_pdf`], which returns
-//! [`PdfError::NotImplemented`] until M3. The PDF library (`pdf-writer`, or
-//! `krilla` as the alternative) is chosen by the M3 spike.
+//! Writes PDF/A-3b with `pdf-writer` (chosen in the M3 spike, see
+//! `docs/M3_PDF_BACKEND_DECISION.md`): CID fonts subsetted with `subsetter`,
+//! `ToUnicode` maps, Flate images with soft masks, vector paths, an sRGB
+//! output intent, a hand-written XMP packet with the Factur-X extension
+//! schema, and the associated XML file. Conformance is not claimed by the
+//! writer; the tests verify every generated file with StrictPDF.
+//!
+//! Output is byte-identical for identical input on every platform
+//! (guarantee G1): fixed object order, quantised numbers, caller-supplied
+//! dates, content-derived `/ID` and subset tags, and a fixed compression
+//! level of the pure-Rust `miniz_oxide`.
 //!
 //! Must not depend on `composer-raster` or any GUI crate (`tools/layer-check`).
 
+mod content;
+mod font;
+mod hash;
+mod image;
+mod units;
+mod writer;
+mod xmp;
+
 use std::fmt;
 
-use composer_core::NotImplemented;
-use composer_core::display::LaidOutDocument;
+use composer_core::display::{FontId, ImageId, LaidOutDocument};
 use composer_core::model::Date;
 
 /// Options for writing a PDF.
@@ -138,29 +152,73 @@ impl Timestamp {
     }
 }
 
-/// Writes the display list as PDF/A-3b. Implemented in M3.
+/// Writes the display list as PDF/A-3b.
+///
+/// Every face is checked for its embedding permission again before it is
+/// embedded. The same document and options always give the same bytes.
 pub fn write_pdf(document: &LaidOutDocument, options: &PdfOptions) -> Result<Vec<u8>, PdfError> {
-    let _ = (document, options);
-    Err(PdfError::NotImplemented(NotImplemented::new(
-        "PDF writing",
-        "M3",
-    )))
+    writer::write(document, options)
 }
 
 /// Why a PDF could not be written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PdfError {
-    /// PDF writing is not implemented yet.
-    NotImplemented(NotImplemented),
+    /// The document has no pages.
+    NoPages,
+    /// A glyph run refers to a font that is not in the document's font set.
+    UnknownFont(FontId),
+    /// An image item refers to an image that is not in the document's image
+    /// set.
+    UnknownImage(ImageId),
+    /// A font cannot be embedded: its licence forbids it, a glyph does not
+    /// exist, or subsetting failed.
+    Font {
+        /// The font's PostScript name (or family name).
+        font: String,
+        /// What went wrong.
+        message: String,
+    },
+    /// A path does not start with a move.
+    InvalidPath {
+        /// The theme element it came from.
+        element: String,
+    },
+    /// A primitive this writer does not know (added to the display list
+    /// after this writer was built).
+    UnsupportedPrimitive {
+        /// The theme element it came from.
+        element: String,
+    },
+    /// The attachment or its XMP extension is not usable.
+    InvalidAttachment {
+        /// What is wrong.
+        reason: String,
+    },
 }
 
 impl fmt::Display for PdfError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotImplemented(missing) => missing.fmt(f),
+            Self::NoPages => f.write_str("the document has no pages"),
+            Self::UnknownFont(id) => write!(f, "font {} is not in the font set", id.index()),
+            Self::UnknownImage(id) => write!(f, "image {} is not in the image set", id.index()),
+            Self::Font { font, message } => write!(f, "font {font}: {message}"),
+            Self::InvalidPath { element } => {
+                write!(f, "path of element {element} does not start with a move")
+            }
+            Self::UnsupportedPrimitive { element } => write!(
+                f,
+                "element {element} uses a primitive the PDF writer does not support"
+            ),
+            Self::InvalidAttachment { reason } => write!(f, "attachment: {reason}"),
         }
     }
+}
+
+/// Zlib-compresses with a fixed level (pure Rust, identical everywhere).
+fn deflate(data: &[u8]) -> Vec<u8> {
+    miniz_oxide::deflate::compress_to_vec_zlib(data, 6)
 }
 
 impl std::error::Error for PdfError {}
@@ -170,12 +228,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn write_pdf_is_a_typed_not_implemented_error() {
+    fn a_document_without_pages_is_an_error() {
         let error = write_pdf(&LaidOutDocument::default(), &PdfOptions::default()).unwrap_err();
-        assert_eq!(
-            error,
-            PdfError::NotImplemented(NotImplemented::new("PDF writing", "M3"))
-        );
+        assert_eq!(error, PdfError::NoPages);
     }
 
     #[test]

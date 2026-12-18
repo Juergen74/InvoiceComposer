@@ -1,2 +1,9 @@
 # Fixtures are compared byte for byte.
 * text=auto eol=lf
+
+# Binary fixtures: never touch line endings.
+*.pdf binary
+*.png binary
+*.icc binary
+*.ttf binary
+*.otf binary

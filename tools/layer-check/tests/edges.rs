@@ -202,13 +202,44 @@ fn a_lower_module_using_a_higher_one_is_rejected() {
     fixture::write(&src.join("theme.rs"), "use crate::model::v1;\n");
     fixture::write(&src.join("display.rs"), "use crate::layout::layout;\n");
     fixture::write(&src.join("geometry.rs"), "pub struct Length(i32);\n");
+    fixture::write(&src.join("image.rs"), "use crate::text::FontFace;\n");
     fixture::write(
         &src.join("text/mod.rs"),
         "use crate::geometry::Length;\nuse crate::display::Page;\n",
     );
     let problems = check_modules(&src);
-    assert_eq!(problems.len(), 3, "{problems:?}");
+    assert_eq!(problems.len(), 4, "{problems:?}");
     assert!(problems[0].starts_with("composer-core: module `model` uses `crate::display`"));
     assert!(problems[1].starts_with("composer-core: module `text` uses `crate::display`"));
-    assert!(problems[2].starts_with("composer-core: module `display` uses `crate::layout`"));
+    assert!(problems[2].starts_with("composer-core: module `image` uses `crate::text`"));
+    assert!(problems[3].starts_with("composer-core: module `display` uses `crate::layout`"));
+}
+
+const STRICTPDF: &str =
+    "strictpdf = { git = \"https://github.com/Juergen74/StrictPDF\", tag = \"v1.0.0\" }";
+
+#[test]
+fn strictpdf_is_allowed_only_as_a_dev_dependency_of_composer_pdf_at_its_tag() {
+    let dev = format!("[dev-dependencies]\n{STRICTPDF}");
+    assert_eq!(
+        problems("strictpdf_dev", &[("composer-pdf", &dev)], None),
+        Vec::<String>::new()
+    );
+    let normal = problems("strictpdf_normal", &[("composer-pdf", STRICTPDF)], None);
+    assert!(
+        normal.contains(&"composer-pdf: forbidden external normal dependency `strictpdf`".into()),
+        "{normal:?}"
+    );
+    let other_member = problems("strictpdf_core", &[("composer-core", &dev)], None);
+    assert!(
+        other_member
+            .contains(&"composer-core: forbidden external dev dependency `strictpdf`".into()),
+        "{other_member:?}"
+    );
+    let other_tag = dev.replace("v1.0.0", "v0.9.0");
+    let moved = problems("strictpdf_tag", &[("composer-pdf", &other_tag)], None);
+    assert!(
+        moved.contains(&"composer-pdf: forbidden external dev dependency `strictpdf`".into()),
+        "{moved:?}"
+    );
 }

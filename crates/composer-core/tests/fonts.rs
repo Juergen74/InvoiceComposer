@@ -27,6 +27,10 @@ fn both_fonts_load_with_their_properties() {
     let v = lato.vertical_metrics();
     assert_eq!((v.ascender, v.descender, v.line_gap), (1974, -426, 0));
     assert_eq!(v.cap_height, Some(1433));
+    let d = lato.descriptor_metrics();
+    assert_eq!(d.bbox, [-1093, -537, 2685, 2157]);
+    assert_eq!((d.italic_angle, d.weight_class), (0, 400));
+    assert!(!d.fixed_pitch && !d.italic);
 
     let sans = source_sans();
     assert_eq!(sans.outline_format(), OutlineFormat::Cff);
@@ -36,6 +40,10 @@ fn both_fonts_load_with_their_properties() {
     let v = sans.vertical_metrics();
     assert_eq!((v.ascender, v.descender, v.line_gap), (1000, -326, 0));
     assert_eq!(v.cap_height, Some(660));
+
+    let bold = source_sans_bold().descriptor_metrics();
+    assert_eq!(bold.bbox, [-644, -316, 2157, 987]);
+    assert_eq!(bold.weight_class, 700);
 
     assert_ne!(sans, source_sans_bold());
     assert_eq!(sans, source_sans());
@@ -193,6 +201,8 @@ fn restricted_licence_font_is_rejected() {
         // Preview & print (InvoiceTool's Rotis) and editable are allowed.
         let face = FontFace::from_bytes(with_fs_type(data.clone(), 4)).unwrap();
         assert_eq!(face.embedding(), Embedding::PreviewAndPrint);
+        // The PDF writer's second check reads the same answer from the bytes.
+        assert_eq!(face.check_embedding(), Ok(Embedding::PreviewAndPrint));
         let face = FontFace::from_bytes(with_fs_type(data.clone(), 0x0108)).unwrap();
         assert_eq!(face.embedding(), Embedding::Editable);
         assert!(!face.subsetting_allowed());

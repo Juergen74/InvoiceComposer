@@ -52,6 +52,23 @@ pub struct VerticalMetrics {
     pub x_height: Option<i32>,
 }
 
+/// Values a PDF font descriptor needs, in font units where they are lengths.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct DescriptorMetrics {
+    /// Font bounding box from `head`: x min, y min, x max, y max.
+    pub bbox: [i16; 4],
+    /// Italic angle from `post` as 16.16 fixed point (degrees,
+    /// counter-clockwise from vertical; negative for right-leaning italics).
+    pub italic_angle: i32,
+    /// OS/2 `usWeightClass` (400 regular, 700 bold); 400 without OS/2.
+    pub weight_class: u16,
+    /// Whether `post` marks the font as monospaced.
+    pub fixed_pitch: bool,
+    /// Whether OS/2 `fsSelection` or `head.macStyle` marks it italic.
+    pub italic: bool,
+}
+
 /// Why a font could not be loaded or read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -184,6 +201,7 @@ struct Inner {
     units_per_em: u16,
     glyph_count: u32,
     vertical: VerticalMetrics,
+    descriptor: DescriptorMetrics,
     fingerprint: u64,
 }
 
@@ -248,6 +266,7 @@ impl FontFace {
             });
         }
         let vertical = vertical_metrics(&font);
+        let descriptor = descriptor_metrics(&font);
         let fingerprint = fnv1a(&data);
         Ok(Self {
             inner: Arc::new(Inner {
@@ -261,6 +280,7 @@ impl FontFace {
                 units_per_em,
                 glyph_count,
                 vertical,
+                descriptor,
                 fingerprint,
             }),
         })
@@ -319,6 +339,33 @@ impl FontFace {
     /// Ascender, descender, line gap, cap and x height, in font units.
     pub fn vertical_metrics(&self) -> VerticalMetrics {
         self.inner.vertical
+    }
+
+    /// Bounding box, italic angle, weight and style for a PDF font
+    /// descriptor.
+    pub fn descriptor_metrics(&self) -> DescriptorMetrics {
+        self.inner.descriptor
+    }
+
+    /// Checks the embedding permission again, from the font's own bytes.
+    ///
+    /// [`FontFace::from_bytes`] already rejects fonts that may not be
+    /// embedded; the PDF writer calls this once more before it embeds a face
+    /// (decided in the M0 review: export always verifies embedding rights),
+    /// so the check does not depend on how the face reached the writer.
+    pub fn check_embedding(&self) -> Result<Embedding, FontError> {
+        let fs_type = self
+            .inner
+            .font
+            .tables()
+            .os2()
+            .map(|os2| os2.fs_type())
+            .unwrap_or(0);
+        embedding(fs_type).map_err(|restriction| FontError::NotEmbeddable {
+            font: self.display_name().to_owned(),
+            fs_type,
+            restriction,
+        })
     }
 
     /// A 64-bit FNV-1a hash of the bytes. Identifies the font in display
@@ -521,6 +568,34 @@ fn vertical_metrics(font: &Font) -> VerticalMetrics {
         line_gap,
         cap_height,
         x_height,
+    }
+}
+
+fn descriptor_metrics(font: &Font) -> DescriptorMetrics {
+    let tables = font.tables();
+    let head = tables.head().ok();
+    let post = tables.post().ok();
+    let os2 = tables.os2().ok();
+    let bbox = head
+        .as_ref()
+        .map(|head| [head.x_min(), head.y_min(), head.x_max(), head.y_max()])
+        .unwrap_or_default();
+    let italic_angle = post
+        .as_ref()
+        .map(|post| post.italic_angle().to_bits())
+        .unwrap_or(0);
+    let fixed_pitch = post.as_ref().is_some_and(|post| post.is_fixed_pitch() != 0);
+    let italic = os2
+        .as_ref()
+        .is_some_and(|os2| os2.fs_selection().bits() & 0x0001 != 0)
+        || head.is_some_and(|head| head.mac_style().bits() & 0x0002 != 0);
+    let weight_class = os2.map(|os2| os2.us_weight_class()).unwrap_or(400);
+    DescriptorMetrics {
+        bbox,
+        italic_angle,
+        weight_class,
+        fixed_pitch,
+        italic,
     }
 }
 

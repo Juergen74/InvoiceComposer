@@ -31,6 +31,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
 harfrust = { version = "0.16", default-features = false, features = ["std"] }
+png = "0.18"
+# M3: PDF writing in composer-pdf only (docs/M3_PDF_BACKEND_DECISION.md).
+# miniz_oxide: the version flate2 (under png and StrictPDF) uses.
+pdf-writer = "0.16"
+subsetter = { version = "0.2", default-features = false }
+miniz_oxide = "0.9"
+# Tests only: PDF/A-3b validation. A git dependency at a fixed tag, as in
+# InvoiceTool; not on crates.io.
+strictpdf = { git = "https://github.com/Juergen74/StrictPDF", tag = "v1.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
