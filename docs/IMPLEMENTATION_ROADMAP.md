@@ -295,7 +295,8 @@ Scope:
   (`text`, `address`, `fields`, `heading`, `rich_text`, `image`, `rect`,
   `line`, `columns`, `positions_table`, `totals`).
 - SVG logo import through usvg with the controlled subset (§6 of the
-  technology assessment), PNG assets.
+  technology assessment), PNG assets; the sRGB assumption for PNGs is made
+  visible to theme authors (tracked limitation L2).
 - Layout of a single page: all elements, positions table, totals block,
   formatting of dates/amounts/quantities, overflow errors.
 
@@ -308,6 +309,8 @@ Acceptance:
 - No business arithmetic anywhere (enforced by `Decimal`); amounts printed
   exactly as provided.
 - End-to-end: JSON fixture + theme → PDF → StrictPDF `Compliant`.
+- Tracked limitation L1 reassessed against the formats M5 introduces
+  (no-break spaces in amounts and labels), with a fixture.
 - Theme parser and SVG import fuzz targets run for a fixed time in CI without
   crashes.
 
@@ -383,6 +386,16 @@ Acceptance: InvoiceTool builds without lopdf (if nothing else needs it) and
 pdfium-render; macOS bundle no longer contains `libpdfium.dylib`; all tests pass.
 
 ---
+
+## Tracked limitations
+
+Accepted simplifications that stay visible until they are resolved. Raised
+in the M3 review (2026-12-18); neither blocks M3.
+
+| # | Limitation | Why it matters | Revisit |
+|---|---|---|---|
+| L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | Whenever text or exporter requirements grow (M5 formats and rich text at the latest): add a fixture with space/NBSP on one glyph, then fix, e.g. one CID per (glyph, text) pair for TrueType and `/ActualText` spans for CFF. |
+| L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | M5 (PNG assets in themes): at least make the assumption visible to theme authors (theme validation reports a PNG with a non-sRGB profile); later, convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
 
 ## Candidate later milestones (not planned)
 

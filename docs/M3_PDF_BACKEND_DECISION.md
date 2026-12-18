@@ -70,16 +70,20 @@ crate.
 
 ## 5. Known limits, for later milestones
 
-- **ToUnicode maps one text per glyph.** If two different texts use the same
-  glyph (for example a font whose no-break space shares the space glyph), the
-  first one seen is extracted for both. Fixable later with an extra CID per
-  (glyph, text) pair for TrueType or `/ActualText`; no demo text is affected.
+- **ToUnicode maps one text per glyph** (tracked limitation L1 in the
+  roadmap). If two different texts use the same glyph (for example a font
+  whose no-break space shares the space glyph), the first one seen is
+  extracted for both. The fixtures prove correct extraction for their own
+  input only. Fixable with an extra CID per (glyph, text) pair for TrueType
+  or `/ActualText`; revisited when text requirements grow (M5 at the latest).
 - **Fonts whose licence forbids subsetting** (`fsType` bit 8) are embedded with
   all glyphs, but still pass through the subsetter, which converts CFF to the
   CID form. None of the fonts used so far sets this bit.
-- **PNG colour profiles** (`iCCP`, `gAMA`, `cHRM`) are ignored: samples are
-  taken as sRGB, the output intent of the document. 16-bit PNGs are reduced to
-  8 bits.
+- **PNG colour profiles** (`iCCP`, `gAMA`, `cHRM`) are ignored (tracked
+  limitation L2): samples are taken as sRGB, and the output intent does not
+  convert them, so an image authored in another colour space prints with
+  shifted colours. M5 makes the assumption visible to theme authors; later,
+  supported profiles are converted. 16-bit PNGs are reduced to 8 bits.
 - **No opacity, clipping, gradients, JPEG** yet; the display list does not
   produce them. They are additions to `content.rs` when M5 needs them.
 - **`StemV`** is not stored in OpenType fonts; it is estimated from the
