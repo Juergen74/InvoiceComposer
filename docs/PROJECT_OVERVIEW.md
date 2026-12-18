@@ -1,6 +1,6 @@
 # InvoiceComposer — Project Overview
 
-Status: **M0 draft for review** (2026-12-18). Nothing here is implemented yet.
+Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`). Nothing here is implemented yet.
 
 ## 1. Purpose
 
@@ -38,9 +38,9 @@ theme as a portable folder.
 - A **preview rasterizer** that draws the same display list to a pixel buffer,
   plus layout inspection (element bounds, hit testing).
 - A **theme designer application** (GUI framework decided separately).
-- Test tooling that makes the PDF output verifiable: deterministic bytes,
-  structural assertions, StrictPDF validation, visual comparison of preview
-  and PDF.
+- Test tooling that makes the PDF output verifiable: byte-identical PDFs,
+  structural assertions, StrictPDF validation, tolerance-based visual
+  comparison of preview and PDF.
 
 ### Out of scope (explicitly)
 
@@ -61,7 +61,7 @@ theme as a portable folder.
 | Customers, issuer settings, company data | InvoiceTool |
 | Invoice creation, numbering, lifecycle (draft/issued/paid) | InvoiceTool |
 | Positions, quantities, unit prices, VAT rates | InvoiceTool |
-| Net/VAT/gross totals, VAT breakdown, rounding, discounts, paid/outstanding amounts | InvoiceTool |
+| Net/VAT/gross totals, VAT grouping and breakdown (same grouping as the CII export, including which groups are shown), rounding, discounts, paid/outstanding amounts | InvoiceTool |
 | Payment terms and payment information (content) | InvoiceTool |
 | Document language and document title text (Rechnung, Gutschrift, …) | InvoiceTool (passed in) |
 | CII/Factur-X XML generation | InvoiceTool |
@@ -77,9 +77,10 @@ theme as a portable folder.
 | PDF/A-3b validation of the produced bytes | StrictPDF (called by InvoiceTool for the final export; by InvoiceComposer's tests) |
 
 The hard rule: **InvoiceComposer never calculates business values.** To make the
-rule enforceable rather than a convention, monetary amounts and quantities
-cross the boundary as exact decimal values that InvoiceComposer can format but
-has no arithmetic for (see `INTEGRATION.md` §4.3).
+rule enforceable rather than a convention, InvoiceTool supplies final, already
+calculated and rounded display amounts, and they cross the boundary as exact
+decimal values that InvoiceComposer can format but has no arithmetic or
+rounding for (see `INTEGRATION.md` §4.3).
 
 ## 4. Relationship with the existing projects
 
@@ -128,8 +129,11 @@ Taken from the StrictPDF/StrictInvoice experience and the M0 brief:
 3. Few dependencies; each one is reviewed and listed in `TECHNOLOGY_ASSESSMENT.md`.
 4. No GUI types below the application crate.
 5. The document model knows nothing about PDF.
-6. Deterministic: the same inputs produce byte-identical PDFs and pixel-identical
-   previews on all three platforms.
+6. Deterministic, with three separate guarantees (defined in `ARCHITECTURE.md`
+   §6.6): byte-identical PDF output for identical inputs on all supported
+   platforms; an identical layout/display list for identical inputs; a raster
+   preview that is visually equivalent within a defined pixel tolerance (not
+   pixel-identical across platforms unless the implementation proves it).
 7. Output is testable: structural tests, StrictPDF on every fixture, golden files.
 8. Small, verifiable milestones with written acceptance criteria.
 9. No speculative features: everything not needed for invoices waits.
@@ -145,6 +149,7 @@ Taken from the StrictPDF/StrictInvoice experience and the M0 brief:
 | `INTEGRATION.md` | InvoiceTool data model analysis, integration model v1, mapping, XML |
 | `TECHNOLOGY_ASSESSMENT.md` | Libraries, preview/GUI options, fonts, SVG, PDF, licences |
 | `IMPLEMENTATION_ROADMAP.md` | Milestones, dependencies, acceptance criteria |
+| `M0_REVIEW_DECISIONS.md` | Decision record of the M0 review: accepted architecture, corrections, open decisions |
 
 Each document ends with, or `ARCHITECTURE.md` §12 collects, the **open
 questions** to settle in the review before M1 starts.

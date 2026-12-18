@@ -1,6 +1,6 @@
 # InvoiceComposer — Implementation Roadmap
 
-Status: **M0 proposal for review** (2026-12-18).
+Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -34,33 +34,55 @@ M0 Architecture (this) ──► M1 Workspace + model + display list
 ```
 
 M2 and M4 can run in parallel once M1 is done; M4 can start with rects and
-lines and gain glyphs when M2 lands.
+lines and gain glyphs when M2 lands. The M3 PDF items that do not need text
+(paths, PNG, XMP, output intent, attachment) can be spiked before M2 is complete.
 
 ---
 
-## M1 — Workspace, integration model, display list
+## M1 — Workspace, crate boundaries, integration model
 
-**Goal:** the skeleton everything else hangs on, with no rendering yet.
+**Goal:** the skeleton everything else hangs on. **No rendering of any kind.**
 
-Scope:
-- Cargo workspace with `composer-core`, `composer-pdf`, `composer-raster`,
-  `invoicecomposer`, lints and `deny.toml` as in StrictPDF/StrictInvoice,
-  `tools/layer-check`, CI on Linux/Windows/macOS.
-- `model::v1`: `InvoiceDocument` and parts, `Decimal` (no arithmetic), `Date`,
-  `LanguageTag`, JSON (de)serialisation with version header, structural
-  validation.
-- `display`: `LaidOutDocument`, `Page`, `Item`, `Primitive` (rect, line only at
-  first), `SourceTag`; JSON dump for golden tests.
-- `demo/` JSON fixtures: domestic, international, 3 VAT rates, long texts,
-  30+ positions.
+Scope (deliberately limited to this list):
+- **Workspace structure**: Cargo workspace, lints, `deny.toml`, MSRV, as in
+  StrictPDF/StrictInvoice.
+- **Crate boundaries**: `composer-core`, `composer-pdf`, `composer-raster`,
+  `invoicecomposer` as (mostly empty) crates with the allowed dependency edges;
+  `apps/composer-studio` is not created yet.
+- **Public facade skeleton**: the `invoicecomposer` API surface from
+  `ARCHITECTURE.md` §4 as signatures and typed errors; functions that need later
+  milestones return a typed "not implemented" error, not `todo!()`/panics.
+- **Versioned `InvoiceDocument` model** (`model::v1`) and the **initial
+  integration data types** (`INTEGRATION.md` §4): parties, address, invoice
+  info, positions with tax category and exemption reason, totals with the
+  VAT breakdown per (tax category, rate), payment, texts, custom fields,
+  `Decimal` (no arithmetic, no rounding), `Date`, `LanguageTag`, `TaxCategory`.
+- **Minimal display-list types**: `LaidOutDocument`, `Page`, `Item`,
+  `Primitive`, `SourceTag` as data types only (nothing produces or consumes
+  them yet).
+- **JSON serialisation and validation** of the model with the version header;
+  structural validation as in `INTEGRATION.md` §4.4.
+- **Demo fixtures** in `demo/`: domestic, international, several VAT rates and
+  tax categories (incl. reverse charge and exempt), long texts, 30+ positions;
+  plus invalid fixtures.
+- **CI and architectural dependency checks**: CI on Linux/Windows/macOS,
+  `tools/layer-check` asserting the crate edges, `cargo deny`.
+
+Explicitly **not** in M1: fonts, text shaping, layout, PDF generation,
+rasterisation, theme loading, SVG/PNG handling, GUI.
 
 Acceptance:
 - `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo deny check`,
   `layer-check` pass on all three OSes.
+- `layer-check` fails if `composer-pdf` and `composer-raster` depend on each
+  other or if any library crate depends on a GUI crate (tested with a
+  deliberately broken manifest in the tool's own tests).
 - Every demo fixture round-trips JSON → model → JSON byte-identically.
-- Invalid fixtures (bad decimal, unknown version, duplicate VAT rate) give
-  the documented `DocumentError`.
-- A test proves `Decimal` exposes no arithmetic (compile-fail test).
+- Tax categories, including unknown codes (`Other`), round-trip unchanged.
+- Invalid fixtures (bad decimal, unknown version, duplicate (tax category,
+  rate) VAT entry, empty number) give the documented `DocumentError`.
+- A test proves `Decimal` exposes no arithmetic and no rounding (compile-fail
+  test).
 - Dependencies: serde, serde_json only.
 
 ## M2 — Fonts and text
@@ -81,27 +103,41 @@ Acceptance:
 - Restricted-licence font (`fsType` = 2) is rejected.
 - The user's Rotis faces work in a local, uncommitted test (documented how to run).
 
-## M3 — PDF writer spike → PDF exporter v1
+## M3 — PDF feasibility spike → PDF exporter v1
 
 **Goal:** prove PDF/A-3b output with an XML attachment from the display list.
-This is the decision point for pdf-writer vs krilla (`TECHNOLOGY_ASSESSMENT.md` §5.2).
+`pdf-writer` is the initial candidate, `krilla` the alternative
+(`TECHNOLOGY_ASSESSMENT.md` §5.2). The spike comes first and is small; the
+exporter is only built out after its decision record.
 
-Scope:
-- `composer-pdf`: pages, content streams for rect/line/path/glyph runs, CID
-  fonts with subsetting (TrueType + CFF), ToUnicode, PNG with SMask, sRGB
-  output intent, XMP with PDF/A-3b identification, `AssociatedFile` +
-  `XmpExtension::FacturX`, deterministic IDs and object order.
-- Test harness: StrictPDF on every generated PDF; attachment extraction check.
+Spike — must demonstrate, each with a StrictPDF `Compliant` result:
+1. TrueType font embedding and subsetting.
+2. CFF font embedding and subsetting, including a locally supplied Rotis font
+   (user-provided, not committed; documented how to run).
+3. Correct ToUnicode extraction.
+4. PNG with transparency.
+5. Vector paths.
+6. PDF/A-3b metadata and sRGB output intent.
+7. Factur-X XMP extension.
+8. Associated XML attachment.
+9. StrictPDF `Compliant` for the combined document.
+
+If any item is disproportionately difficult with `pdf-writer`, reassess krilla
+before implementing a substantial custom PDF back end.
+
+Exporter v1 scope (after the decision): `composer-pdf` with pages, content
+streams for rect/line/path/glyph runs, CID fonts with subsetting, ToUnicode,
+PNG with SMask, sRGB output intent, XMP, `AssociatedFile` +
+`XmpExtension::FacturX`, reproducible IDs and object order; test harness with
+StrictPDF on every generated PDF and an attachment extraction check.
 
 Acceptance:
-- A hand-built display list (text in two fonts, rect, line, path, PNG with
-  alpha) → PDF that StrictPDF reports `Compliant`.
-- Same with an XML attachment and Factur-X XMP → `Compliant`; extracted bytes
-  equal the input; `/AF`, `EmbeddedFiles`, `AFRelationship /Alternative`,
-  `text/xml`, `fx:` properties present.
+- All nine spike items demonstrated; StrictPDF `Compliant` on each fixture.
+- Extracted attachment bytes equal the input; `/AF`, `EmbeddedFiles`,
+  `AFRelationship /Alternative`, `text/xml`, `fx:` properties present.
 - Text in the PDF is extractable (ToUnicode) and matches the input strings.
-- Generating twice gives byte-identical files; Linux/Windows/macOS CI produce
-  identical bytes.
+- Guarantee G1 (`ARCHITECTURE.md` §6.6): generating twice gives byte-identical
+  files, and Linux/Windows/macOS CI produce identical bytes.
 - Written decision record: pdf-writer kept or krilla adopted, with reasons.
 
 ## M4 — Raster preview component
@@ -114,8 +150,9 @@ Scope:
 - Minimal standalone viewer (winit + softbuffer) or CLI that writes PNGs.
 
 Acceptance:
-- Golden PNGs for the M3 display list at 2 scales, compared with tolerance on
-  all OSes.
+- Guarantee G3 calibrated and documented: the pixel tolerance is fixed, and
+  golden PNGs for the M3 display list at 2 scales match within it on all OSes.
+  Pixel-identical output across OSes is not required.
 - PDF-vs-preview comparison (hayro, dev-only) within an agreed tolerance for
   all fixtures.
 - `hit_test` returns the right `SourceTag` for points inside each element.
@@ -163,7 +200,8 @@ Acceptance:
 - Demo invoices with 1, 12 and 60 positions paginate as specified; no position
   is split; page numbers correct; every page passes StrictPDF.
 - Overflow of fixed elements is still an error with element name and sizes.
-- Golden display-list dumps for all demo × theme combinations.
+- Golden display-list dumps for all demo × theme combinations, identical on all
+  three OSes (guarantee G2).
 
 ## M7 — Theme designer application (`composer-studio`)
 
@@ -174,8 +212,10 @@ Scope (first version):
 - Live preview with zoom; element bounds overlay; click to select element.
 - Edit: logo (PNG/SVG), fonts (regular/bold file pickers), colours, heading
   style, element position/size (numeric fields), spacing, labels.
-- Undo/redo; atomic save; export/import theme as a folder or zip.
-- Export a sample PDF.
+- Undo/redo; atomic save; export/import theme as a folder or zip. Export
+  leaves font files out by default and includes them only after the user
+  confirms the right to distribute them (font licensing boundary, Q7).
+- Export a sample PDF (embedding rights checked; non-embeddable fonts rejected).
 
 Acceptance:
 - Every edit is visible in the preview within 0.5 s.
@@ -238,9 +278,8 @@ Deliberately not in the initial scope: drag-and-drop editing, gradients,
 JPEG, RTL/complex scripts, carried-forward subtotals, QR codes, multiple
 paper sizes, CMYK, tagged PDF.
 
-## Review checklist before M1
+## Review status
 
-The open questions in `ARCHITECTURE.md` §12 and `INTEGRATION.md` §9 should be
-answered, in particular: Q1 (PDF back end — confirmed by M3 anyway), Q2/Q-I2
-(labels in themes), Q3 (title from data), Q5 (JSON), Q-I1 (rounded line
-amounts), Q-I3 (recreating the current template artwork as theme assets).
+The M0 review accepted the architecture with corrections; see
+`M0_REVIEW_DECISIONS.md` for what was decided and which questions remain open.
+None of the remaining questions blocks M1.
