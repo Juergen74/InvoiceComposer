@@ -5,7 +5,7 @@
 //! This crate is the **only stable API**; the `composer-*` crates behind it
 //! carry no stability promise.
 //!
-//! # Status (milestone M5)
+//! # Status (milestone M7)
 //!
 //! Available now:
 //! - the versioned integration model ([`model::v1`], re-exported at the crate
@@ -27,7 +27,9 @@
 //! - themes ([`Theme::load`], [`Theme::load_with`]): a folder with
 //!   `theme.json` (format v1, `docs/theme.schema.json`), font files, PNG
 //!   and SVG assets, validated when loaded ([`ThemeError`],
-//!   [`ThemeWarning`]);
+//!   [`ThemeWarning`]); for editing (M7), the same as data: [`ThemeSpec`]
+//!   with its files in memory ([`ThemeFiles`]), checked by
+//!   [`Theme::from_spec`] and written back as canonical JSON;
 //! - [`layout`] / [`layout_with_warnings`]: a document and a theme as one
 //!   laid-out page, and [`compose_pdf`] from document to PDF in one call.
 //!   The layout formats the supplied values and never calculates or rounds.
@@ -88,7 +90,19 @@ pub use composer_core::model::{
     CountryCode, CurrencyCode, Date, Decimal, DocumentError, LanguageTag, OtherTaxCode,
     TaxCategory, ValueError, ValueKind,
 };
-pub use composer_core::theme::{Theme, ThemeError, ThemeOptions, ThemeWarning};
+pub use composer_core::theme::{
+    MAX_FOLDER_BYTES, MAX_FOLDER_FILES, Theme, ThemeError, ThemeFiles, ThemeOptions, ThemeSpec,
+    ThemeWarning,
+};
+
+/// The editable form of `theme.json` ([`ThemeSpec`] and its parts), for
+/// the theme designer: read with [`ThemeSpec::from_json`] or
+/// [`ThemeFiles::read_folder`], change, check with [`Theme::from_spec`],
+/// write with [`ThemeSpec::to_json`]. Changes with the format.
+pub mod theme_spec {
+    pub use composer_core::theme::spec::*;
+    pub use composer_core::theme::{THEME_FORMAT, THEME_FORMAT_VERSION};
+}
 
 /// Vector artwork of themes: the SVG subset a theme may use, as paths.
 pub mod vector {
@@ -98,7 +112,10 @@ pub use composer_pdf::{
     AfRelationship, AssociatedFile, FacturXDocumentType, PdfError, PdfOptions, Timestamp,
     XmpExtension,
 };
-pub use composer_raster::{Margins, Overlays, RasterError, RenderOptions, RgbaImage};
+pub use composer_raster::{
+    MAX_PIXELS, MAX_SIDE_PX, Margins, Overlays, RasterError, RenderOptions, RgbaImage,
+    max_px_per_mm,
+};
 
 /// Comparing renderings within a pixel tolerance: guarantee G3 for previews
 /// across platforms. For tests of applications that show the preview.

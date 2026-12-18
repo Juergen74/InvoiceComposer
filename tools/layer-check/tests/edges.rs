@@ -98,6 +98,37 @@ fn a_library_depending_on_a_gui_crate_is_rejected() {
 }
 
 #[test]
+fn the_application_may_use_a_gui_framework_but_not_bypass_the_facade() {
+    assert_eq!(
+        problems(
+            "app_gui",
+            &[("composer-studio", "eframe = \"0.38\"\nrfd = \"0.18\"")],
+            None
+        ),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        problems(
+            "app_bypass",
+            &[(
+                "composer-studio",
+                "composer-core = { path = \"../composer-core\" }"
+            )],
+            None
+        ),
+        ["composer-studio: forbidden workspace normal dependency `composer-core`"]
+    );
+    assert_eq!(
+        problems(
+            "app_other_gui",
+            &[("composer-studio", "iced = \"0.14\"")],
+            None
+        ),
+        ["composer-studio: forbidden external normal dependency `iced`"]
+    );
+}
+
+#[test]
 fn a_renamed_gui_crate_is_still_rejected() {
     assert_eq!(
         problems(

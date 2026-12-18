@@ -4,7 +4,7 @@ Composes invoices from structured data and a portable theme, and renders them
 to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
 layout. Its first client is InvoiceTool.
 
-**Status: milestone M6** — workspace, crate boundaries, public facade
+**Status: milestone M7** — workspace, crate boundaries, public facade
 skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
 validation, display-list data types, demo fixtures, CI and dependency checks
 (M1); fonts and text: font loading with the embedding-rights check, shaping,
@@ -23,7 +23,11 @@ see [`docs/M5_LAYOUT_ENGINE.md`](docs/M5_LAYOUT_ENGINE.md)); pagination
 over as many pages as an invoice needs, the bundled Classic and Modern
 themes and demo invoices with 1 to 60 positions (M6, see
 [`docs/M6_PAGINATION.md`](docs/M6_PAGINATION.md); the designer's GUI
-framework: [`docs/M6_GUI_FRAMEWORK.md`](docs/M6_GUI_FRAMEWORK.md)). See
+framework: [`docs/M6_GUI_FRAMEWORK.md`](docs/M6_GUI_FRAMEWORK.md)); the
+theme designer `composer-studio` (egui), with a live preview drawn by the
+library itself, undo, atomic saving and theme export that leaves font files
+out unless their distribution is confirmed (M7, see
+[`docs/M7_THEME_DESIGNER.md`](docs/M7_THEME_DESIGNER.md)). See
 [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md).
 
 ## Layout
@@ -38,7 +42,7 @@ framework: [`docs/M6_GUI_FRAMEWORK.md`](docs/M6_GUI_FRAMEWORK.md)). See
 | `themes/classic` | The bundled generic theme (Source Sans 3, OFL, included; placeholder logo) |
 | `themes/modern` | The bundled alternative theme (Lato, OFL, included; placeholder logo) |
 | `themes/layart` | InvoiceTool's invoice as a theme (Rotis supplied by the user, see `fonts/README.md`) |
-| `spikes/studio-egui` | M6 spike for the designer's GUI framework (outside the workspace, not built by CI) |
+| `apps/composer-studio` | The theme designer (egui/eframe): the only crate with GUI dependencies |
 | `fuzz/` | Fuzz targets for the theme parser and SVG import (cargo-fuzz, nightly) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
 | `demo/` | Demonstration invoices (JSON); `demo/invalid/` holds rejected inputs |
@@ -90,6 +94,20 @@ cargo run -p invoicecomposer --example compose -- themes/layart demo/domestic.js
 cargo run -p invoicecomposer --example compose -- themes/classic demo/sixty-positions.json \
     out.pdf --preview out.ppm
 ```
+
+## Theme designer
+
+```sh
+cargo run --release -p composer-studio
+# Open a theme directly; fonts a theme names but does not contain (Rotis)
+# come from a font folder and are never copied into the theme:
+cargo run --release -p composer-studio -- themes/layart \
+    --font-dir ../InvoiceTool/resources/fonts
+```
+
+The designer's editing, saving, import and export are tested without a
+window (`cargo test -p composer-studio`); the edit latency needs a release
+build: `cargo test --release -p composer-studio --test latency`.
 
 ## Fonts
 

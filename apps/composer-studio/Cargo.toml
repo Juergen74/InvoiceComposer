@@ -1,0 +1,27 @@
+[package]
+name = "composer-studio"
+description = "InvoiceComposer's theme designer: edit a theme with a live preview of the composer's own rendering."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+default-run = "composer-studio"
+
+[dependencies]
+invoicecomposer = { path = "../../crates/invoicecomposer" }
+# GUI: only this application may use a GUI crate (tools/layer-check). egui
+# breaks its API between minor versions, so the version is pinned exactly
+# and upgraded on purpose (docs/M6_GUI_FRAMEWORK.md, decision).
+eframe = { version = "=0.38.1", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+# Native file dialogs (on Linux through the XDG desktop portal, no GTK).
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal", "wayland"] }
+# New theme ids when duplicating (as InvoiceTool's ids).
+uuid = { version = "1", default-features = false, features = ["v4", "std"] }
+# Theme import and export as a zip archive: stored and deflated entries only.
+# flate2 uses miniz_oxide (its rust_backend, enabled by png in the same graph).
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
+
+[lints]
+workspace = true

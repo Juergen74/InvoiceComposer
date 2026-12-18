@@ -5,6 +5,7 @@ members = [
     "crates/composer-pdf",
     "crates/composer-raster",
     "crates/invoicecomposer",
+    "apps/composer-studio",
     "tools/layer-check",
 ]
 # Fuzz targets: nightly and libFuzzer only, never part of the product.

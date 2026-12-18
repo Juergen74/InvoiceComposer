@@ -2,8 +2,8 @@
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 **M1 accepted** (2026-12-18; see "M1 implementation notes").
-**M2 accepted** (2026-12-18). **M3 implemented, in review** (see "M3
-implementation notes" and `M3_PDF_BACKEND_DECISION.md`).
+**M2–M6 accepted** (2026-12-18). **M7 implemented, in review** (see "M7
+implementation notes" and `M7_THEME_DESIGNER.md`).
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -421,8 +421,8 @@ full records are `M6_PAGINATION.md` and `M6_GUI_FRAMEWORK.md`.
   24 PDFs StrictPDF `Compliant` (`composer-pdf/tests/pages.rs`), preview =
   PDF on every page, typed overflow errors.
 - **GUI framework**: egui/eframe proposed after a spike
-  (`spikes/studio-egui/`, outside the workspace): one edit ≈ 50 ms of
-  layout and rendering, a tenth of M7's 0.5 s budget.
+  (`spikes/studio-egui/`, outside the workspace, deleted in M7): one edit
+  ≈ 50 ms of layout and rendering, a tenth of M7's 0.5 s budget.
 
 ## M7 — Theme designer application (`composer-studio`)
 
@@ -445,6 +445,32 @@ Acceptance:
 - Invalid user inputs (non-embeddable font, unsupported SVG) show the
   composer's error text and leave the theme unchanged.
 - Drag handles for positioning: optional in M7, required by the end of M7.1.
+
+### M7 implementation notes
+
+For review; the full record is `M7_THEME_DESIGNER.md`.
+
+- **`apps/composer-studio`** (eframe `=0.38.1`, rfd, uuid, zip): a library
+  part without GUI code (`Project`, `Edit` commands with undo/redo, atomic
+  save, zip/folder import and export, templates, demo documents), tested
+  headless on all platforms, and the egui window around it. The only crate
+  with GUI dependencies (`tools/layer-check` rule `Kind::App`, `deny.toml`).
+- **No second layout path**: the designer edits a `ThemeSpec` (the editable
+  form of `theme.json`, now public) with its files in memory
+  (`ThemeFiles`); `Theme::from_spec` resolves and checks it like a folder;
+  the preview is `render_page_with` on the laid-out document, clicks go
+  through `hit_test`. Edits that make the theme invalid are refused with
+  the composer's error text and change nothing.
+- **Canonical `theme.json`** (`ThemeSpec::to_json`), stable byte for byte.
+- **Fonts**: chosen files are checked for embedding rights and copied into
+  the theme; licensed fonts the theme must not contain come from font
+  folders and are never exported; export leaves font files out unless the
+  user confirms the right to distribute them.
+- **L3 resolved**: pixel budget `MAX_PIXELS` (36 Mpx) in `composer-raster`.
+- **Acceptance**: edit → visible 64–80 ms (release, sixty positions, 200 %
+  on a 2× screen); saved theme folder byte-identical and laid out
+  identically on all CI platforms; invalid font/SVG/frame refused with the
+  composer's message. Drag handles: M7.1.
 
 ## M8 — InvoiceTool integration (behind a setting)
 
@@ -489,7 +515,7 @@ its milestone.
 |---|---|---|---|
 | L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | **Fixed in M5**: other uses of a shared glyph are wrapped in `/ActualText` spans; fixture `nbsp` and the LayArt PDFs prove extraction (`M5_LAYOUT_ENGINE.md` §6). |
 | L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | **Visible since M5**: loading a theme reports `ThemeWarning::ColorProfileIgnored` for such a PNG. Still open: convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
-| L3 | **Preview size is limited per side only.** `MAX_SIDE_PX` (16 384 px) caps width and height, but both near the cap still allocate about 1 GiB of RGBA. | An accidental zoom or render request in the designer could exhaust memory. | Before the interactive designer (M7): add an explicit total-pixel or memory budget to `render_page`. |
+| L3 | **Preview size is limited per side only.** `MAX_SIDE_PX` (16 384 px) caps width and height, but both near the cap still allocate about 1 GiB of RGBA. | An accidental zoom or render request in the designer could exhaust memory. | **Fixed in M7**: `MAX_PIXELS` (36 million pixels, A4 at 600 dpi) is checked before anything is allocated (`RasterError::OverBudget`); callers may lower it (`RenderOptions::max_pixels`); the designer clamps its zoom with `max_px_per_mm` (`M7_THEME_DESIGNER.md` §6). |
 
 ## Candidate later milestones (not planned)
 
