@@ -1,6 +1,6 @@
 # M4 — Raster Preview Decision Record
 
-Date: 2026-12-18 · Status: **proposed**, for Jonny's review
+Date: 2026-12-18 · Status: **accepted** by Jonny on 2026-12-18 (§8)
 (`IMPLEMENTATION_ROADMAP.md` M4; `ARCHITECTURE.md` §6.6 G3, §7)
 
 ## 1. What M4 delivers
@@ -181,3 +181,28 @@ winit/softbuffer.
 5. CI shows pixel-identical previews on Linux, Windows and macOS (§3). G3
    stays a tolerance for now; tightening it to identity later would be a
    one-line change (`G3 = Tolerance::EXACT`) if Jonny wants that promise.
+
+## 8. Review decisions (Jonny, 2026-12-18)
+
+M4 accepted. All four proposals in §7 accepted:
+
+1. **G3 stays a tolerance** as fixed in §3 (≤ 2/255 on ≥ 99.99 %, max
+   32/255). It is **not** tightened to pixel identity: identity observed in
+   the tested environments is not a promise for every future one. Revisit
+   only for a compelling reason.
+2. **Image edges stay anti-aliased.** The preview is a good visual
+   representation, not a copy of one PDF viewer's rasterisation; the
+   difference to hayro is documented and measured (§4).
+3. **Hit testing uses the element rectangle or the drawn bounds**, topmost
+   first, each tag once. This is deliberately *selection* hit testing for the
+   designer, not exact geometric intersection.
+4. **Overlay colours stay fixed.** Configurability belongs with the designer
+   (M7) if it proves useful.
+
+Point 5 of §7 is settled by decision 1.
+
+**For later (not M4):** `MAX_SIDE_PX` limits each side to 16 384 px, which
+still allows a very large allocation when both sides approach it. Before the
+interactive designer (M7), add an explicit total-pixel or memory budget, to
+protect the GUI from accidental excessive zoom or render requests. Tracked as
+L3 in `IMPLEMENTATION_ROADMAP.md`.

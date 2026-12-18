@@ -287,8 +287,9 @@ Acceptance:
 
 ### M4 implementation notes
 
-Choices made while implementing M4, for review. The full record, with the
-calibration data, is `M4_RASTER_PREVIEW.md`.
+Choices made while implementing M4; accepted in the M4 review (2026-12-18,
+`M4_RASTER_PREVIEW.md` §8). The full record, with the calibration data, is
+`M4_RASTER_PREVIEW.md`.
 
 - **One display list, two consumers.** `composer-raster` draws the
   `LaidOutDocument` that `composer-pdf` writes: glyph runs as the outlines of
@@ -415,13 +416,16 @@ pdfium-render; macOS bundle no longer contains `libpdfium.dylib`; all tests pass
 
 ## Tracked limitations
 
-Accepted simplifications that stay visible until they are resolved. Raised
-in the M3 review (2026-12-18); neither blocks M3.
+Accepted simplifications that stay visible until they are resolved. L1 and L2
+were raised in the M3 review, L3 in the M4 review (2026-12-18); none blocks
+its milestone.
 
 | # | Limitation | Why it matters | Revisit |
 |---|---|---|---|
 | L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | Whenever text or exporter requirements grow (M5 formats and rich text at the latest): add a fixture with space/NBSP on one glyph, then fix, e.g. one CID per (glyph, text) pair for TrueType and `/ActualText` spans for CFF. |
 | L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | M5 (PNG assets in themes): at least make the assumption visible to theme authors (theme validation reports a PNG with a non-sRGB profile); later, convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
+
+| L3 | **Preview size is limited per side only.** `MAX_SIDE_PX` (16 384 px) caps width and height, but both near the cap still allocate about 1 GiB of RGBA. | An accidental zoom or render request in the designer could exhaust memory. | Before the interactive designer (M7): add an explicit total-pixel or memory budget to `render_page`. |
 
 ## Candidate later milestones (not planned)
 
