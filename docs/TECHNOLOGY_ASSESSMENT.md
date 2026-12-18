@@ -49,7 +49,7 @@ taken at M6 with a prototype.
 
 | Framework | Model | Licence | Fit | Notes |
 |---|---|---|---|---|
-| **egui / eframe** 0.38 | Immediate mode | MIT/Apache | Good: forms, sliders, colour pickers, image texture display, drag handles are easy | InvoiceTool already uses egui 0.37: the preview widget and even the theme editor panels can be reused inside InvoiceTool — a real integration benefit, not just familiarity. Look is "tool-like" |
+| **egui / eframe** 0.38 | Immediate mode | MIT/Apache | Good: forms, sliders, colour pickers, image texture display, drag handles are easy | InvoiceTool already uses egui 0.37, so showing the preview image inside InvoiceTool is trivial (the designer itself stays a separate app, Q8). Look is "tool-like" |
 | iced 0.14 | Elm-style retained | MIT | Good structure for a document editor; canvas widget for overlays | Fewer ready-made widgets (colour picker, file dialogs via rfd); last release a year ago |
 | Slint 1.19 | Declarative markup + Rust | GPL-3 / royalty-free (with attribution conditions) / commercial | Polished native-looking UI | Licence conditions need review for distribution; extra DSL |
 | Tauri (webview + Rust) | HTML/JS UI | MIT/Apache | Rich UI quickly | Brings a JS front end and webview differences per OS; preview image transfer over IPC; most dependencies of all options |
@@ -57,8 +57,10 @@ taken at M6 with a prototype.
 
 Recommendation: build the preview component and a minimal winit+softbuffer
 viewer (useful for development and for checking a PDF-free preview path) early;
-choose the designer GUI at M6 after a one-week prototype. Default: egui, for
-reuse inside InvoiceTool.
+choose the designer GUI at M6 after a one-week prototype (decided, Q11: no GUI
+dependency before M6; egui is a reasonable candidate). The designer stays an
+independent app (Q8); InvoiceTool reuses the library and the preview API, not
+the designer.
 
 ## 4. Font handling and text shaping
 
@@ -87,9 +89,13 @@ metrics in layout, PDF and preview, embedding-permission check, no system fonts.
   shaping (harfrust), outlines (skrifa), embedding permission. Layout, PDF and
   raster all use it, so metrics cannot diverge.
 - Glyph IDs, not characters, flow into the display list.
-- Font bytes come only from the theme folder. Bundled example themes use
-  SIL OFL fonts (e.g. Source Sans 3, Inter, Noto Sans) so the InvoiceComposer
-  repository can be public; commercial fonts are only ever user-supplied.
+- Font bytes come only from the theme folder or from files the user supplies
+  for a theme's described fonts. Bundled example themes use SIL OFL fonts
+  (e.g. Source Sans 3, Inter, Noto Sans) so the InvoiceComposer repository can
+  be public; commercial fonts are only ever user-supplied and are not exported
+  with a theme unless the user confirms the right to distribute them.
+- Embedding rights (OS/2 `fsType`) are verified at PDF export; fonts that
+  cannot legally be embedded are rejected (`ARCHITECTURE.md` §5.1).
 
 ## 5. PDF generation
 
@@ -162,7 +168,7 @@ Logos are the main use. Supporting all of SVG is neither needed nor safe
 | `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` (as paths) | `text` (logos must be outlined) |
 | Transforms, `viewBox`, groups | Embedded raster `image` (use PNG assets instead), external references |
 | Solid fill/stroke colours, fill rules, stroke width/caps/joins/dashes | Filters, masks, patterns, `foreignObject`, scripts, animation |
-| Opacity on fill/stroke (if Q6 allows transparency) | Group opacity / blend modes (later if needed) |
+| Opacity on fill/stroke (transparency allowed, Q6; verified by StrictPDF) | Group opacity / blend modes (later if needed) |
 | — later: linear/radial gradients, clip paths | |
 
 - resvg (the renderer) is not needed: our rasteriser draws the converted paths.

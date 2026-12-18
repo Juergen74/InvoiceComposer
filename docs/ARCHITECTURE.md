@@ -218,10 +218,18 @@ Themes/
   not silently do nothing.
 - Bundled themes ship inside the application but are only *templates*: the
   designer copies a theme into the user's theme directory before changing it.
-- Font licensing: a theme may carry commercial fonts (InvoiceTool's Rotis is
-  one). Embedding permission (OS/2 `fsType`) is checked at load; exchange of a
-  theme with fonts is the user's licensing responsibility, and the designer
-  should offer "export without fonts" (open question Q7).
+- **Font licensing boundary (decided, Q7).** A theme **describes** the fonts it
+  needs (family, style, file name, optional SHA-256) and **may contain** font
+  files only if the user is entitled to distribute them. Sharing a theme never
+  implies permission to redistribute a commercial font (InvoiceTool's Rotis is
+  one): the designer exports a theme **without font files by default** and
+  includes them only after the user explicitly confirms the right to
+  distribute them. A theme whose fonts are missing loads, names the missing
+  fonts, and lets the user supply their own licensed files. Independently of
+  where a font came from, the **PDF export verifies embedding rights** (OS/2
+  `fsType`): a font that cannot legally be embedded (restricted licence
+  embedding, or bitmap-only embedding) is rejected with an error, because
+  PDF/A requires every font to be embedded.
 
 ### 5.2 What a theme defines
 
@@ -367,8 +375,12 @@ pub enum Primitive {
 
 - Shaping with a HarfBuzz-compatible shaper (harfrust): kerning and standard
   ligatures for Latin text, correct glyph selection for all Unicode characters
-  the font supports. Bidi and complex-script layout are out of scope for v1
-  (rejected with a clear error if detected? → open question Q9).
+  the font supports. **Documented v1 limitation (decided, Q9):** text is shaped
+  but there is no bidirectional layout. Text containing right-to-left
+  characters is rejected with a clear error instead of being rendered wrongly;
+  scripts needing complex shaping beyond what the font's OpenType tables give
+  for a single direction are not claimed as supported. German and the expected
+  European invoice use cases come first.
 - Line breaking: at spaces and explicit newlines, long words broken only when
   they do not fit a line on their own (current InvoiceTool behaviour, reported
   as a warning). UAX #14 line breaking can be added later if needed.
@@ -395,8 +407,8 @@ supports multi-page invoices from the start, but in a deliberately narrow way:
   it does not fit; closing text follows totals.
 - Page numbers "Seite x von n" are resolved after pagination (two-pass layout).
 - **No carried-forward subtotals** ("Übertrag"): they would require summing
-  amounts inside InvoiceComposer. If wanted, InvoiceTool must supply them
-  (open question Q4).
+  amounts inside InvoiceComposer. Not in v1 (decided, Q4); if introduced
+  later, InvoiceTool supplies the values.
 
 ### 6.5 Formatting
 
@@ -517,16 +529,17 @@ Trailer /ID [ deterministic, deterministic ]
 - `W` widths array from the same advances the layout used (PDF/A requires
   consistency between the font program and the `W` array; StrictPDF checks it).
 - `ToUnicode` CMap from the shaping clusters, so text is searchable/extractable.
-- Embedding permission check (`fsType`): restricted fonts rejected, as InvoiceTool
-  does today.
+- Embedding permission check (`fsType`) at export time: fonts that cannot
+  legally be embedded are rejected, as InvoiceTool does today (§5.1 font
+  licensing boundary).
 - No `CIDSet` (optional in PDF/A-3; incorrect ones are a common failure).
 
 ### 8.3 Images and vector graphics
 
 - PNG: decoded, re-encoded as Flate image XObject (8-bit RGB or Gray), alpha as
-  an `SMask`. Transparency is allowed in PDF/A-3 (unlike PDF/A-1); it must be
-  covered by StrictPDF tests (open question Q6 if a theme should be allowed
-  transparent logos).
+  an `SMask`. Transparent PNG logos are allowed (decided, Q6); transparency is
+  permitted in PDF/A-3 (unlike PDF/A-1) and every such output must pass
+  StrictPDF.
 - JPEG (optional, later): passed through as `DCTDecode` after header checks.
 - SVG: never embedded as SVG. It arrives as normalised `Path` primitives and is
   written as PDF path operators (`m l c h re f S`) with DeviceRGB colours.
@@ -628,20 +641,21 @@ the result, not printed or stored in a global (InvoiceTool's
 - Fuzzing of theme parsing and SVG normalisation (themes are exchanged files,
   i.e. untrusted input), following the StrictInvoice fuzz setup.
 
-## 12. Open questions
+## 12. Decisions on the M0 open questions
 
-Status after the M0 review is recorded in `M0_REVIEW_DECISIONS.md`.
+All questions were decided in the M0 review; the full record with rationale is
+`M0_REVIEW_DECISIONS.md`. Only Q1 is deliberately left to evidence (M3 spike).
 
-| # | Question | Proposed default |
+| # | Topic | Decision |
 |---|---|---|
-| Q1 | PDF back end: `pdf-writer` is the initial candidate, `krilla` the alternative; no irreversible decision in M0. See `TECHNOLOGY_ASSESSMENT.md` §5.2 | Decided by the M3 feasibility spike; reassess krilla before building a substantial custom back end if any spike item is disproportionately difficult |
-| Q2 | Who owns label texts ("Zwischensumme", table headers): theme per language (proposed) or InvoiceTool? | Theme; InvoiceTool passes `language` |
-| Q3 | Document title: data (`document.title`) or theme label per `DocumentKind`? | Data, theme may override style only |
-| Q4 | Multi-page carried-forward subtotals ("Übertrag")? | Not in v1; would come from InvoiceTool |
-| Q5 | Theme format JSON (proposed) vs XML for consistency with InvoiceTool | JSON |
-| Q6 | Allow PNG logos with transparency (SMask) in PDF/A-3b output? | Yes, verified by StrictPDF tests |
-| Q7 | Theme exchange with commercial fonts: embed fonts in theme or reference by name? | Embed; designer offers export without fonts |
-| Q8 | Theme designer: separate app, inside InvoiceTool, or both? | Separate app first; preview widget reusable in InvoiceTool |
-| Q9 | Non-Latin scripts / RTL: reject, or shape without bidi? | Shape, no bidi; RTL rejected |
-| Q10 | Does InvoiceTool keep a structural Factur-X self-check (`verify_facturx`) after the switch? | Keep it in InvoiceTool as an independent check |
-| Q11 | GUI framework for the designer (see `TECHNOLOGY_ASSESSMENT.md` §3) | Decide at M6; egui is the low-risk default |
+| Q1 | PDF back end | `pdf-writer` initial candidate, `krilla` alternative; decided by the M3 feasibility spike, no custom back end committed before it proves the difficult requirements (`TECHNOLOGY_ASSESSMENT.md` §5.2) |
+| Q2 | Labels and table headings | Theme language resources; InvoiceTool supplies the language |
+| Q3 | Document title | Data (`title`, supplied by InvoiceTool); the theme controls appearance only |
+| Q4 | Carried-forward subtotals | Not in v1; if added later, InvoiceTool supplies the values |
+| Q5 | Theme format | JSON |
+| Q6 | Transparent PNG logos | Allowed; output must pass StrictPDF |
+| Q7 | Fonts in themes | Themes describe fonts and may contain only distributable files; export without fonts by default; embedding rights checked at PDF export (§5.1) |
+| Q8 | Designer location | Independent app; InvoiceTool consumes the library and rendering API, never a second designer implementation |
+| Q9 | Non-Latin scripts / RTL | Shaping without bidi; RTL rejected; limitation documented (§6.3) |
+| Q10 | Factur-X self-check | InvoiceTool keeps its structural check as an independent check |
+| Q11 | GUI framework | Decided at M6; no GUI dependencies before; egui is a candidate |

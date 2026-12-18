@@ -212,8 +212,10 @@ Scope (first version):
 - Live preview with zoom; element bounds overlay; click to select element.
 - Edit: logo (PNG/SVG), fonts (regular/bold file pickers), colours, heading
   style, element position/size (numeric fields), spacing, labels.
-- Undo/redo; atomic save; export/import theme as a folder or zip.
-- Export a sample PDF.
+- Undo/redo; atomic save; export/import theme as a folder or zip. Export
+  leaves font files out by default and includes them only after the user
+  confirms the right to distribute them (font licensing boundary, Q7).
+- Export a sample PDF (embedding rights checked; non-embeddable fonts rejected).
 
 Acceptance:
 - Every edit is visible in the preview within 0.5 s.

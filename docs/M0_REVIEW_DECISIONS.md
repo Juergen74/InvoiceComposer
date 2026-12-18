@@ -1,6 +1,6 @@
 # M0 Review — Decision Record
 
-Date: 2026-12-18 · Reviewer: Jonny · Status: **accepted with corrections**
+Date: 2026-12-18 · Reviewer: Jonny · Status: **accepted with corrections; all open questions decided**
 
 ## 1. Decision
 
@@ -33,28 +33,58 @@ particular:
 | C5 | **PDF back end not decided in M0**: `pdf-writer` initial candidate, `krilla` alternative; the M3 feasibility spike must demonstrate TrueType and CFF (incl. locally supplied Rotis) embedding/subsetting, ToUnicode, PNG transparency, vector paths, PDF/A-3b metadata + sRGB output intent, Factur-X XMP extension, XML attachment, StrictPDF `Compliant`; reassess krilla before building a substantial custom back end if any item is disproportionately difficult | `TECHNOLOGY_ASSESSMENT.md` §1, §5; `ARCHITECTURE.md` §3, §8, Q1; roadmap M3 |
 | C6 | **M1 scope limited** to workspace, crate boundaries, facade skeleton, versioned model, integration data types, minimal display-list types, JSON serialisation/validation, demo fixtures, CI and dependency checks; no fonts, shaping, layout, PDF, rasterisation or GUI | `IMPLEMENTATION_ROADMAP.md` M1 |
 
-Decided as a consequence: INTEGRATION Q-I1 (rounded line amounts) — InvoiceTool
-sends rounded display amounts.
+Settled with the corrections: Q-I1 (rounded amounts) — InvoiceTool calculates
+and rounds all monetary values; InvoiceComposer receives the final display
+values and never calculates, adjusts or rounds monetary amounts.
 
-## 3. Remaining open decisions
+## 3. Decisions on the open questions
 
-None blocks M1. Where an M1 type touches a question, the proposed default is
-used and can be changed cheaply.
+All 15 questions were decided by the reviewer, each agreeing with the proposed
+default (two with a clarification, recorded below). Only Q1 is deliberately
+left to evidence from the M3 spike.
 
-| # | Question | Proposed default | Needed by |
+| # | Topic | Decision | Applies in |
 |---|---|---|---|
-| Q1 | PDF back end: pdf-writer or krilla | pdf-writer, unless the spike shows otherwise | M3 decision record |
-| Q2 / Q-I2 | Label texts ("Zwischensumme", table headers): theme per language or InvoiceTool i18n | Theme | M5 |
-| Q3 | Document title from data (`title`) or theme label per document kind | Data; theme styles it (field exists in M1 model) | M1 (default), M5 |
-| Q4 | Carried-forward subtotals on multi-page invoices | Not in v1; would be supplied by InvoiceTool | M6 |
-| Q5 | Theme format JSON or XML | JSON | M5 |
-| Q6 | Transparent PNG logos in PDF/A-3b output | Allowed, verified by StrictPDF | M3 |
-| Q7 | Exchanging themes that contain commercial fonts | Fonts in theme; designer offers export without fonts | M7 |
-| Q8 | Designer as separate app, inside InvoiceTool, or both | Separate app first; preview reusable in InvoiceTool | M7 |
-| Q9 | Non-Latin scripts / RTL | Shape without bidi; RTL rejected | M2 |
-| Q10 | Keep InvoiceTool's structural Factur-X self-check after the switch | Keep in InvoiceTool | M8 |
-| Q11 | GUI framework for the designer | Decide at M6 by prototype; egui default | M6 |
-| Q-I3 | Recreate the artwork of `invoice_template.pdf` as theme assets | Yes; no PDF backgrounds | M6 |
-| Q-I4 | Payment QR code (GiroCode) | Later milestone | — |
-| Q-I5 | Separate light model crate for InvoiceTool's adapter | No; full facade crate | M8 |
-| Q-I6 | InvoiceTool's VAT grouping by (tax category, rate) and which groups are printed | Group like the CII export; printing rule decided in InvoiceTool | M8 |
+| Q1 | PDF back end | `pdf-writer` initial candidate, reconsidered at M3. No custom PDF back end is committed to until the feasibility spike proves it handles the difficult requirements | M3 |
+| Q2 / Q-I2 | Labels and table headings | Theme language resources ("Zwischensumme", "Rechnungsnummer", table headings); InvoiceTool supplies the language | M5 |
+| Q3 | Document title | InvoiceTool supplies `title` ("Rechnung", "Invoice", "Mahnung", …); the theme controls appearance, not business meaning | M1, M5 |
+| Q4 | Carried-forward subtotals | Not in v1; if introduced later, InvoiceTool supplies the values | M6 |
+| Q5 | Theme format | JSON: easy to inspect, edit, version and exchange; XML offers no advantage here | M5 |
+| Q6 | Transparent PNG logos | Allowed; the generated PDF must pass StrictPDF | M3, M5 |
+| Q7 | Fonts in themes | **Clarified** — see §4.2 | M5, M7 |
+| Q8 | Designer location | Independent app. InvoiceTool consumes the library and its rendering API and never contains a second implementation of the designer | M7, M8 |
+| Q9 | Non-Latin scripts / RTL | v1: shaping without bidi, RTL text rejected; the limitation is documented rather than pretending support | M2 |
+| Q10 | InvoiceTool's Factur-X structural self-check | Kept: StrictInvoice validates the XML, StrictPDF the PDF/A, InvoiceTool its own Factur-X consistency | M8 |
+| Q11 | GUI framework | Decided at M6; no GUI dependency before; egui is a reasonable candidate | M6 |
+| Q-I3 | Current template artwork | Recreated as a native theme with assets; no background PDF | M6 |
+| Q-I4 | Payment QR code (GiroCode) | Later; not needed for the core architecture | — |
+| Q-I5 | Separate light model crate | No; the public integration API stays in `invoicecomposer` | M1 |
+| Q-I6 | VAT grouping and printed groups | **Clarified** — see §4.1 | M1, M8 |
+
+## 4. Boundaries made explicit
+
+### 4.1 VAT grouping is a business decision, not a layout decision
+
+- InvoiceTool groups the VAT breakdown by (tax category, rate), **matching its
+  CII export**, so the embedded XML and the printed PDF can never show
+  differently grouped VAT.
+- InvoiceTool decides which VAT groups belong in the document and supplies the
+  finished rows.
+- InvoiceComposer renders exactly the supplied rows. It never combines, splits,
+  omits, reorders or recomputes tax groups; themes only style them.
+
+Documented in `INTEGRATION.md` §4.3, §5.5, §8, §9 and `PROJECT_OVERVIEW.md` §3.
+
+### 4.2 Font licensing boundary
+
+- Themes should be portable, but not at the expense of font licensing.
+- A theme **describes** the fonts it needs and **may contain** only font files
+  the user is entitled to distribute. Sharing a theme never implies permission
+  to redistribute a commercial font; the designer exports without font files
+  by default and includes them only after explicit confirmation.
+- The PDF export **always verifies embedding rights** (OS/2 `fsType`); fonts
+  that cannot legally be embedded are rejected, as PDF/A requires every font to
+  be embedded.
+
+Documented in `ARCHITECTURE.md` §5.1, §8.2, `TECHNOLOGY_ASSESSMENT.md` §4.3 and
+roadmap M7.

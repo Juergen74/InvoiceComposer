@@ -61,7 +61,7 @@ theme as a portable folder.
 | Customers, issuer settings, company data | InvoiceTool |
 | Invoice creation, numbering, lifecycle (draft/issued/paid) | InvoiceTool |
 | Positions, quantities, unit prices, VAT rates | InvoiceTool |
-| Net/VAT/gross totals, VAT breakdown, rounding, discounts, paid/outstanding amounts | InvoiceTool |
+| Net/VAT/gross totals, VAT grouping and breakdown (same grouping as the CII export, including which groups are shown), rounding, discounts, paid/outstanding amounts | InvoiceTool |
 | Payment terms and payment information (content) | InvoiceTool |
 | Document language and document title text (Rechnung, Gutschrift, …) | InvoiceTool (passed in) |
 | CII/Factur-X XML generation | InvoiceTool |

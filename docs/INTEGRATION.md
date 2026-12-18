@@ -81,7 +81,7 @@ InvoiceTool.
 | Service/delivery date at invoice level | Only per position; `latest_supply_date()` derives one | Adapter passes `service_date` or `service_period` explicitly |
 | Discounts / surcharges | Not modelled (CII export writes none) | Model has optional `adjustments`; adapter sends none for now |
 | Amount already paid / outstanding | Only `paid: bool`; no amounts | Model has optional `paid_amount`, `amount_due`; adapter sends `amount_due = gross` or omits |
-| Document title text | Template artwork contains "Rechnung"; type code 380/381/384 exists | Adapter sends `title` from type (+ language); see Q3 |
+| Document title text | Template artwork contains "Rechnung"; type code 380/381/384 exists | Adapter sends `title` from type (+ language); the theme only styles it (decided, Q3) |
 | Payment reminder ("Mahnung") | Not an InvoiceTool document type | Model allows `DocumentKind::PaymentReminder`; not used until InvoiceTool supports it |
 | Document language | Only UI `language`; PDF labels hard-coded German | Model carries `language`; v1 adapter sends `de` |
 | Labels ("Zwischensumme", "IBAN", "MwSt.") | Hard-coded in `pdf_renderer.rs` | Move to theme labels per language |
@@ -89,7 +89,7 @@ InvoiceTool.
 | Currency formatting | `format_german_currency` hard-codes `1.234,56 €` | Theme format per language + model currency code |
 | Logo, colours, fonts | Template PDF + `layout.xml` | Theme |
 | Customer number | Not present (UUID only) | Optional `custom_fields` |
-| Several bank accounts, payment QR code (GiroCode) | Not present | Model allows a list of bank accounts; QR code is a later feature (Q-I4) |
+| Several bank accounts, payment QR code (GiroCode) | Not present | Model allows a list of bank accounts; QR code is a later feature (decided, Q-I4) |
 | Custom fields | Not present | `custom_fields: Vec<CustomField>` (key, label, value) |
 
 ### 2.4 Business logic currently inside InvoiceTool's renderer
@@ -293,6 +293,13 @@ would need fewer decimals than a value has (that would be rounding) is a
 `DocumentError`; padding with trailing zeros to a theme's minimum scale is
 allowed because it does not change the value.
 
+**VAT grouping is a business decision, not a layout decision.** InvoiceTool
+groups the VAT breakdown by (tax category, rate) exactly as in its CII export,
+decides which groups belong in the document, and supplies the finished rows.
+InvoiceComposer renders the supplied rows in the supplied order; it never
+combines, splits, omits, reorders or recomputes VAT groups, and a theme cannot
+filter them (a theme only styles the rows).
+
 **Tax categories** are passed through unchanged, as on InvoiceTool's positions
 (`InvoicePosition::tax_category`, never inferred from the rate, see InvoiceTool
 `docs/e_invoice_data_model.md`). InvoiceComposer uses them only for
@@ -371,7 +378,7 @@ InvoiceTool's and StrictInvoice's job.
 | Model | Source |
 |---|---|
 | `net_total` | `round_currency(calculate_totals().net_subtotal)` |
-| `vat[]` | One entry per (tax category, rate) from a new InvoiceTool helper next to `calculate_totals` (today it groups by rate only): category, rate, rounded taxable amount, rounded VAT amount, exemption reason. Which entries are sent (e.g. zero-rate or reverse-charge groups) is InvoiceTool's decision; today's PDF shows non-zero rates only |
+| `vat[]` | One entry per (tax category, rate) from a new InvoiceTool helper next to `calculate_totals` (today it groups by rate only): category, rate, rounded taxable amount, rounded VAT amount, exemption reason. **The grouping must match InvoiceTool's CII export**, so the XML and the PDF never show differently grouped VAT. Which groups belong in the document (e.g. zero-rate or reverse-charge groups) is InvoiceTool's decision; today's PDF shows non-zero rates only |
 | `gross_total` | `calculate_totals().gross_total` |
 | `adjustments` | none (not modelled yet) |
 | `paid_amount` / `amount_due` | none, or `amount_due = gross_total` |
@@ -384,7 +391,7 @@ is replaced by a new setting "active theme" (theme folder id) in InvoiceTool.
 `layout.xml` is superseded by the theme; a one-off converter from the current
 `layout.xml` + template to a "Classic" theme is part of the roadmap so the
 existing invoice look is preserved (minus template artwork, which has to be
-recreated as theme graphics — see Q-I3).
+recreated as theme graphics — decided, Q-I3: the existing design is recreated as a native theme, no background PDF).
 
 ## 6. JSON form of the model (designer and tests)
 
@@ -408,7 +415,7 @@ Uses:
 | Decide file name, MIME type, relationship, Factur-X XMP values | InvoiceTool (passes them in typed form) |
 | Write embedded file stream, Filespec, `/AF`, `EmbeddedFiles` name tree, XMP extension schema + `fx:` properties | InvoiceComposer |
 | Validate the resulting PDF/A-3b | StrictPDF (InvoiceTool for exports; InvoiceComposer in tests) |
-| Optional structural self-check (XML extracted == XML given, one filespec, XMP consistent) | InvoiceTool keeps `verify_facturx` as an independent check (Q10) |
+| Optional structural self-check (XML extracted == XML given, one filespec, XMP consistent) | InvoiceTool keeps `verify_facturx` as an independent check (decided, Q10) |
 
 Values used today (InvoiceTool `docs/facturx_hybrid.md`): `factur-x.xml`,
 `text/xml`, `/AFRelationship /Alternative`, schema URI
@@ -427,7 +434,8 @@ date supplied by InvoiceTool for determinism.
 |---|---|
 | Who computes and rounds a line total, totals and VAT breakdown? | InvoiceTool |
 | Who decides a position's or VAT group's tax category? | InvoiceTool (passed through unchanged) |
-| Who decides that 7 % and 19 % VAT rows are shown? | InvoiceTool (sends the rows) |
+| Who decides how VAT is grouped, and which groups are shown? | InvoiceTool (business decision, same grouping as its CII export; sends the finished rows) |
+| Who may combine, omit or reorder VAT groups? | Nobody in InvoiceComposer: it renders exactly the supplied rows |
 | Who decides the label "+ 19 % MwSt." and its position? | Theme |
 | Who decides whether the VAT ID is printed? | InvoiceTool (sends or omits it) |
 | Who decides where it is printed and in which font? | Theme |
@@ -438,13 +446,15 @@ date supplied by InvoiceTool for determinism.
 | Who embeds the XML? | InvoiceComposer |
 | Who publishes files and marks the invoice issued? | InvoiceTool |
 
-## 9. Open integration questions
+## 9. Integration decisions (M0 review)
 
-| # | Question | Proposed default |
+All integration questions are decided; full record in `M0_REVIEW_DECISIONS.md`.
+
+| # | Topic | Decision |
 |---|---|---|
-| ~~Q-I1~~ | **Decided in the M0 review:** InvoiceTool sends final, rounded display amounts (§4.3). | — |
-| Q-I6 | VAT breakdown key: InvoiceTool groups by rate only today; the model asks for (tax category, rate). Does InvoiceTool's calculation change accordingly, and are zero-rate/reverse-charge groups printed? | InvoiceTool groups by (category, rate) like its CII export; printing rule decided there |
-| Q-I2 | Labels and formats: theme (proposed) or InvoiceTool i18n files (`resources/i18n`)? | Theme |
-| Q-I3 | The current look relies on artwork inside `invoice_template.pdf`. Recreate it as SVG/PNG assets for a "Classic" theme (manual work), or keep the template PDF during a transition? | Recreate as assets; no PDF background support in InvoiceComposer |
-| Q-I4 | Payment QR code (EPC/GiroCode) — wanted soon? It would need a QR encoder dependency | Later milestone, not v1 |
-| Q-I5 | Should InvoiceTool depend on the full `invoicecomposer` crate or a separate light `invoicecomposer-model` crate for the adapter? | Full crate; split only if build size becomes a problem |
+| Q-I1 | Rounded amounts | InvoiceTool calculates and rounds all monetary values; InvoiceComposer receives final display values and never calculates, adjusts or rounds them (§4.3) |
+| Q-I2 | Labels and formats | Theme language resources; InvoiceTool supplies the language |
+| Q-I3 | Current template artwork | Recreated as a native theme with SVG/PNG assets; no background PDF |
+| Q-I4 | Payment QR code (GiroCode) | Later; not needed for the core architecture |
+| Q-I5 | Separate model crate | No; the public integration API stays in `invoicecomposer` |
+| Q-I6 | VAT grouping and printed groups | InvoiceTool groups by (tax category, rate) as in its CII export, decides which groups belong in the document and supplies the finished rows; InvoiceComposer only renders them (§4.3) |
