@@ -1,0 +1,328 @@
+{
+  "format": "invoicecomposer-theme",
+  "format_version": 1,
+  "id": "7c1f0e52-3a8d-4b6e-9f21-0c5d8e4a6b13",
+  "name": "Studio round trip",
+  "description": "Made by the designer's acceptance test.",
+  "page": { "size": "A4", "flow_bottom": 265 },
+  "fonts": { "sans": { "regular": "fonts/SourceSans3-Regular.otf", "bold": "fonts/SourceSans3-Bold.otf" } },
+  "colors": {
+    "accent": "#A0522D",
+    "header_background": "#EEF1F5",
+    "muted": "#5F6670",
+    "rule": "#B0B6BE",
+    "text": "#1A1A1A"
+  },
+  "text_styles": {
+    "address": { "font": "sans", "size": 10, "line_height": 4.4 },
+    "body": { "font": "sans", "size": 9.5, "line_height": 4.4 },
+    "following_heading": { "font": "sans", "size": 9, "bold": true, "color": "accent" },
+    "footer": { "font": "sans", "size": 7.5, "color": "muted", "line_height": 3.3 },
+    "heading": { "font": "sans", "size": 20.5, "bold": true, "color": "accent" },
+    "info": { "font": "sans", "size": 8.5, "line_height": 4.2 },
+    "label": { "font": "sans", "size": 8.5, "color": "muted", "line_height": 4.2 },
+    "payment": { "font": "sans", "size": 9, "line_height": 4.2 },
+    "payment_label": { "font": "sans", "size": 9, "color": "muted", "line_height": 4.2 },
+    "return_line": { "font": "sans", "size": 7, "color": "muted" },
+    "sender": { "font": "sans", "size": 14, "bold": true, "color": "accent" },
+    "table": { "font": "sans", "size": 9, "line_height": 4.1 },
+    "table_header": { "font": "sans", "size": 8.5, "bold": true, "baseline": 1.45 },
+    "table_small": { "font": "sans", "size": 8, "color": "muted", "line_height": 3.6 },
+    "totals": { "font": "sans", "size": 9.5 },
+    "totals_bold": { "font": "sans", "size": 10.5, "bold": true },
+    "totals_note": { "font": "sans", "size": 7.5, "color": "muted", "line_height": 3.2 }
+  },
+  "labels": {
+    "de": {
+      "account_holder": "Kontoinhaber",
+      "amount_due": "Zu zahlen",
+      "bic": "BIC",
+      "buyer_reference": "Ihre Referenz",
+      "col_amount": "Betrag",
+      "col_description": "Beschreibung",
+      "col_number": "Pos.",
+      "col_quantity": "Menge",
+      "col_unit": "Einheit",
+      "col_unit_price": "Einzelpreis",
+      "col_vat": "USt.",
+      "customer_vat_id": "Ihre USt-IdNr.",
+      "date": "Datum",
+      "due_date": "Fällig am",
+      "email": "E-Mail",
+      "gross_total": "Rechnungsbetrag",
+      "iban": "IBAN",
+      "invoice_number": "Rechnungsnr.",
+      "net_total": "Nettobetrag",
+      "order_reference": "Bestellung",
+      "page": "Seite {page.number} von {page.count}",
+      "paid_amount": "Bereits bezahlt",
+      "payment_instructions": "Zahlungshinweis",
+      "payment_terms": "Zahlungsbedingungen",
+      "phone": "Tel.",
+      "service": "Leistung",
+      "tax_number": "St.-Nr.",
+      "vat_id": "USt-IdNr.",
+      "vat_row": "zzgl. {vat.rate} % USt. auf {vat.taxable_amount}",
+      "website": "Web"
+    },
+    "en": {
+      "account_holder": "Account holder",
+      "amount_due": "Amount due",
+      "bic": "BIC",
+      "buyer_reference": "Your reference",
+      "col_amount": "Amount",
+      "col_description": "Description",
+      "col_number": "No.",
+      "col_quantity": "Qty",
+      "col_unit": "Unit",
+      "col_unit_price": "Unit price",
+      "col_vat": "VAT",
+      "customer_vat_id": "Your VAT ID",
+      "date": "Date",
+      "due_date": "Due date",
+      "email": "Email",
+      "gross_total": "Invoice total",
+      "iban": "IBAN",
+      "invoice_number": "Invoice no.",
+      "net_total": "Net total",
+      "order_reference": "Order",
+      "page": "Page {page.number} of {page.count}",
+      "paid_amount": "Already paid",
+      "payment_instructions": "Payment note",
+      "payment_terms": "Payment terms",
+      "phone": "Phone",
+      "service": "Service",
+      "tax_number": "Tax no.",
+      "vat_id": "VAT ID",
+      "vat_row": "plus {vat.rate} % VAT on {vat.taxable_amount}",
+      "website": "Web"
+    }
+  },
+  "formats": {
+    "de": {
+      "date": "DD.MM.YYYY",
+      "decimal_separator": ",",
+      "group_separator": ".",
+      "amount": { "pattern": "{number} {symbol}", "group": true, "min_fraction_digits": 2 },
+      "currencies": { "CHF": "CHF", "EUR": "€", "GBP": "£", "USD": "$" },
+      "units": {
+        "mon": "Mon.",
+        "mon.": "Mon.",
+        "monat": "Mon.",
+        "monate": "Mon.",
+        "pauschale": "mal",
+        "std": "Std.",
+        "std.": "Std.",
+        "stk": "Stk.",
+        "stk.": "Stk.",
+        "stueck": "Stk.",
+        "stunde": "Std.",
+        "stunden": "Std.",
+        "stück": "Stk.",
+        "tag": "Tag",
+        "tage": "Tag"
+      },
+      "period": "{start} – {end}"
+    },
+    "en": {
+      "date": "DD/MM/YYYY",
+      "decimal_separator": ".",
+      "group_separator": ",",
+      "amount": { "pattern": "{symbol}{number}", "group": true, "min_fraction_digits": 2 },
+      "currencies": { "CHF": "CHF", "EUR": "€", "GBP": "£", "USD": "$" },
+      "units": {
+        "mon": "mo.",
+        "mon.": "mo.",
+        "monat": "mo.",
+        "monate": "mo.",
+        "pauschale": "flat",
+        "std": "hrs",
+        "std.": "hrs",
+        "stk": "pcs",
+        "stk.": "pcs",
+        "stueck": "pcs",
+        "stunde": "hr",
+        "stunden": "hrs",
+        "stück": "pcs",
+        "tag": "days",
+        "tage": "days"
+      },
+      "period": "{start} – {end}"
+    }
+  },
+  "elements": [
+    {
+      "id": "sender", "kind": "text", "x": 20, "y": 16, "w": 120, "h": 8, "style": "sender", "text": "{issuer.name}",
+      "pages": "all"
+    },
+    {
+      "id": "logo", "kind": "image", "x": 150, "y": 15, "w": 40, "h": 16, "asset": "assets/Firmen_Logo.svg",
+      "pages": "all"
+    },
+    {
+      "id": "following_heading", "kind": "text", "x": 20, "y": 32, "w": 170, "h": 5, "style": "following_heading",
+      "parts": ["{document.title} {info.number}", "{info.date}"], "separator": " · ", "pages": "following"
+    },
+    {
+      "id": "return_line", "kind": "text", "x": 20, "y": 45, "w": 85, "h": 4, "style": "return_line",
+      "parts": ["{issuer.name}", "{issuer.address.street_line}", "{issuer.address.locality_line}"], "separator": " · ",
+      "min_size": 6
+    },
+    { "id": "return_rule", "kind": "line", "x": 20, "y": 49.5, "w": 85, "h": 0, "color": "rule", "width_pt": 0.5 },
+    {
+      "id": "recipient", "kind": "address", "x": 20, "y": 51, "w": 85, "h": 36, "style": "address",
+      "source": "recipient"
+    },
+    {
+      "id": "info", "kind": "fields", "x": 125, "y": 51, "w": 65, "h": 36, "style": "info", "label_style": "label",
+      "gap": 3,
+      "rows": [
+        { "label": "{label.invoice_number}", "value": "{info.number}" },
+        { "label": "{label.date}", "value": "{info.date}" },
+        { "label": "{label.service}", "value": "{info.service}" },
+        { "label": "{label.due_date}", "value": "{info.due_date}" },
+        { "label": "{label.buyer_reference}", "value": "{info.buyer_reference}" },
+        { "label": "{label.order_reference}", "value": "{info.order_reference}" },
+        { "label": "{label.customer_vat_id}", "value": "{recipient.vat_id}" }
+      ]
+    },
+    { "id": "fold_mark_top", "kind": "line", "x": 0, "y": 105, "w": 5, "h": 0, "color": "rule", "width_pt": 0.25 },
+    { "id": "punch_mark", "kind": "line", "x": 0, "y": 148.5, "w": 7, "h": 0, "color": "rule", "width_pt": 0.25 },
+    { "id": "fold_mark_bottom", "kind": "line", "x": 0, "y": 210, "w": 5, "h": 0, "color": "rule", "width_pt": 0.25 },
+    { "id": "heading", "kind": "heading", "x": 20, "y": 99.5, "w": 170, "h": 10, "style": "heading" },
+    {
+      "id": "introduction", "kind": "rich_text", "x": 20, "y": 108, "w": 170, "h": 6, "style": "body",
+      "source": "introduction"
+    },
+    {
+      "id": "positions", "kind": "positions_table", "x": 20, "y": 113, "w": 170, "h": 150, "style": "table",
+      "following": { "y": 40, "h": 223 }, "row_gap": 2.2, "row_gap_min": 1.1, "row_gap_max": 3.3,
+      "header": {
+        "style": "table_header",
+        "height": 6.5,
+        "cells": {
+          "amount": "{label.col_amount}",
+          "description": "{label.col_description}",
+          "number": "{label.col_number}",
+          "quantity": "{label.col_quantity}",
+          "unit": "{label.col_unit}",
+          "unit_price": "{label.col_unit_price}",
+          "vat": "{label.col_vat}"
+        },
+        "background": "header_background",
+        "gap_after": 2
+      },
+      "columns": [
+        { "id": "number", "x": 0, "w": 8, "padding_left": 1, "cell": [{ "text": "{position.number}" }] },
+        {
+          "id": "description", "x": 8, "w": 80, "padding_left": 1, "padding_right": 2,
+          "cell": [
+            { "text": "{position.description}" },
+            { "text": "{position.service}", "style": "table_small", "gap_before": 0.4 },
+            { "text": "{position.details}", "style": "table_small", "gap_before": 0.4 }
+          ]
+        },
+        {
+          "id": "quantity", "x": 88, "w": 16, "padding_right": 1, "align": "right",
+          "cell": [{ "text": "{position.quantity}" }]
+        },
+        { "id": "unit", "x": 104, "w": 13, "padding_left": 1, "cell": [{ "text": "{position.unit}" }] },
+        {
+          "id": "unit_price", "x": 117, "w": 21, "padding_right": 1, "align": "right",
+          "cell": [{ "text": "{position.unit_price}" }]
+        },
+        {
+          "id": "vat", "x": 138, "w": 11, "padding_right": 1, "align": "right",
+          "cell": [{ "text": "{position.vat_rate} %" }]
+        },
+        {
+          "id": "amount", "x": 149, "w": 21, "padding_right": 1, "align": "right",
+          "cell": [{ "text": "{position.net_amount}" }]
+        }
+      ],
+      "anchor": { "below": "introduction", "gap": 5 }
+    },
+    {
+      "id": "totals", "kind": "totals", "x": 95, "y": 40, "w": 95, "h": 20, "style": "totals",
+      "styles": { "amount_due": "totals_bold", "gross_total": "totals_bold" },
+      "padding": { "top": 2, "right": 1, "bottom": 1, "left": 0 }, "row_spacing": 5, "row_height": 3.4,
+      "separator": { "color": "text", "width_pt": 0.6, "gap_before": 1.4, "gap_after": 1.6 },
+      "rows": ["net_total", "adjustments", "vat", "separator", "gross_total", "paid_amount", "amount_due"],
+      "labels": {
+        "adjustments": "{adjustment.label}",
+        "amount_due": "{label.amount_due}",
+        "gross_total": "{label.gross_total}",
+        "net_total": "{label.net_total}",
+        "paid_amount": "{label.paid_amount}",
+        "vat": "{label.vat_row}"
+      },
+      "vat_note": { "text": "{vat.exemption_reason}", "style": "totals_note", "gap_before": 0.4 },
+      "anchor": { "below": "positions", "gap": 4 }
+    },
+    {
+      "id": "totals_rule", "kind": "line", "x": 20, "y": 40, "w": 170, "h": 0, "color": "rule", "width_pt": 0.5,
+      "anchor": { "below": "positions", "gap": 2 }, "pages": "last"
+    },
+    {
+      "id": "closing", "kind": "rich_text", "x": 20, "y": 40, "w": 170, "h": 5, "style": "body", "source": "closing",
+      "anchor": { "below": "totals", "gap": 8 }, "pages": "last"
+    },
+    {
+      "id": "additional", "kind": "rich_text", "x": 20, "y": 40, "w": 170, "h": 5, "style": "body",
+      "source": "additional", "anchor": { "below": "closing", "gap": 3 }, "pages": "last"
+    },
+    {
+      "id": "payment", "kind": "fields", "x": 20, "y": 40, "w": 170, "h": 5, "style": "payment",
+      "label_style": "payment_label", "gap": 3,
+      "rows": [
+        { "label": "{label.payment_terms}", "value": "{payment.terms}" },
+        { "label": "{label.payment_instructions}", "value": "{payment.instructions}" },
+        { "label": "{label.account_holder}", "value": "{issuer.bank.account_holder}" },
+        { "label": "{label.iban}", "value": "{issuer.bank.iban}" },
+        { "label": "{label.bic}", "value": "{issuer.bank.bic}" }
+      ],
+      "anchor": { "below": "additional", "gap": 6 }, "pages": "last"
+    },
+    {
+      "id": "footer_rule", "kind": "line", "x": 20, "y": 266, "w": 170, "h": 0, "color": "rule", "width_pt": 0.5,
+      "pages": "all"
+    },
+    {
+      "id": "footer", "kind": "columns", "x": 20, "y": 268, "w": 170, "h": 18, "style": "footer",
+      "distribute": "spread", "label_gap": 1.5,
+      "columns": [
+        {
+          "entries": [
+            { "text": "{issuer.name}" },
+            { "text": "{issuer.address.lines}\n{issuer.address.locality_line}\n{issuer.address.country_name}" }
+          ]
+        },
+        {
+          "entries": [
+            { "label": "{label.phone}", "value": "{issuer.contacts.phone}" },
+            { "label": "{label.email}", "value": "{issuer.contacts.email}" },
+            { "label": "{label.website}", "value": "{issuer.contacts.website}" }
+          ]
+        },
+        {
+          "entries": [
+            { "label": "{label.tax_number}", "value": "{issuer.tax_number}" },
+            { "label": "{label.vat_id}", "value": "{issuer.vat_id}" }
+          ]
+        },
+        {
+          "entries": [
+            { "text": "{issuer.bank.bank_name}" },
+            { "label": "{label.iban}", "value": "{issuer.bank.iban}" },
+            { "label": "{label.bic}", "value": "{issuer.bank.bic}" }
+          ]
+        }
+      ],
+      "pages": "all"
+    },
+    {
+      "id": "page_number", "kind": "text", "x": 20, "y": 288.5, "w": 170, "h": 4, "style": "footer", "align": "center",
+      "text": "{label.page}", "pages": "all", "multi_page_only": true
+    }
+  ]
+}

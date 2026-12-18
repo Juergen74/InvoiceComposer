@@ -17,6 +17,20 @@ version = 2
 # a dependency of tiny-skia.
 allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "BSD-3-Clause", "BSD-2-Clause"]
 
+# M7, the designer application (composer-studio) only:
+# - egui's built-in user-interface fonts (Ubuntu Light, Noto Emoji, Emoji
+#   Icon Font) are embedded in the application under their own font
+#   licences, which allow redistribution;
+# - libloading (ISC, a permissive MIT-style licence) loads the system's
+#   window and graphics libraries at run time.
+[[licenses.exceptions]]
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+[[licenses.exceptions]]
+crate = "libloading"
+allow = ["ISC"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
@@ -36,15 +50,18 @@ deny = [
     # M2: fonts and shaping, in composer-core only (module `text`). Both sit
     # on read-fonts, which nothing else may use directly.
     # hayro-font: under hayro, a dev dependency of the facade (below).
-    { name = "skrifa", wrappers = ["composer-core", "hayro-font"] },
-    { name = "harfrust", wrappers = ["composer-core"] },
+    # epaint: egui's own text rendering in the designer (M7), an older
+    # skrifa and harfrust of its own; the library crates never see it.
+    { name = "skrifa", wrappers = ["composer-core", "hayro-font", "epaint"] },
+    { name = "harfrust", wrappers = ["composer-core", "epaint"] },
     { name = "read-fonts", wrappers = ["skrifa", "harfrust"] },
 
     # M3: PNG decoding in composer-core only (module `image`); PDF writing,
     # font subsetting and compression in composer-pdf only.
     # composer-raster: dev dependency (golden PNGs). vello_cpu and
     # vello_common: under hayro (dev only, below).
-    { name = "png", wrappers = ["composer-core", "composer-raster", "vello_cpu", "vello_common"] },
+    # image: eframe's window icon (designer, M7).
+    { name = "png", wrappers = ["composer-core", "composer-raster", "vello_cpu", "vello_common", "image"] },
     { name = "pdf-writer", wrappers = ["composer-pdf"] },
     { name = "subsetter", wrappers = ["composer-pdf"] },
     # hayro-syntax: under hayro (dev only, below).
@@ -63,17 +80,22 @@ deny = [
     # StrictPDF validates the PDFs in composer-pdf's tests (dev dependency).
     { name = "strictpdf", wrappers = ["composer-pdf"] },
 
-    # No GUI crate anywhere until the designer application (composer-studio,
-    # M7) exists; it will then be the only wrapper allowed.
-    { name = "eframe" },
-    { name = "egui" },
+    # M7: GUI crates in the designer application only. eframe (egui, pinned
+    # exactly) is used by composer-studio alone; egui and winit only under
+    # eframe's own crates. Every other GUI framework stays out.
+    { name = "eframe", wrappers = ["composer-studio"] },
+    { name = "egui", wrappers = ["eframe", "egui-winit", "egui_glow"] },
+    { name = "winit", wrappers = ["eframe", "egui-winit", "glutin-winit"] },
     { name = "iced" },
     { name = "slint" },
     { name = "gtk4" },
     { name = "tauri" },
-    { name = "winit" },
     { name = "wgpu" },
     { name = "softbuffer" },
+    # The designer's file dialogs, theme ids and theme archives.
+    { name = "rfd", wrappers = ["composer-studio"] },
+    { name = "zip", wrappers = ["composer-studio"] },
+    { name = "uuid", wrappers = ["composer-studio", "accesskit"] },
 
     # Not in the product: PDFium (docs/TECHNOLOGY_ASSESSMENT.md) and a decimal
     # arithmetic library (amounts are strings; InvoiceComposer never calculates).

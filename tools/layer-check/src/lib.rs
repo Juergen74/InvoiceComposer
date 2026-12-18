@@ -48,13 +48,15 @@ pub struct Rule {
     pub dev_external: &'static [&'static str],
 }
 
-/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M5
+/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M7
 /// (external crates: serde and serde_json; skrifa and harfrust for fonts
 /// and shaping, png for images and usvg for the SVG assets of themes, in
 /// `composer-core` only; pdf-writer,
 /// subsetter and miniz_oxide in `composer-pdf` only; tiny-skia in
-/// `composer-raster` only). Development only: png for the preview's golden
-/// images, hayro for the PDF-vs-preview comparison in the facade's tests.
+/// `composer-raster` only; eframe (egui), rfd, uuid and zip in the
+/// designer application `composer-studio` only). Development only: png for
+/// the preview's golden images, hayro for the PDF-vs-preview comparison in
+/// the facade's tests.
 pub const RULES: &[Rule] = &[
     Rule {
         name: "composer-core",
@@ -83,6 +85,16 @@ pub const RULES: &[Rule] = &[
         workspace: &["composer-core", "composer-pdf", "composer-raster"],
         external: &[],
         dev_external: &["hayro"],
+    },
+    // M7: the theme designer, the only application. It reaches the library
+    // through the facade only; GUI crates are permitted here and nowhere
+    // else.
+    Rule {
+        name: "composer-studio",
+        kind: Kind::App,
+        workspace: &["invoicecomposer"],
+        external: &["eframe", "rfd", "uuid", "zip"],
+        dev_external: &[],
     },
     Rule {
         name: "layer-check",

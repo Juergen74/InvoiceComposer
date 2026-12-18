@@ -34,9 +34,7 @@
     "closing": { "font": "rotis", "size": 11.6, "line_height": 5.08, "baseline": 0.8 },
     "footer": { "font": "rotis", "size": 8.73, "line_height": 3.8, "baseline": 0.8 },
     "page_number": { "font": "rotis", "size": 8.73, "baseline": 0.8 },
-    "footer_bold": { "font": "rotis", "size": 8.73, "bold": true, "line_height": 3.8, "baseline": 0.8 },
-    "sidebar": { "font": "rotis", "size": 11.5, "bold": true, "color": "white", "line_height": 5.738, "baseline": 0.8 },
-    "sidebar_dot": { "font": "rotis", "size": 18, "bold": true, "color": "white", "line_height": 5.738, "baseline": 0.8 }
+    "footer_bold": { "font": "rotis", "size": 8.73, "bold": true, "line_height": 3.8, "baseline": 0.8 }
   },
   "labels": {
     "de": {
@@ -55,8 +53,7 @@
       "tax_number": "St.-Nr.",
       "vat_id": "USt-IdNr.",
       "footer_width_sample": "USt-IdNr.: DE123456789",
-      "page": "Seite {page.number} von {page.count}",
-      "services": "Briefpapier\nVisitenkarten\nHomepage\nHosting\nWerbung\nDesign\nAudio\nVideo"
+      "page": "Seite {page.number} von {page.count}"
     },
     "en": {
       "number_prefix": "No.:",
@@ -74,8 +71,7 @@
       "tax_number": "Tax no.",
       "vat_id": "VAT ID",
       "footer_width_sample": "USt-IdNr.: DE123456789",
-      "page": "Page {page.number} of {page.count}",
-      "services": "Stationery\nCards\nWebsites\nHosting\nAdvertising\nDesign\nAudio\nVideo"
+      "page": "Page {page.number} of {page.count}"
     }
   },
   "formats": {
@@ -115,12 +111,8 @@
     }
   },
   "elements": [
-    { "id": "logo", "kind": "image", "x": 18, "y": 14, "w": 87, "h": 18, "asset": "assets/logo.svg", "fit": "fill", "pages": "all" },
-    { "id": "cursor_shadow", "kind": "image", "x": 67.796, "y": 21.652, "w": 5.757, "h": 7.874, "asset": "assets/cursor-shadow.png", "fit": "fill", "pages": "all" },
-    { "id": "cursor", "kind": "image", "x": 67.5, "y": 21.5, "w": 5.5, "h": 7.5, "asset": "assets/cursor.svg", "fit": "fill", "pages": "all" },
-    { "id": "sidebar", "kind": "image", "x": 162, "y": 20, "w": 28, "h": 61, "asset": "assets/sidebar.svg", "fit": "fill" },
-    { "id": "services", "kind": "text", "x": 162.5, "y": 28.031, "w": 24.109, "h": 46, "style": "sidebar", "align": "right", "text": "{label.services}" },
-    { "id": "service_dots", "kind": "text", "x": 187.737, "y": 26.197, "w": 2.263, "h": 47, "style": "sidebar_dot", "text": ".\n.\n.\n.\n.\n.\n.\n." },
+    { "id": "logo", "kind": "image", "x": 18.43, "y": 12.59, "w": 85.005, "h": 20.066, "asset": "assets/layart-logo.svg", "fit": "fill", "pages": "all" },
+    { "id": "services", "kind": "image", "x": 162.1, "y": 20.05, "w": 27.94, "h": 60.621, "asset": "assets/layart-services.svg", "fit": "fill" },
 
     { "id": "window_top_left_v", "kind": "line", "x": 20, "y": 45, "w": 0, "h": 3, "color": "rule", "width_pt": 0.25 },
     { "id": "window_top_left_h", "kind": "line", "x": 20, "y": 45, "w": 3, "h": 0, "color": "rule", "width_pt": 0.25 },

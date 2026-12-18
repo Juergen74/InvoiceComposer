@@ -203,7 +203,8 @@ SvgError}`. `NotImplemented` is gone: nothing is a placeholder any more.
 (named LayArt, not Classic: the bundled generic "Classic" of M6, with OFL
 fonts and a placeholder logo, keeps that name; the theme id is unchanged):
 
-- **Artwork** from `invoice_template.pdf`, redrawn as native assets:
+- **Artwork** (replaced in M7 by Jonny's own SVG files as two image
+  fields, `M7_THEME_DESIGNER.md` §5) from `invoice_template.pdf`, redrawn as native assets:
   `logo.svg` (the LayArt word mark, brush strokes and square; the letters of
   "LayArt" and "vielseitig kreativ" — ITC Eras and Nevison in the template —
   are converted to outlines, so no logo font is needed), `cursor.svg`,

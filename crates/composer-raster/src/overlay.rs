@@ -106,26 +106,28 @@ pub(crate) fn draw(
             }
         }
     }
-    if let Some(selected) = &overlays.highlight {
-        let mut any = false;
-        for item in page.items.iter().filter(|item| &item.source == selected) {
-            any = true;
-            if let Some(bounds) = primitive_bounds(document, &item.primitive)? {
-                let (l, t, r, b) = to_px(canvas, bounds);
-                if let Some(rect) = SkRect::from_ltrb(l, t, r.max(l + 1.0), b.max(t + 1.0)) {
-                    canvas.pixmap.fill_rect(
-                        rect,
-                        &paint(HIGHLIGHT_FILL),
-                        Transform::identity(),
-                        None,
-                    );
-                }
+    // The highlighted tag, or every tag of the selected element.
+    let selected = |tag: &SourceTag| {
+        overlays.highlight.as_ref() == Some(tag)
+            || overlays.highlight_element.as_deref() == Some(tag.element.as_str())
+    };
+    let mut outlined: Vec<&SourceTag> = Vec::new();
+    for item in page.items.iter().filter(|item| selected(&item.source)) {
+        if let Some(bounds) = primitive_bounds(document, &item.primitive)? {
+            let (l, t, r, b) = to_px(canvas, bounds);
+            if let Some(rect) = SkRect::from_ltrb(l, t, r.max(l + 1.0), b.max(t + 1.0)) {
+                canvas
+                    .pixmap
+                    .fill_rect(rect, &paint(HIGHLIGHT_FILL), Transform::identity(), None);
             }
         }
-        if any {
-            let rect = tag_px(canvas, selected);
-            outline(canvas, rect, HIGHLIGHT_LINE, 2.0);
+        if !outlined.contains(&&item.source) {
+            outlined.push(&item.source);
         }
+    }
+    for tag in outlined {
+        let rect = tag_px(canvas, tag);
+        outline(canvas, rect, HIGHLIGHT_LINE, 2.0);
     }
     Ok(())
 }

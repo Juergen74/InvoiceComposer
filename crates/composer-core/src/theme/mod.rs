@@ -20,8 +20,9 @@
 //! widths points. A theme contains no business data and no business rules:
 //! labels per language, formats per language, and where things go.
 
+mod files;
 mod resolve;
-mod schema;
+pub mod spec;
 pub mod svg;
 pub(crate) mod template;
 
@@ -32,7 +33,9 @@ use std::path::{Path, PathBuf};
 use crate::geometry::Length;
 use crate::image::{ImageError, RasterImage};
 use crate::text::{FontError, FontFace, FontSize};
-pub use svg::{SvgError, VectorGraphic, VectorPath, VectorSegment};
+pub use files::{MAX_FOLDER_BYTES, MAX_FOLDER_FILES, ThemeFiles};
+pub use spec::ThemeSpec;
+pub use svg::{SvgError, VectorGraphic, VectorImage, VectorPart, VectorPath, VectorSegment};
 use template::{PartyRole, Template};
 
 /// Value of the `"format"` header field.
@@ -96,7 +99,21 @@ impl Theme {
     pub fn load_with(folder: &Path, options: &ThemeOptions) -> Result<Self, ThemeError> {
         let files = resolve::FolderFiles::new(folder, options)?;
         let json = files.read_json()?;
-        resolve::resolve(&json, &files)
+        let spec = resolve::parse(&json)?;
+        resolve::resolve(&spec, &files)
+    }
+
+    /// Resolves a theme held in memory: `spec` with the files of its folder
+    /// in `files` (see [`ThemeFiles::read_folder`]); font files that `files`
+    /// does not contain are looked up in `options.font_dirs`. Checks the
+    /// same as [`Theme::load_with`]: this is how the designer validates
+    /// every edit before it takes effect.
+    pub fn from_spec(
+        spec: &ThemeSpec,
+        files: &ThemeFiles,
+        options: &ThemeOptions,
+    ) -> Result<Self, ThemeError> {
+        resolve::resolve(spec, &files::MemorySource::new(files, options))
     }
 
     /// Checks a `theme.json` text without loading any file it names

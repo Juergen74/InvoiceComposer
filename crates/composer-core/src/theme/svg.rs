@@ -11,18 +11,25 @@
 //! Supported: `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`,
 //! `polygon`, groups, `use` of elements in the same file, transforms,
 //! `viewBox`, solid fills and strokes with fill rules, widths, caps, joins
-//! and dashes, CSS styles.
+//! and dashes, CSS styles, and PNG images embedded as `data:image/png`
+//! (as design tools export shadows and bitmaps), drawn upright: scaled and
+//! moved, not rotated or skewed. A plain `<!DOCTYPE svg PUBLIC …>` line, as
+//! Affinity and Illustrator write it, is ignored.
 //!
 //! Rejected with [`SvgError::Unsupported`], naming what was found: text
-//! (logos must be converted to outlines), embedded or linked images (use a
-//! PNG asset), references to other files, filters, masks, clip paths,
+//! (logos must be converted to outlines), linked images and embedded images
+//! other than PNG, references to other files, filters, masks, clip paths,
 //! patterns, gradients, opacity below 1, blend modes, `foreignObject`,
-//! scripts, animation, and DTDs. Elements in other XML namespaces (editor
-//! metadata such as Inkscape's) are ignored, as usvg ignores them.
+//! scripts, animation, and DTDs with declarations (`<!DOCTYPE svg [ … ]>`).
+//! Elements in other XML namespaces (editor metadata such as Inkscape's)
+//! are ignored, as usvg ignores them.
 
 use std::fmt;
+use std::sync::Arc;
 
 use usvg::roxmltree;
+
+use crate::image::RasterImage;
 use usvg::tiny_skia_path::{self, PathSegment as SkiaSegment};
 
 /// Largest SVG file accepted, in bytes.
@@ -30,6 +37,14 @@ pub const MAX_SVG_BYTES: usize = 4 << 20;
 
 /// Largest number of path segments after conversion.
 pub const MAX_SEGMENTS: usize = 200_000;
+
+/// Largest number of embedded images drawn (a `use` counts again).
+pub const MAX_EMBEDDED_IMAGES: usize = 64;
+
+/// How far an embedded image may lean (skew or rotation, as a share of its
+/// scale) and still count as upright. Design tools write such rounding
+/// residue, e.g. `matrix(4.166667,-0.000254,0.000254,4.166667,0,0)`.
+const UPRIGHT_TOLERANCE: f64 = 1e-3;
 
 /// An SVG converted into filled paths, in the SVG's user units with the
 /// origin at the top left of its view box.
@@ -39,8 +54,50 @@ pub struct VectorGraphic {
     pub width: f64,
     /// Height of the view box.
     pub height: f64,
-    /// The paths, in painting order.
-    pub paths: Vec<VectorPath>,
+    /// The paths and embedded images, in painting order.
+    pub parts: Vec<VectorPart>,
+}
+
+/// One painted part of a [`VectorGraphic`].
+#[derive(Debug, Clone, PartialEq)]
+pub enum VectorPart {
+    /// A filled path.
+    Path(VectorPath),
+    /// An embedded PNG image.
+    Image(VectorImage),
+}
+
+/// An embedded PNG image, drawn upright into a rectangle in user units.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VectorImage {
+    /// The decoded image.
+    pub image: RasterImage,
+    /// Left edge.
+    pub x: f64,
+    /// Top edge.
+    pub y: f64,
+    /// Width.
+    pub width: f64,
+    /// Height.
+    pub height: f64,
+}
+
+impl VectorGraphic {
+    /// The filled paths, in painting order, without the images.
+    pub fn paths(&self) -> impl Iterator<Item = &VectorPath> {
+        self.parts.iter().filter_map(|part| match part {
+            VectorPart::Path(path) => Some(path),
+            VectorPart::Image(_) => None,
+        })
+    }
+
+    /// The embedded images, in painting order.
+    pub fn images(&self) -> impl Iterator<Item = &VectorImage> {
+        self.parts.iter().filter_map(|part| match part {
+            VectorPart::Image(image) => Some(image),
+            VectorPart::Path(_) => None,
+        })
+    }
 }
 
 /// One filled path.
@@ -109,7 +166,7 @@ const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 /// rejected by name.
 const ALLOWED_ELEMENTS: &[&str] = &[
     "svg", "g", "defs", "symbol", "use", "path", "rect", "circle", "ellipse", "line", "polyline",
-    "polygon", "title", "desc", "metadata", "style", "switch",
+    "polygon", "title", "desc", "metadata", "style", "switch", "image",
 ];
 
 /// Presentation attributes that would need a feature outside the subset.
@@ -126,19 +183,25 @@ impl VectorGraphic {
         let text = std::str::from_utf8(bytes).map_err(|_| SvgError::Parse {
             message: "not UTF-8 text (compressed .svgz is not supported)".into(),
         })?;
+        let text = blank_plain_doctype(text);
         let options = roxmltree::ParsingOptions {
             allow_dtd: false,
             ..roxmltree::ParsingOptions::default()
         };
-        let document = roxmltree::Document::parse_with_options(text, options).map_err(|error| {
-            SvgError::Parse {
-                message: error.to_string(),
-            }
-        })?;
+        let document =
+            roxmltree::Document::parse_with_options(&text, options).map_err(|error| {
+                SvgError::Parse {
+                    message: error.to_string(),
+                }
+            })?;
         check_elements(&document)?;
         let resolvers = usvg::Resolvers {
             image_href: usvg::ImageHrefResolver {
-                resolve_data: Box::new(|_, _, _, _| None),
+                // Only PNG; `check_elements` refused every other `href`
+                // of an `image`, so nothing is dropped silently here.
+                resolve_data: Box::new(|mime, data, _, _| {
+                    (mime == "image/png").then(|| usvg::ImageKind::PNG(Arc::clone(&data)))
+                }),
                 resolve_string: Box::new(|_, _, _| None),
             },
         };
@@ -156,12 +219,45 @@ impl VectorGraphic {
         let mut graphic = Self {
             width,
             height,
-            paths: Vec::new(),
+            parts: Vec::new(),
         };
-        let mut segments = 0;
-        convert_group(tree.root(), &mut graphic, &mut segments)?;
+        let mut budget = Budget::default();
+        convert_group(tree.root(), &mut graphic, &mut budget)?;
         Ok(graphic)
     }
+}
+
+/// Replaces a `<!DOCTYPE …>` without an internal subset (no `[`) by
+/// spaces, keeping byte offsets for error messages. Such a line only names
+/// the public SVG 1.1 DTD and declares nothing; one with declarations is
+/// left in place and refused by the parser.
+fn blank_plain_doctype(text: &str) -> std::borrow::Cow<'_, str> {
+    let Some(start) = text.find("<!DOCTYPE") else {
+        return text.into();
+    };
+    // Only before the root element.
+    if text[..start].contains("<svg") {
+        return text.into();
+    }
+    let Some(length) = text[start..].find('>') else {
+        return text.into();
+    };
+    let doctype = &text[start..=start + length];
+    if doctype.contains('[') {
+        return text.into();
+    }
+    let mut blanked = String::with_capacity(text.len());
+    blanked.push_str(&text[..start]);
+    blanked.extend(std::iter::repeat_n(' ', doctype.len()));
+    blanked.push_str(&text[start + doctype.len()..]);
+    blanked.into()
+}
+
+/// What a conversion has used so far.
+#[derive(Default)]
+struct Budget {
+    segments: usize,
+    images: usize,
 }
 
 /// The subset check on the XML: element names and attributes that usvg
@@ -191,10 +287,23 @@ fn check_elements(document: &roxmltree::Document<'_>) -> Result<(), SvgError> {
                     feature: format!("attribute `{local}` on `{name}`"),
                 });
             }
-            if local == "href" && !attribute.value().trim_start().starts_with('#') {
-                return Err(SvgError::Unsupported {
-                    feature: format!("reference to another file in `{name}`"),
-                });
+            let value = attribute.value().trim_start();
+            if local == "href" && !value.starts_with('#') {
+                if name == "image" {
+                    if !value.starts_with("data:image/png;base64,") {
+                        return Err(SvgError::Unsupported {
+                            feature: if value.starts_with("data:") {
+                                "embedded image other than PNG".into()
+                            } else {
+                                "linked image (embed it as PNG)".into()
+                            },
+                        });
+                    }
+                } else {
+                    return Err(SvgError::Unsupported {
+                        feature: format!("reference to another file in `{name}`"),
+                    });
+                }
             }
             if local == "style" {
                 for rejected in REJECTED_ATTRIBUTES {
@@ -218,7 +327,7 @@ fn check_elements(document: &roxmltree::Document<'_>) -> Result<(), SvgError> {
 fn convert_group(
     group: &usvg::Group,
     graphic: &mut VectorGraphic,
-    segments: &mut usize,
+    budget: &mut Budget,
 ) -> Result<(), SvgError> {
     if group.opacity().get() < 1.0 {
         return Err(unsupported(format!(
@@ -240,12 +349,71 @@ fn convert_group(
     }
     for node in group.children() {
         match node {
-            usvg::Node::Group(child) => convert_group(child, graphic, segments)?,
-            usvg::Node::Path(path) => convert_path(path, graphic, segments)?,
-            usvg::Node::Image(_) => return Err(unsupported("image".into())),
+            usvg::Node::Group(child) => convert_group(child, graphic, budget)?,
+            usvg::Node::Path(path) => convert_path(path, graphic, &mut budget.segments)?,
+            usvg::Node::Image(image) => convert_image(image, graphic, budget)?,
             usvg::Node::Text(_) => return Err(unsupported("text".into())),
         }
     }
+    Ok(())
+}
+
+fn convert_image(
+    image: &usvg::Image,
+    graphic: &mut VectorGraphic,
+    budget: &mut Budget,
+) -> Result<(), SvgError> {
+    if !image.is_visible() {
+        return Ok(());
+    }
+    let usvg::ImageKind::PNG(data) = image.kind() else {
+        return Err(unsupported("embedded image other than PNG".into()));
+    };
+    budget.images += 1;
+    if budget.images > MAX_EMBEDDED_IMAGES {
+        return Err(SvgError::TooLarge {
+            what: format!("more than {MAX_EMBEDDED_IMAGES} embedded images"),
+        });
+    }
+    let t = image.abs_transform();
+    let (sx, ky, kx, sy) = (
+        f64::from(t.sx),
+        f64::from(t.ky),
+        f64::from(t.kx),
+        f64::from(t.sy),
+    );
+    let scale = sx.abs().max(sy.abs());
+    if sx <= 0.0
+        || sy <= 0.0
+        || ky.abs() > UPRIGHT_TOLERANCE * scale
+        || kx.abs() > UPRIGHT_TOLERANCE * scale
+    {
+        return Err(unsupported(
+            "rotated, skewed or mirrored embedded image".into(),
+        ));
+    }
+    let decoded = RasterImage::from_png(data).map_err(|error| SvgError::Parse {
+        message: format!("embedded PNG: {error}"),
+    })?;
+    let size = image.size();
+    let (w, h) = (f64::from(size.width()), f64::from(size.height()));
+    if w <= 0.0 || h <= 0.0 {
+        return Ok(());
+    }
+    // The upright part of the transform; the lean below the tolerance is
+    // dropped, the centre stays where it was.
+    let centre = (
+        sx * w / 2.0 + kx * h / 2.0 + f64::from(t.tx),
+        ky * w / 2.0 + sy * h / 2.0 + f64::from(t.ty),
+    );
+    let (width, height) = (sx * w, sy * h);
+    graphic.parts.push(VectorPart::Image(VectorImage {
+        image: decoded,
+        x: centre.0 - width / 2.0,
+        y: centre.1 - height / 2.0,
+        width,
+        height,
+    }));
     Ok(())
 }
 
@@ -373,11 +541,11 @@ fn push(
         });
     }
     if !segments.is_empty() {
-        graphic.paths.push(VectorPath {
+        graphic.parts.push(VectorPart::Path(VectorPath {
             segments,
             color,
             even_odd,
-        });
+        }));
     }
     Ok(())
 }
@@ -403,14 +571,14 @@ mod tests {
         // from the view box into it, so only the proportions matter.
         assert!((graphic.width - 37.795).abs() < 1e-3);
         assert!((graphic.height - 18.898).abs() < 1e-3);
-        assert_eq!(graphic.paths.len(), 2);
-        assert_eq!(graphic.paths[0].color, [255, 0, 0]);
-        let VectorSegment::MoveTo(x, y) = graphic.paths[0].segments[0] else {
+        assert_eq!(graphic.paths().count(), 2);
+        assert_eq!(graphic.paths().next().unwrap().color, [255, 0, 0]);
+        let VectorSegment::MoveTo(x, y) = graphic.paths().next().unwrap().segments[0] else {
             panic!("a path starts with a move");
         };
         let scale = graphic.width / 20.0;
         assert!((x - 3.0 * scale).abs() < 1e-3 && (y - 2.0 * scale).abs() < 1e-3);
-        assert!(graphic.paths[1].even_odd);
+        assert!(graphic.paths().nth(1).unwrap().even_odd);
     }
 
     #[test]
@@ -420,10 +588,10 @@ mod tests {
                 .as_bytes(),
         )
         .unwrap();
-        assert_eq!(graphic.paths.len(), 1);
-        assert_eq!(graphic.paths[0].color, [0, 0, 255]);
-        assert!(!graphic.paths[0].even_odd);
-        assert!(graphic.paths[0].segments.len() > 4);
+        assert_eq!(graphic.paths().count(), 1);
+        assert_eq!(graphic.paths().next().unwrap().color, [0, 0, 255]);
+        assert!(!graphic.paths().next().unwrap().even_odd);
+        assert!(graphic.paths().next().unwrap().segments.len() > 4);
     }
 
     #[test]
@@ -432,7 +600,15 @@ mod tests {
             ("<text>Logo</text>", "element `text`"),
             (
                 r#"<image href="logo.png" width="1" height="1"/>"#,
-                "element `image`",
+                "linked image (embed it as PNG)",
+            ),
+            (
+                r#"<image href="data:image/jpeg;base64,AAAA" width="1" height="1"/>"#,
+                "embedded image other than PNG",
+            ),
+            (
+                format!(r#"<image href="data:image/png;base64,{PNG}" width="2" height="1" transform="rotate(30)"/>"#).as_str(),
+                "rotated, skewed or mirrored embedded image",
             ),
             (
                 r#"<filter id="f"/><rect width="1" height="1" filter="url(#f)"/>"#,
@@ -477,12 +653,53 @@ mod tests {
         ));
     }
 
+    /// A 2×1 PNG, half-transparent red.
+    const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8DQAMIADv0C/528KS0AAAAASUVORK5CYII=";
+
+    #[test]
+    fn embedded_pngs_are_drawn_upright_in_painting_order() {
+        let graphic = VectorGraphic::from_svg(
+            svg(&format!(
+                r##"<rect width="20" height="10" fill="#000"/><defs><image id="i" width="2px" height="1px" xlink:href="data:image/png;base64,{PNG}"/></defs><g transform="matrix(2,-0.0001,0.0001,2,0,0)"><use xlink:href="#i" x="3" y="1"/></g><rect width="1" height="1" fill="#fff"/>"##
+            ))
+            .replace("<svg ", r#"<svg xmlns:xlink="http://www.w3.org/1999/xlink" "#)
+            .as_bytes(),
+        )
+        .unwrap();
+        assert!(matches!(
+            graphic.parts.as_slice(),
+            [
+                VectorPart::Path(_),
+                VectorPart::Image(_),
+                VectorPart::Path(_)
+            ]
+        ));
+        let image = graphic.images().next().unwrap();
+        let scale = graphic.width / 20.0;
+        assert_eq!((image.image.width(), image.image.height()), (2, 1));
+        assert!((image.x - 6.0 * scale).abs() < 1e-2, "{}", image.x);
+        assert!((image.y - 2.0 * scale).abs() < 1e-2, "{}", image.y);
+        assert!((image.width - 4.0 * scale).abs() < 1e-3);
+        assert!((image.height - 2.0 * scale).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_plain_doctype_is_ignored() {
+        let graphic = VectorGraphic::from_svg(
+            br##"<?xml version="1.0"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#000"/></svg>"##,
+        )
+        .unwrap();
+        assert_eq!(graphic.paths().count(), 1);
+    }
+
     #[test]
     fn ignores_editor_metadata_in_other_namespaces() {
         let graphic = VectorGraphic::from_svg(
             br##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" viewBox="0 0 4 4"><sodipodi:namedview/><rect width="4" height="4" fill="#000"/></svg>"##,
         )
         .unwrap();
-        assert_eq!(graphic.paths.len(), 1);
+        assert_eq!(graphic.paths().count(), 1);
     }
 }

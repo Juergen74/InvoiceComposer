@@ -5,7 +5,7 @@ use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
-use super::schema::{self, AlignSpec, KindSpec, ThemeFile};
+use super::spec::{self as schema, AlignSpec, KindSpec, ThemeSpec as ThemeFile};
 use super::template::{
     Context, Field, PartyRole, Piece, Template, TemplateError, check_context, is_key_byte,
 };
@@ -23,6 +23,14 @@ use crate::text::{FontFace, FontSize};
 
 /// Largest length accepted anywhere, in millimetres.
 const MAX_MM: f64 = 10_000.0;
+
+/// Where the resolver reads the files a theme names.
+pub(super) trait FileSource {
+    /// An asset, by its path as written.
+    fn read(&self, written: &str) -> Result<Vec<u8>, ThemeError>;
+    /// A font file of `role`, by its path as written.
+    fn read_font(&self, role: &str, written: &str) -> Result<Vec<u8>, ThemeError>;
+}
 
 /// The files of a theme folder.
 pub(super) struct FolderFiles {
@@ -53,7 +61,7 @@ impl FolderFiles {
     }
 
     /// The file a relative path names, checked to stay inside the folder.
-    fn locate(&self, written: &str) -> Result<Option<PathBuf>, ThemeError> {
+    pub(super) fn locate(&self, written: &str) -> Result<Option<PathBuf>, ThemeError> {
         let relative = safe_relative(written)?;
         let path = self.root.join(relative);
         if !path.exists() {
@@ -71,6 +79,12 @@ impl FolderFiles {
         Ok(Some(canonical))
     }
 
+    pub(super) fn root(&self) -> &Path {
+        &self.root
+    }
+}
+
+impl FileSource for FolderFiles {
     fn read(&self, written: &str) -> Result<Vec<u8>, ThemeError> {
         match self.locate(written)? {
             Some(path) => read_limited(&path, written, MAX_FILE_BYTES),
@@ -84,22 +98,32 @@ impl FolderFiles {
         if let Some(path) = self.locate(written)? {
             return read_limited(&path, written, MAX_FILE_BYTES);
         }
-        if let Some(name) = Path::new(written).file_name() {
-            for folder in &self.font_dirs {
-                let candidate = folder.join(name);
-                if candidate.is_file() {
-                    return read_limited(&candidate, written, MAX_FILE_BYTES);
-                }
-            }
-        }
-        Err(ThemeError::MissingFont {
-            role: role.to_owned(),
-            path: written.to_owned(),
-        })
+        read_from_font_dirs(&self.font_dirs, role, written)
     }
 }
 
-fn read_limited(path: &Path, written: &str, limit: u64) -> Result<Vec<u8>, ThemeError> {
+/// A font file the theme does not contain, by its file name, from the
+/// first of `font_dirs` that has it.
+pub(super) fn read_from_font_dirs(
+    font_dirs: &[PathBuf],
+    role: &str,
+    written: &str,
+) -> Result<Vec<u8>, ThemeError> {
+    if let Some(name) = Path::new(written).file_name() {
+        for folder in font_dirs {
+            let candidate = folder.join(name);
+            if candidate.is_file() {
+                return read_limited(&candidate, written, MAX_FILE_BYTES);
+            }
+        }
+    }
+    Err(ThemeError::MissingFont {
+        role: role.to_owned(),
+        path: written.to_owned(),
+    })
+}
+
+pub(super) fn read_limited(path: &Path, written: &str, limit: u64) -> Result<Vec<u8>, ThemeError> {
     let io = |error: std::io::Error| ThemeError::Io {
         path: written.to_owned(),
         message: error.to_string(),
@@ -118,7 +142,7 @@ fn read_limited(path: &Path, written: &str, limit: u64) -> Result<Vec<u8>, Theme
 
 /// A path relative to the theme folder: only plain components, `/` as the
 /// separator, no `..`, no root, no drive.
-fn safe_relative(written: &str) -> Result<PathBuf, ThemeError> {
+pub(super) fn safe_relative(written: &str) -> Result<PathBuf, ThemeError> {
     let escape = || ThemeError::PathEscape {
         path: written.to_owned(),
     };
@@ -145,13 +169,12 @@ pub(super) fn check_json(json: &str) -> Result<(), ThemeError> {
     Resolver::new(&file, None)?.run(&file).map(|_| ())
 }
 
-/// Resolves a `theme.json` with its files.
-pub(super) fn resolve(json: &str, files: &FolderFiles) -> Result<Theme, ThemeError> {
-    let file = parse(json)?;
-    Resolver::new(&file, Some(files))?.run(&file)
+/// Resolves a theme with its files.
+pub(super) fn resolve(file: &ThemeFile, files: &dyn FileSource) -> Result<Theme, ThemeError> {
+    Resolver::new(file, Some(files))?.run(file)
 }
 
-fn parse(json: &str) -> Result<ThemeFile, ThemeError> {
+pub(super) fn parse(json: &str) -> Result<ThemeFile, ThemeError> {
     if json.len() > MAX_THEME_JSON_BYTES {
         return Err(ThemeError::Json {
             message: format!("larger than {MAX_THEME_JSON_BYTES} bytes"),
@@ -314,7 +337,7 @@ fn check_key(key: &str, location: &str, what: &str) -> Result<(), ThemeError> {
 }
 
 struct Resolver<'f> {
-    files: Option<&'f FolderFiles>,
+    files: Option<&'f dyn FileSource>,
     colors: BTreeMap<String, Color>,
     font_roles: BTreeMap<String, usize>,
     fonts: Vec<FontRole>,
@@ -328,7 +351,7 @@ struct Resolver<'f> {
 }
 
 impl<'f> Resolver<'f> {
-    fn new(file: &ThemeFile, files: Option<&'f FolderFiles>) -> Result<Self, ThemeError> {
+    fn new(file: &ThemeFile, files: Option<&'f dyn FileSource>) -> Result<Self, ThemeError> {
         let mut resolver = Self {
             files,
             colors: BTreeMap::new(),
@@ -480,7 +503,7 @@ impl<'f> Resolver<'f> {
             None => Asset::Vector(VectorGraphic {
                 width: 1.0,
                 height: 1.0,
-                paths: Vec::new(),
+                parts: Vec::new(),
             }),
             Some(files) => {
                 let bytes = files.read(written)?;

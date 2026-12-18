@@ -111,4 +111,5 @@ pinned exactly (`=0.38.x`) in `apps/composer-studio` and upgraded on
 purpose; egui/eframe and every other GUI dependency stay inside that crate
 (the library crates never depend on them; M7 adds that rule to layer-check).
 
-M7 creates `apps/composer-studio` with eframe; the spike is then deleted.
+M7 creates `apps/composer-studio` with eframe; the spike is then deleted
+(done in M7, `M7_THEME_DESIGNER.md`).

@@ -61,6 +61,12 @@ jobs:
           INVOICECOMPOSER_RASTER_REPORT: "1"
       - name: Layer check
         run: cargo +${{ matrix.toolchain }} run -p layer-check --locked
+      # M7 acceptance: every edit in the designer is visible within 0.5 s
+      # (apply + check the theme, lay out, draw the page). Timing needs an
+      # optimised build; the window itself is not opened.
+      - name: Designer edit latency (release)
+        if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
+        run: cargo +${{ matrix.toolchain }} test --release -p composer-studio --test latency --locked -- --nocapture
 
   deny:
     name: cargo-deny

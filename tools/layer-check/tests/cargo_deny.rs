@@ -34,9 +34,14 @@ fn main() -> ExitCode {
     }
 
     // Stand-ins for crates.io packages, so that the test needs no network.
-    // `widgets` is an innocent-looking crate that pulls in a GUI crate.
+    // `widgets` is an innocent-looking crate that pulls in a GUI crate;
+    // `eframe` is the GUI framework the designer application may use.
     let stubs = Path::new(env!("CARGO_TARGET_TMPDIR")).join("deny_stubs");
-    for (name, dependencies) in [("egui", ""), ("widgets", "egui = { path = \"../egui\" }")] {
+    for (name, dependencies) in [
+        ("egui", ""),
+        ("widgets", "egui = { path = \"../egui\" }"),
+        ("eframe", "egui = { path = \"../egui\" }"),
+    ] {
         fixture::write(
             &stubs.join(name).join("Cargo.toml"),
             &format!(
@@ -80,6 +85,30 @@ fn main() -> ExitCode {
                 "widgets = { path = \"../../deny_stubs/widgets\" }",
             )],
             Some("egui"),
+        ),
+        (
+            "deny_gui_in_the_application",
+            &[(
+                "composer-studio",
+                "eframe = { path = \"../../deny_stubs/eframe\" }",
+            )],
+            None,
+        ),
+        (
+            "deny_gui_framework_in_a_library",
+            &[(
+                "composer-raster",
+                "eframe = { path = \"../../deny_stubs/eframe\" }",
+            )],
+            Some("eframe"),
+        ),
+        (
+            "deny_application_bypassing_the_facade",
+            &[(
+                "composer-studio",
+                "composer-core = { path = \"../composer-core\" }",
+            )],
+            Some("composer-core"),
         ),
     ];
     let mut failed = false;
