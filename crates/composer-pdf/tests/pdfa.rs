@@ -265,3 +265,36 @@ fn strictpdf_rejects_broken_copies() {
         );
     }
 }
+
+/// Tracked limitation L1: one glyph for space and no-break space. The
+/// first text seen goes into `ToUnicode`; the other uses are wrapped in
+/// `/ActualText` spans, so extraction returns each character as set.
+#[test]
+fn no_break_spaces_survive_extraction_through_actual_text() {
+    let face = source_sans();
+    assert_eq!(
+        face.glyph_for_char(' '),
+        face.glyph_for_char('\u{a0}'),
+        "the fixture needs a font that shares the glyph"
+    );
+    let document = common::nbsp();
+    let bytes = write(&document, &PdfOptions::default());
+    assert_compliant("nbsp", &bytes);
+    let runs = extract_runs(&bytes);
+    assert_eq!(runs, expected_runs(&document));
+    assert!(runs[0].contains("1.234,56\u{a0}€"), "{runs:?}");
+    assert!(runs[0].contains("26 12 0007"), "{runs:?}");
+    // The first use (a space) goes into `ToUnicode`; each no-break space
+    // gets a span.
+    let objects = objects(&bytes);
+    let spans: usize = objects
+        .values()
+        .map(|object| {
+            let data = object.data();
+            String::from_utf8_lossy(&data)
+                .matches("/ActualText")
+                .count()
+        })
+        .sum();
+    assert_eq!(spans, 4, "one span per no-break space");
+}

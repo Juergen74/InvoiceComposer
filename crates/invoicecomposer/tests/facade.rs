@@ -10,10 +10,10 @@ use invoicecomposer::display::{LaidOutDocument, Page, Size};
 use invoicecomposer::model::limits;
 use invoicecomposer::{
     Address, ComposeError, CurrencyCode, CustomField, Date, Decimal, DocumentError, DocumentKind,
-    InvoiceDocument, InvoiceInfo, LanguageTag, NotImplemented, Party, PdfError, PdfOptions,
-    Position, RasterError, RenderOptions, RichText, TaxCategory, Theme, ThemeError, Totals,
-    VatLine, document_to_json, hit_test, parse_document, render_page, render_page_with, tolerance,
-    validate_document, write_pdf,
+    InvoiceDocument, InvoiceInfo, LanguageTag, Party, PdfError, PdfOptions, Position, RasterError,
+    RenderOptions, RichText, TaxCategory, Theme, ThemeError, Totals, VatLine, document_to_json,
+    hit_test, parse_document, render_page, render_page_with, tolerance, validate_document,
+    write_pdf,
 };
 
 fn dec(text: &str) -> Decimal {
@@ -193,11 +193,11 @@ fn to_json_refuses_an_invalid_document() {
 }
 
 #[test]
-fn later_milestones_return_typed_errors_instead_of_panicking() {
-    assert_eq!(
-        Theme::load(Path::new("themes/Classic")).unwrap_err(),
-        ThemeError::NotImplemented(NotImplemented::new("theme loading", "M5"))
-    );
+fn errors_are_typed_instead_of_panicking() {
+    assert!(matches!(
+        Theme::load(Path::new("no/such/theme")).unwrap_err(),
+        ThemeError::Io { .. }
+    ));
 
     let laid_out = LaidOutDocument::new(vec![Page::new(Size::A4)]);
     // PDF writing is available since M3.
@@ -227,4 +227,32 @@ fn later_milestones_return_typed_errors_instead_of_panicking() {
     let error: ComposeError = PdfError::NoPages.into();
     assert_eq!(error.to_string(), "PDF: the document has no pages");
     assert!(std::error::Error::source(&error).is_some());
+}
+
+#[path = "../../../testdata/themes/layart.rs"]
+mod layart;
+
+#[test]
+fn compose_pdf_goes_from_document_and_theme_to_pdf() {
+    let options = invoicecomposer::ThemeOptions::new().with_font_dir(layart::stand_in_fonts());
+    let theme = Theme::load_with(&layart::layart_dir(), &options).unwrap();
+    assert_eq!(theme.name(), "LayArt");
+    assert!(theme.languages().any(|language| language == "de"));
+    let json = include_str!("../../../demo/domestic.json");
+    let document = invoicecomposer::parse_document(json).unwrap();
+    let pdf = invoicecomposer::compose_pdf(&document, &theme, &PdfOptions::default()).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.7"));
+    let (laid_out, warnings) = invoicecomposer::layout_with_warnings(&document, &theme).unwrap();
+    assert_eq!(laid_out.pages.len(), 1);
+    assert!(matches!(
+        warnings.as_slice(),
+        [invoicecomposer::LayoutWarning::Shrunk { element, .. }] if element == "return_line"
+    ));
+    // An invalid document is refused before layout.
+    let mut invalid = document.clone();
+    invalid.info.number = " ".into();
+    assert!(matches!(
+        invoicecomposer::layout(&invalid, &theme),
+        Err(invoicecomposer::ComposeError::Document(_))
+    ));
 }

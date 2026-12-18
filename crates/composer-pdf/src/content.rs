@@ -8,7 +8,7 @@ use composer_core::display::{
     Stroke,
 };
 use composer_core::text::FontSize;
-use pdf_writer::{Content, Finish, Name};
+use pdf_writer::{Content, Finish, Name, TextStr};
 
 use crate::PdfError;
 use crate::font::EmbeddedFont;
@@ -147,11 +147,22 @@ fn draw(
     Ok(())
 }
 
+/// The text of a glyph use when it differs from the font's `ToUnicode`
+/// text for that glyph.
+fn actual_text<'g>(font: &EmbeddedFont, glyph: &'g PositionedGlyph) -> Option<&'g str> {
+    (glyph.text != font.unicode_text(glyph.glyph)).then_some(glyph.text.as_str())
+}
+
 /// Shows the glyphs of a run with `TJ`. The font program advances each glyph
 /// by its `hmtx` width; the difference to the position the layout chose
 /// (kerning, offsets) is written as a `TJ` adjustment, and vertical offsets
 /// as text rise (`Ts`). Positions are computed from integer font units, so
 /// rounding never accumulates along the line.
+///
+/// A glyph whose text differs from what `ToUnicode` maps it to (one glyph
+/// for two characters, e.g. space and no-break space) is shown on its own,
+/// inside `/Span <</ActualText (…)>> BDC … EMC`, so text extraction returns
+/// the text of this use (tracked limitation L1).
 fn show_glyphs(
     content: &mut Content,
     font: &EmbeddedFont,
@@ -172,9 +183,25 @@ fn show_glyphs(
             content.set_rise(quantise(f64::from(segment_rise), size_pt / upem));
             rise = segment_rise;
         }
+        // A glyph with its own text forms a segment of one glyph.
+        let actual = actual_text(font, &glyphs[index]);
+        if let Some(text) = actual {
+            content
+                .begin_marked_content_with_properties(Name(b"Span"))
+                .properties()
+                .actual_text(TextStr(text));
+        }
         let mut shown = content.show_positioned();
         let mut items = shown.items();
-        while let Some(glyph) = glyphs.get(index).filter(|g| g.y_offset == segment_rise) {
+        let first = index;
+        while let Some(glyph) = glyphs.get(index).filter(|g| {
+            g.y_offset == segment_rise
+                && if actual.is_some() {
+                    index == first
+                } else {
+                    actual_text(font, g).is_none()
+                }
+        }) {
             let cid = font.cid(glyph.glyph).ok_or_else(|| PdfError::Font {
                 font: font.resource.clone(),
                 message: format!("glyph {} was not prepared", glyph.glyph.index()),
@@ -192,6 +219,9 @@ fn show_glyphs(
         }
         items.finish();
         shown.finish();
+        if actual.is_some() {
+            content.end_marked_content();
+        }
     }
     if rise != 0 {
         content.set_rise(0.0);

@@ -17,6 +17,9 @@
 #[path = "../../../testdata/display/fixtures.rs"]
 mod display_fixtures;
 
+#[path = "../../../testdata/themes/layart.rs"]
+mod layart;
+
 use std::path::PathBuf;
 
 use composer_raster::RgbaImage;
@@ -170,6 +173,25 @@ fn preview_matches_the_pdf_for_every_fixture() {
         "preview and PDF differ beyond {PDF_VS_PREVIEW:?}:\n{}",
         failures.join("\n")
     );
+}
+
+/// M5: a real invoice page laid out with the LayArt theme (vector
+/// artwork, a raster shadow, rules, a filled totals block and text in two
+/// faces) looks the same in the preview and the PDF.
+#[test]
+fn preview_matches_the_pdf_for_layart_invoices() {
+    let theme = layart::layart();
+    for name in ["domestic", "international"] {
+        let document = invoicecomposer::layout(&layart::demo(name), &theme).unwrap();
+        let pdf = pdf_pages(&document);
+        let preview = preview_pages(&document);
+        let page = format!("layart-{name}");
+        let comparison = compare_page(&page, &pdf[0], &preview[0]);
+        assert!(
+            comparison.within(PDF_VS_PREVIEW),
+            "{page}: {comparison} beyond {PDF_VS_PREVIEW:?}"
+        );
+    }
 }
 
 /// The comparison is not blind: a preview that drew a different page than

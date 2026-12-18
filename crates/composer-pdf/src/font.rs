@@ -11,7 +11,11 @@
 //! The `W` array holds the advance widths of the font program (`hmtx`), which
 //! PDF/A requires; kerning and other shaping adjustments are written as
 //! positioning in the text itself. `ToUnicode` maps each CID to the text of
-//! the cluster it begins, so copied text matches the input.
+//! the cluster it begins, so copied text matches the input. `ToUnicode` holds
+//! one text per glyph; where a font draws two characters with one glyph
+//! (space and no-break space in many fonts), the first text seen goes into
+//! `ToUnicode` and the content stream wraps the other uses in an
+//! `/ActualText` span (tracked limitation L1, see `content.rs`).
 //!
 //! The embedding permission (OS/2 `fsType`) is checked again before a face is
 //! embedded. A face whose licence forbids subsetting (`fsType` bit 8) is
@@ -96,6 +100,11 @@ impl EmbeddedFont {
     /// The CID of a glyph this font was prepared for.
     pub(crate) fn cid(&self, glyph: GlyphId) -> Option<u16> {
         self.cids.get(&glyph).copied()
+    }
+
+    /// The text `ToUnicode` maps a glyph to ("" if none).
+    pub(crate) fn unicode_text(&self, glyph: GlyphId) -> &str {
+        self.usage.glyphs.get(&glyph).map_or("", String::as_str)
     }
 
     /// The font program advance of a glyph, in font units.

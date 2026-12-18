@@ -213,6 +213,8 @@ enum Token {
     Str(Vec<u8>),
     ArrayStart,
     ArrayEnd,
+    DictStart,
+    DictEnd,
     Operator(String),
 }
 
@@ -291,6 +293,14 @@ fn tokens(content: &[u8]) -> Vec<Token> {
                 }
                 out.push(Token::Str(bytes));
             }
+            b'<' if content.get(i + 1) == Some(&b'<') => {
+                out.push(Token::DictStart);
+                i += 2;
+            }
+            b'>' if content.get(i + 1) == Some(&b'>') => {
+                out.push(Token::DictEnd);
+                i += 2;
+            }
             b'<' => {
                 let end = i + content[i..].iter().position(|&b| b == b'>').unwrap();
                 let hex: Vec<u8> = content[i + 1..end]
@@ -328,6 +338,23 @@ fn tokens(content: &[u8]) -> Vec<Token> {
     out
 }
 
+/// A PDF text string: UTF-16BE with a byte order mark, else PDFDocEncoding
+/// (read as Latin-1, which agrees for the characters the tests use).
+pub fn text_string(bytes: &[u8]) -> String {
+    match bytes {
+        [0xFE, 0xFF, rest @ ..] => {
+            let units: Vec<u16> = rest
+                .chunks(2)
+                .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+                .collect();
+            String::from_utf16(&units).unwrap()
+        }
+        _ => bytes.iter().map(|&b| char::from(b)).collect(),
+    }
+}
+
+/// The text of each `BT … ET` block, with `/ActualText` of marked-content
+/// spans replacing the text of the glyphs inside them.
 fn text_of(content: &[u8], fonts: &BTreeMap<String, BTreeMap<u16, String>>) -> Vec<String> {
     let mut runs = Vec::new();
     let mut current = String::new();
@@ -335,6 +362,8 @@ fn text_of(content: &[u8], fonts: &BTreeMap<String, BTreeMap<u16, String>>) -> V
     let mut last_name = String::new();
     let mut array: Vec<Vec<u8>> = Vec::new();
     let mut in_array = false;
+    let mut pending_actual: Option<String> = None;
+    let mut actual: Option<String> = None;
     for token in tokens(content) {
         match token {
             Token::Name(name) => last_name = name,
@@ -344,10 +373,20 @@ fn text_of(content: &[u8], fonts: &BTreeMap<String, BTreeMap<u16, String>>) -> V
             }
             Token::ArrayEnd => in_array = false,
             Token::Str(bytes) if in_array => array.push(bytes),
+            Token::Str(bytes) if last_name == "ActualText" => {
+                pending_actual = Some(text_string(&bytes));
+            }
             Token::Operator(op) => match op.as_str() {
                 "BT" => current.clear(),
                 "ET" => runs.push(std::mem::take(&mut current)),
                 "Tf" => font = fonts.get(&last_name),
+                "BDC" => actual = pending_actual.take(),
+                "EMC" => {
+                    if let Some(text) = actual.take() {
+                        current.push_str(&text);
+                    }
+                }
+                "TJ" if actual.is_some() => {}
                 "TJ" => {
                     let map = font.expect("TJ without font");
                     for string in &array {

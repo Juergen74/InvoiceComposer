@@ -341,6 +341,37 @@ Acceptance:
 - Theme parser and SVG import fuzz targets run for a fixed time in CI without
   crashes.
 
+### M5 implementation notes
+
+Choices made while implementing M5; accepted in the M5 review (2026-12-18,
+`M5_LAYOUT_ENGINE.md` §8). The full
+record is `M5_LAYOUT_ENGINE.md`.
+
+- **Theme folder v1**: `theme.json` (schema `docs/theme.schema.json`),
+  fonts and PNG/SVG assets, validated once by `Theme::load`/`load_with`
+  with typed errors (unknown field with line and column, unknown binding,
+  path escape incl. links, missing font, SVG feature). Fonts the theme may
+  not ship are supplied through `ThemeOptions::with_font_dir`.
+- **Bindings**: a closed field catalogue (`issuer.*`, `recipient.*`,
+  `info.*`, `payment.*`, `totals.*`, `custom.*`; `position.*`, `vat.*`,
+  `adjustment.*` only in their rows), labels per language from the theme,
+  `{a|b}` alternatives.
+- **Layout**: all eleven element kinds plus anchors; text through the M2
+  pipeline only; overflow is an error (`min_size` may shrink a text element
+  first, with a warning); every supplied VAT row printed in order, with an
+  optional note (exemption reason); formatting never rounds.
+- **usvg 0.51** (no default features) in `composer-core::theme::svg` only;
+  SVG artwork becomes `Path` primitives.
+- **LayArt theme** (`themes/layart/`; "Classic" stays reserved for M6's
+  bundled theme): Jonny's LayArt invoice without the introductory text and
+  with the return line at 9 pt without the contact person, artwork
+  redrawn as SVG/PNG, positions from `layout.xml` (± 0.1 mm, tested), Rotis
+  supplied by the user and never committed; tests use Source Sans 3 under
+  the Rotis file names.
+- **L1 fixed** with `/ActualText` spans; **L2 visible** as a theme warning.
+- **Fuzzing**: `fuzz/` (cargo-fuzz, outside the workspace), `theme_json` and
+  `svg`, 60 s per target on every CI run, 5 minutes weekly.
+
 ## M6 — Pagination, Classic theme, demonstration data
 
 **Goal:** complete invoices of any length with a production-quality theme.
@@ -422,8 +453,8 @@ its milestone.
 
 | # | Limitation | Why it matters | Revisit |
 |---|---|---|---|
-| L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | Whenever text or exporter requirements grow (M5 formats and rich text at the latest): add a fixture with space/NBSP on one glyph, then fix, e.g. one CID per (glyph, text) pair for TrueType and `/ActualText` spans for CFF. |
-| L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | M5 (PNG assets in themes): at least make the assumption visible to theme authors (theme validation reports a PNG with a non-sRGB profile); later, convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
+| L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | **Fixed in M5**: other uses of a shared glyph are wrapped in `/ActualText` spans; fixture `nbsp` and the LayArt PDFs prove extraction (`M5_LAYOUT_ENGINE.md` §6). |
+| L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | **Visible since M5**: loading a theme reports `ThemeWarning::ColorProfileIgnored` for such a PNG. Still open: convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
 | L3 | **Preview size is limited per side only.** `MAX_SIDE_PX` (16 384 px) caps width and height, but both near the cap still allocate about 1 GiB of RGBA. | An accidental zoom or render request in the designer could exhaust memory. | Before the interactive designer (M7): add an explicit total-pixel or memory budget to `render_page`. |
 
 ## Candidate later milestones (not planned)

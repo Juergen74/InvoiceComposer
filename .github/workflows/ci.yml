@@ -78,3 +78,41 @@ jobs:
         run: cargo test -p layer-check --test cargo_deny --locked
         env:
           INVOICECOMPOSER_REQUIRE_CARGO_DENY: "1"
+
+  # M5: the theme parser and the SVG importer read files InvoiceComposer did
+  # not write. Each fuzz target runs for a fixed time, seeded with the
+  # LayArt theme: one minute on pushes and pull requests, five on the
+  # weekly run (nightly toolchain and libFuzzer; the fuzz crate is outside
+  # the workspace).
+  fuzz:
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: theme_json
+            seeds: themes/layart/theme.json
+          - target: svg
+            seeds: themes/layart/assets/*.svg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Seed corpus
+        run: |
+          mkdir -p fuzz/corpus/${{ matrix.target }}
+          cp ${{ matrix.seeds }} fuzz/corpus/${{ matrix.target }}/
+      - name: Fuzz
+        # The prebuilt cargo-fuzz is a musl binary and would default to
+        # its own target; fuzz on the runner's (glibc) target instead.
+        run: cargo fuzz run --target x86_64-unknown-linux-gnu ${{ matrix.target }} -- -max_total_time=${{ github.event_name == 'schedule' && 300 || 60 }} -rss_limit_mb=2048 -timeout=10
+      - name: Keep the crashing input
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/

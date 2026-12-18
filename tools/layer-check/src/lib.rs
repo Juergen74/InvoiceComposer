@@ -48,9 +48,10 @@ pub struct Rule {
     pub dev_external: &'static [&'static str],
 }
 
-/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M4
+/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M5
 /// (external crates: serde and serde_json; skrifa and harfrust for fonts
-/// and shaping and png for images, in `composer-core` only; pdf-writer,
+/// and shaping, png for images and usvg for the SVG assets of themes, in
+/// `composer-core` only; pdf-writer,
 /// subsetter and miniz_oxide in `composer-pdf` only; tiny-skia in
 /// `composer-raster` only). Development only: png for the preview's golden
 /// images, hayro for the PDF-vs-preview comparison in the facade's tests.
@@ -59,7 +60,7 @@ pub const RULES: &[Rule] = &[
         name: "composer-core",
         kind: Kind::Library,
         workspace: &[],
-        external: &["serde", "serde_json", "skrifa", "harfrust", "png"],
+        external: &["serde", "serde_json", "skrifa", "harfrust", "png", "usvg"],
         dev_external: &[],
     },
     Rule {

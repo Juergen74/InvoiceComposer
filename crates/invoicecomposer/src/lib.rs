@@ -5,7 +5,7 @@
 //! This crate is the **only stable API**; the `composer-*` crates behind it
 //! carry no stability promise.
 //!
-//! # Status (milestone M4)
+//! # Status (milestone M5)
 //!
 //! Available now:
 //! - the versioned integration model ([`model::v1`], re-exported at the crate
@@ -24,8 +24,14 @@
 //!   the glyphs and primitives the PDF writer writes; it never lays out or
 //!   shapes text itself. Within the pixel tolerance of guarantee G3
 //!   ([`tolerance::G3`]) on every platform;
-//! - the final signatures of [`layout`] and [`compose_pdf`], which return a
-//!   typed "not implemented" error until M5. Nothing panics.
+//! - themes ([`Theme::load`], [`Theme::load_with`]): a folder with
+//!   `theme.json` (format v1, `docs/theme.schema.json`), font files, PNG
+//!   and SVG assets, validated when loaded ([`ThemeError`],
+//!   [`ThemeWarning`]);
+//! - [`layout`] / [`layout_with_warnings`]: a document and a theme as one
+//!   laid-out page, and [`compose_pdf`] from document to PDF in one call.
+//!   The layout formats the supplied values and never calculates or rounds.
+//!   Nothing panics.
 //!
 //! # Calculation contract
 //!
@@ -72,8 +78,7 @@ pub mod text {
     };
 }
 
-pub use composer_core::NotImplemented;
-pub use composer_core::layout::LayoutError;
+pub use composer_core::layout::{LayoutError, LayoutWarning};
 pub use composer_core::model::v1::{
     Address, Adjustment, BankAccount, Contacts, CustomField, DocumentKind, FooterEntry,
     InvoiceDocument, InvoiceInfo, Party, Payment, Position, RenderStatus, RichText, ServiceDate,
@@ -83,7 +88,12 @@ pub use composer_core::model::{
     CountryCode, CurrencyCode, Date, Decimal, DocumentError, LanguageTag, OtherTaxCode,
     TaxCategory, ValueError, ValueKind,
 };
-pub use composer_core::theme::{Theme, ThemeError};
+pub use composer_core::theme::{Theme, ThemeError, ThemeOptions, ThemeWarning};
+
+/// Vector artwork of themes: the SVG subset a theme may use, as paths.
+pub mod vector {
+    pub use composer_core::theme::{SvgError, VectorGraphic, VectorPath, VectorSegment};
+}
 pub use composer_pdf::{
     AfRelationship, AssociatedFile, FacturXDocumentType, PdfError, PdfOptions, Timestamp,
     XmpExtension,
@@ -116,14 +126,24 @@ pub fn validate_document(document: &InvoiceDocument) -> Result<(), DocumentError
     composer_core::model::v1::validate(document)
 }
 
-/// Validates the document and lays it out with the theme. Layout arrives in M5.
+/// Validates the document and lays it out with the theme (one page).
+/// Warnings are dropped; see [`layout_with_warnings`].
 pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError> {
-    validate_document(document)?;
-    Ok(composer_core::layout::layout(document, theme)?)
+    Ok(layout_with_warnings(document, theme)?.0)
 }
 
-/// Validates, lays out and writes a PDF/A-3b in memory. Layout arrives in M5;
-/// until then this returns the layout's "not implemented" error.
+/// Like [`layout`], and also returns what was laid out with a warning
+/// (a word broken between characters), in painting order.
+pub fn layout_with_warnings(
+    document: &InvoiceDocument,
+    theme: &Theme,
+) -> Result<(LaidOutDocument, Vec<LayoutWarning>), ComposeError> {
+    validate_document(document)?;
+    let laid_out = composer_core::layout::layout(document, theme)?;
+    Ok((laid_out.document, laid_out.warnings))
+}
+
+/// Validates, lays out and writes a PDF/A-3b in memory.
 pub fn compose_pdf(
     document: &InvoiceDocument,
     theme: &Theme,

@@ -53,6 +53,12 @@ deny = [
     # for the PDF-vs-preview comparison in the facade's tests (dev
     # dependency; tools/layer-check permits it as such only).
     { name = "tiny-skia", wrappers = ["composer-raster"] },
+    # M5: SVG theme assets, parsed in composer-core only (module `theme`).
+    # usvg brings roxmltree and tiny-skia-path (BSD-3-Clause), which
+    # tiny-skia shares.
+    { name = "usvg", wrappers = ["composer-core"] },
+    { name = "roxmltree", wrappers = ["usvg"] },
+    { name = "tiny-skia-path", wrappers = ["usvg", "tiny-skia"] },
     { name = "hayro", wrappers = ["invoicecomposer"] },
     # StrictPDF validates the PDFs in composer-pdf's tests (dev dependency).
     { name = "strictpdf", wrappers = ["composer-pdf"] },

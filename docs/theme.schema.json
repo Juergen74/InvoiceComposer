@@ -1,0 +1,1201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Juergen74/InvoiceComposer/docs/theme.schema.json",
+  "title": "InvoiceComposer theme, format version 1",
+  "description": "theme.json of a theme folder. Unknown fields are errors. Lengths are millimetres from the top-left corner of the page; line widths are points. Checks this schema cannot express (references between sections, bindings, files, page bounds) are made when the theme is loaded (docs/M5_LAYOUT_ENGINE.md).",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "invoicecomposer-theme"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "description": "Stable identifier, e.g. a UUID (1–128 characters)",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name (1–128 characters)",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional description"
+    },
+    "page": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "enum": [
+            "A4"
+          ]
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "fonts": {
+      "type": "object",
+      "description": "Font roles: name → files (paths inside the theme folder, or found by file name in a font folder the application passes). Static fonts only; .ttc and variable fonts are rejected; the embedding permission is checked.",
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "regular": {
+            "$ref": "#/$defs/path"
+          },
+          "bold": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "required": [
+          "regular",
+          "bold"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "colors": {
+      "type": "object",
+      "description": "Named colours for use in styles and elements",
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/hex"
+      }
+    },
+    "text_styles": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "font": {
+            "type": "string",
+            "description": "Font role"
+          },
+          "size": {
+            "type": "number",
+            "description": "Size in points (1–500, at most 3 decimals)",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "bold": {
+            "type": "boolean",
+            "default": false,
+            "description": "Set everything in the role's bold face"
+          },
+          "color": {
+            "$ref": "#/$defs/color"
+          },
+          "line_height": {
+            "type": "number",
+            "description": "Baseline to baseline; default 1.2 × size (mm, at most 3 decimals)"
+          },
+          "baseline": {
+            "type": "number",
+            "description": "Top of a text box to the first baseline, in em (0–2). Default: the regular face's ascender. 0.8 matches InvoiceTool.",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "font",
+          "size"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "labels": {
+      "type": "object",
+      "description": "Language (BCP 47, e.g. de, en) → label key → template. Every language has the same keys; labels may use document fields but no other labels.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "#/$defs/key"
+        },
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "formats": {
+      "type": "object",
+      "description": "Language → formats; the same languages as labels. Formatting never rounds: a value with more fraction digits than max_fraction_digits is a layout error.",
+      "additionalProperties": {
+        "$ref": "#/$defs/formats"
+      }
+    },
+    "elements": {
+      "type": "array",
+      "description": "Painted in this order. Exactly one positions_table and one totals.",
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "format_version",
+    "id",
+    "name",
+    "page",
+    "fonts",
+    "text_styles",
+    "labels",
+    "formats",
+    "elements"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,64}$",
+      "description": "Element id, unique in the theme"
+    },
+    "path": {
+      "type": "string",
+      "description": "Relative path inside the theme folder: no absolute paths, no `..`, no links leading out",
+      "pattern": "^[^/\\\\]"
+    },
+    "hex": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "color": {
+      "type": "string",
+      "description": "#RRGGBB or the name of a colour in `colors`"
+    },
+    "align": {
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ],
+      "default": "left"
+    },
+    "anchor": {
+      "type": "object",
+      "description": "Moves the element down to `gap` below the bottom of an earlier element if that is lower than its own y",
+      "properties": {
+        "below": {
+          "type": "string",
+          "description": "Id of an earlier element"
+        },
+        "gap": {
+          "type": "number",
+          "description": "Distance (mm, at most 3 decimals)"
+        }
+      },
+      "required": [
+        "below"
+      ],
+      "additionalProperties": false
+    },
+    "number_format": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "boolean",
+          "default": false
+        },
+        "min_fraction_digits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9,
+          "default": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "formats": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string",
+          "description": "Date pattern with DD, D, MM, M, YYYY, YY"
+        },
+        "decimal_separator": {
+          "type": "string"
+        },
+        "group_separator": {
+          "type": "string",
+          "default": ""
+        },
+        "amount": {
+          "type": "object",
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "description": "Must contain {number}; may contain {symbol} (from `currencies`, else the ISO code) and {code}"
+            },
+            "group": {
+              "type": "boolean",
+              "default": false
+            },
+            "min_fraction_digits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9,
+              "default": 0
+            },
+            "max_fraction_digits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9,
+              "description": "More digits in a supplied amount are an error, never rounded"
+            }
+          },
+          "required": [
+            "pattern"
+          ],
+          "additionalProperties": false
+        },
+        "quantity": {
+          "$ref": "#/$defs/number_format"
+        },
+        "rate": {
+          "$ref": "#/$defs/number_format"
+        },
+        "currencies": {
+          "type": "object",
+          "description": "ISO 4217 code → symbol",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "units": {
+          "type": "object",
+          "description": "Unit as supplied (matched in lower case) → printed unit; other units are printed as supplied",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "period": {
+          "type": "string",
+          "description": "Service period pattern with {start} and {end}"
+        }
+      },
+      "required": [
+        "date",
+        "decimal_separator",
+        "amount"
+      ],
+      "additionalProperties": false
+    },
+    "block": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+        },
+        "style": {
+          "type": "string",
+          "description": "Text style; default the column's"
+        },
+        "gap_before": {
+          "type": "number",
+          "description": "Space above this block (mm, at most 3 decimals)"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "entry": {
+      "type": "object",
+      "description": "Either label + value (label column with a shared tab stop) or text",
+      "properties": {
+        "label": {
+          "type": "string",
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+        },
+        "value": {
+          "type": "string",
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+        },
+        "style": {
+          "type": "string",
+          "description": "Text style; default the element's"
+        },
+        "wrap": {
+          "type": "boolean",
+          "default": false,
+          "description": "Wrap within the column instead of widening it"
+        }
+      },
+      "additionalProperties": false
+    },
+    "element": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Text from a template (lines separated by \\n) or from parts joined by a separator; parts whose fields are all empty are left out",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "text"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Text style"
+            },
+            "align": {
+              "$ref": "#/$defs/align"
+            },
+            "text": {
+              "type": "string",
+              "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+            },
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+              }
+            },
+            "separator": {
+              "type": "string",
+              "default": " "
+            },
+            "min_size": {
+              "type": "number",
+              "description": "Smallest size in points the text may shrink to (in 0.25 pt steps) so it fits; a warning names the size used"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The document title (document.title)",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "heading"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Text style"
+            },
+            "align": {
+              "$ref": "#/$defs/align"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A party's postal address: name, contact person, lines, locality, country",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "address"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Text style"
+            },
+            "source": {
+              "enum": [
+                "issuer",
+                "recipient"
+              ]
+            },
+            "align": {
+              "$ref": "#/$defs/align"
+            },
+            "blank_line_before_locality": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Label/value rows with a shared tab stop; rows with empty values are left out",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "fields"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Value style"
+            },
+            "label_style": {
+              "type": "string",
+              "description": "Label style; default the value style"
+            },
+            "gap": {
+              "type": "number",
+              "description": "Label to value (mm, at most 3 decimals)"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                  }
+                },
+                "required": [
+                  "label",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style",
+            "rows"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A rich text of the document (bold runs, paragraphs)",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "rich_text"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Text style"
+            },
+            "source": {
+              "enum": [
+                "introduction",
+                "closing",
+                "additional"
+              ]
+            },
+            "align": {
+              "$ref": "#/$defs/align"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style",
+            "source"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A PNG (RGB/RGBA/grey, 8 bit) or an SVG of the supported subset",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "image"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "asset": {
+              "$ref": "#/$defs/path"
+            },
+            "fit": {
+              "enum": [
+                "contain",
+                "fill"
+              ],
+              "default": "contain"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "asset"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A rectangle",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "rect"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "fill": {
+              "$ref": "#/$defs/color"
+            },
+            "stroke": {
+              "$ref": "#/$defs/color"
+            },
+            "stroke_width_pt": {
+              "type": "number",
+              "description": "Outline width in points"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A line from (x, y) to (x + w, y + h); w or h is usually 0",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "line"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "width_pt": {
+              "type": "number",
+              "description": "Width in points"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "color",
+            "width_pt"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Blocks of entries side by side (e.g. a footer): at fixed x, or at natural width spread with equal gaps",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "columns"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Text style"
+            },
+            "distribute": {
+              "enum": [
+                "fixed",
+                "spread"
+              ],
+              "default": "fixed"
+            },
+            "label_gap": {
+              "type": "number",
+              "description": "Label to value (mm, at most 3 decimals)"
+            },
+            "empty_entries": {
+              "enum": [
+                "collapse",
+                "keep_space"
+              ],
+              "default": "collapse"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "description": "Left edge relative to the element (fixed) (mm, at most 3 decimals)"
+                  },
+                  "w": {
+                    "type": "number",
+                    "description": "Width (fixed) (mm, at most 3 decimals)"
+                  },
+                  "y_offset": {
+                    "type": "number",
+                    "description": "Shift down (mm, at most 3 decimals)"
+                  },
+                  "min_width_text": {
+                    "type": "string",
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                  },
+                  "entries": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/entry"
+                    }
+                  }
+                },
+                "required": [
+                  "entries"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style",
+            "columns"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The positions, one row each; the first block of every column shares the first baseline, later blocks hang below",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "positions_table"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Main text style"
+            },
+            "row_min_height": {
+              "type": "number",
+              "description": "Minimum row height (mm, at most 3 decimals)"
+            },
+            "row_gap": {
+              "type": "number",
+              "description": "Space between rows (mm, at most 3 decimals)"
+            },
+            "header": {
+              "type": "object",
+              "properties": {
+                "style": {
+                  "type": "string",
+                  "description": "Text style"
+                },
+                "height": {
+                  "type": "number",
+                  "description": "Height (mm, at most 3 decimals)"
+                },
+                "cells": {
+                  "type": "object",
+                  "description": "Column id → template",
+                  "additionalProperties": {
+                    "type": "string",
+                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                  }
+                }
+              },
+              "required": [
+                "style",
+                "height",
+                "cells"
+              ],
+              "additionalProperties": false
+            },
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/key"
+                  },
+                  "x": {
+                    "type": "number",
+                    "description": "Left edge relative to the table (mm, at most 3 decimals)"
+                  },
+                  "w": {
+                    "type": "number",
+                    "description": "Width (mm, at most 3 decimals)"
+                  },
+                  "padding_left": {
+                    "type": "number",
+                    "description": "Inner padding (mm, at most 3 decimals)"
+                  },
+                  "padding_right": {
+                    "type": "number",
+                    "description": "Inner padding (mm, at most 3 decimals)"
+                  },
+                  "align": {
+                    "$ref": "#/$defs/align"
+                  },
+                  "style": {
+                    "type": "string",
+                    "description": "Text style of the column"
+                  },
+                  "cell": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/block"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "x",
+                  "w",
+                  "cell"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style",
+            "columns"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "The totals block: rows as supplied, labels right-aligned at a shared tab stop, amounts right-aligned. Every VAT row supplied is printed, in order.",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "const": "totals"
+            },
+            "x": {
+              "type": "number",
+              "description": "Left edge from the page's left edge (mm, at most 3 decimals)"
+            },
+            "y": {
+              "type": "number",
+              "description": "Top edge from the page's top edge (mm, at most 3 decimals)"
+            },
+            "w": {
+              "type": "number",
+              "description": "Width (mm, at most 3 decimals)"
+            },
+            "h": {
+              "type": "number",
+              "description": "Height (mm, at most 3 decimals)"
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
+            "style": {
+              "type": "string",
+              "description": "Text style"
+            },
+            "styles": {
+              "type": "object",
+              "description": "Row → text style",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "background": {
+              "$ref": "#/$defs/color"
+            },
+            "padding": {
+              "type": "object",
+              "properties": {
+                "top": {
+                  "type": "number",
+                  "description": "Top (mm, at most 3 decimals)"
+                },
+                "right": {
+                  "type": "number",
+                  "description": "Right (mm, at most 3 decimals)"
+                },
+                "bottom": {
+                  "type": "number",
+                  "description": "Bottom (mm, at most 3 decimals)"
+                },
+                "left": {
+                  "type": "number",
+                  "description": "Left (mm, at most 3 decimals)"
+                }
+              },
+              "additionalProperties": false
+            },
+            "row_spacing": {
+              "type": "number",
+              "description": "Top of a row to the top of the next (mm, at most 3 decimals)"
+            },
+            "row_height": {
+              "type": "number",
+              "description": "Height of a row (for the separator and the bottom) (mm, at most 3 decimals)"
+            },
+            "separator": {
+              "type": "object",
+              "properties": {
+                "color": {
+                  "$ref": "#/$defs/color"
+                },
+                "width_pt": {
+                  "type": "number",
+                  "description": "Width in points"
+                },
+                "gap_before": {
+                  "type": "number",
+                  "description": "Space above (mm, at most 3 decimals)"
+                },
+                "gap_after": {
+                  "type": "number",
+                  "description": "Space below (mm, at most 3 decimals)"
+                }
+              },
+              "required": [
+                "color",
+                "width_pt"
+              ],
+              "additionalProperties": false
+            },
+            "rows": {
+              "type": "array",
+              "description": "Must contain net_total, vat and gross_total",
+              "items": {
+                "enum": [
+                  "net_total",
+                  "adjustments",
+                  "vat",
+                  "separator",
+                  "gross_total",
+                  "paid_amount",
+                  "amount_due"
+                ]
+              }
+            },
+            "labels": {
+              "type": "object",
+              "description": "Row → template; vat labels may use vat.*, adjustment labels adjustment.*",
+              "additionalProperties": {
+                "type": "string",
+                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+              }
+            },
+            "vat_note": {
+              "type": "object",
+              "description": "A line under each VAT row whose fields are not all empty, e.g. {vat.exemption_reason}",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3."
+                },
+                "style": {
+                  "type": "string",
+                  "description": "Text style"
+                },
+                "gap_before": {
+                  "type": "number",
+                  "description": "Space above (mm, at most 3 decimals)"
+                }
+              },
+              "required": [
+                "text",
+                "style"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "x",
+            "y",
+            "w",
+            "h",
+            "style",
+            "row_spacing",
+            "row_height",
+            "rows",
+            "labels"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

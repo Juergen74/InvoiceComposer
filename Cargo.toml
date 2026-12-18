@@ -7,6 +7,8 @@ members = [
     "crates/invoicecomposer",
     "tools/layer-check",
 ]
+# Fuzz targets: nightly and libFuzzer only, never part of the product.
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
@@ -32,6 +34,9 @@ serde_json = "1"
 skrifa = { version = "0.50", default-features = false, features = ["std"] }
 harfrust = { version = "0.16", default-features = false, features = ["std"] }
 png = "0.18"
+# M5: SVG assets of themes, in composer-core only (module `theme::svg`),
+# without text, fonts or file access (docs/TECHNOLOGY_ASSESSMENT.md section 6).
+usvg = { version = "0.51", default-features = false }
 # M3: PDF writing in composer-pdf only (docs/M3_PDF_BACKEND_DECISION.md).
 # miniz_oxide: the version flate2 (under png and StrictPDF) uses.
 pdf-writer = "0.16"
