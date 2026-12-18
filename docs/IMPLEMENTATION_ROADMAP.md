@@ -1,7 +1,7 @@
 # InvoiceComposer — Implementation Roadmap
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
-**M1 implemented**, awaiting review (see "M1 implementation notes").
+**M1 accepted** (2026-12-18; see "M1 implementation notes").
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -116,8 +116,7 @@ Choices made while implementing M1, for review:
   drops zeros and never rounds.
 - **Decimal** syntax is `-?[0-9]+(\.[0-9]+)?` without superfluous leading
   zeros, at most 64 characters; the scale is kept exactly.
-- **Licence.** The workspace crates carry no licence field yet
-  (`deny.toml` ignores unpublished crates); StrictPDF and StrictInvoice use MIT.
+- **Licence.** MIT, as StrictPDF and StrictInvoice (decided in the M1 review).
 
 ## M2 — Fonts and text
 

@@ -4,6 +4,7 @@ description = "Turns invoice data and a theme into PDF/A-3b invoices and pixel p
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
