@@ -4,12 +4,16 @@ Composes invoices from structured data and a portable theme, and renders them
 to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
 layout. Its first client is InvoiceTool.
 
-**Status: milestone M2** — workspace, crate boundaries, public facade
+**Status: milestone M3** — workspace, crate boundaries, public facade
 skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
 validation, display-list data types, demo fixtures, CI and dependency checks
 (M1); fonts and text: font loading with the embedding-rights check, shaping,
-line breaking and glyph runs in the display list (M2). Nothing renders yet:
-layout, PDF and preview functions return a typed "not implemented" error
+line breaking and glyph runs in the display list (M2); the PDF/A-3b writer
+for the display list with subsetted CID fonts, PNG images with transparency,
+vector paths, sRGB output intent, Factur-X XMP and the XML attachment,
+byte-identical for identical input and validated by StrictPDF (M3, see
+[`docs/M3_PDF_BACKEND_DECISION.md`](docs/M3_PDF_BACKEND_DECISION.md)).
+Layout and preview functions still return a typed "not implemented" error
 naming their milestone. See
 [`docs/IMPLEMENTATION_ROADMAP.md`](docs/IMPLEMENTATION_ROADMAP.md).
 
@@ -18,8 +22,8 @@ naming their milestone. See
 | Path | Contents |
 |---|---|
 | `crates/invoicecomposer` | Public facade, the only stable API |
-| `crates/composer-core` | Integration model, fonts and text, display list; theme and layout from M5 |
-| `crates/composer-pdf` | Display list → PDF/A-3b (from M3) |
+| `crates/composer-core` | Integration model, fonts and text, PNG decoding, display list; theme and layout from M5 |
+| `crates/composer-pdf` | Display list → PDF/A-3b with the Factur-X attachment (pdf-writer) |
 | `crates/composer-raster` | Display list → RGBA pixels, hit testing (from M4) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
 | `demo/` | Demonstration invoices (JSON); `demo/invalid/` holds rejected inputs |

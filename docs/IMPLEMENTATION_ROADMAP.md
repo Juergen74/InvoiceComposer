@@ -2,6 +2,8 @@
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 **M1 accepted** (2026-12-18; see "M1 implementation notes").
+**M2 accepted** (2026-12-18). **M3 implemented, in review** (see "M3
+implementation notes" and `M3_PDF_BACKEND_DECISION.md`).
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -221,6 +223,49 @@ Acceptance:
   files, and Linux/Windows/macOS CI produce identical bytes.
 - Written decision record: pdf-writer kept or krilla adopted, with reasons.
 
+### M3 implementation notes
+
+Choices made while implementing M3, for review. The back-end decision and the
+evidence for each spike item are in `M3_PDF_BACKEND_DECISION.md`.
+
+- **Back end.** pdf-writer 0.16 kept; subsetter 0.2 (without its
+  variable-font feature, so no second skrifa) and miniz_oxide 0.9 in
+  `composer-pdf` only. The spike and exporter v1 are one piece of code: the
+  spike fixtures are the exporter's test suite.
+- **Display list.** New primitives `Path` (move/line/cubic/close, fill with
+  non-zero or even-odd rule, optional stroke; page coordinates, no
+  transform) and `Image` (an `ImageId` stretched into a rectangle; the layout
+  applies the fit mode). `LaidOutDocument` gained `images: ImageSet`, which
+  dumps as descriptors like the font set.
+- **PNG decoding** in `composer-core` (new module `image`, png 0.18, imports
+  no sibling module): every colour type and bit depth becomes 8-bit grey or
+  RGB plus an optional alpha channel; a fully opaque alpha is dropped; colour
+  profile chunks are ignored (sRGB). Limits: 16 384 px a side, 128 MiB decoded.
+- **Fonts.** Type0/Identity-H CID fonts, CIDs = subset glyph ids; `W` from
+  `hmtx`, kerning and offsets written as `TJ` adjustments and `Ts` rise
+  computed from integer font units, so nothing accumulates. `FontFace` gained
+  `descriptor_metrics()` (bbox, italic angle, weight, style) and
+  `check_embedding()`, which the writer calls before embedding each face
+  (export recheck of the embedding rights, decided in the M0 review).
+- **Metadata.** XMP written by hand from one template; Info always mirrors it
+  (`Producer`/`Creator` "InvoiceComposer", without a version, so output does
+  not change with releases that write the same objects). No dates are written
+  unless `PdfOptions::timestamp` is set. `Lang` and `DisplayDocTitle` from
+  the document metadata.
+- **Errors.** `PdfError` lost `NotImplemented` and gained `NoPages`,
+  `UnknownFont`, `UnknownImage`, `Font`, `InvalidPath`,
+  `UnsupportedPrimitive` and `InvalidAttachment` (bad file name or MIME type,
+  Factur-X metadata without the XML).
+- **Tests.** Fixtures per spike item plus a two-page and a combined
+  invoice-like page; StrictPDF on each; committed expected PDFs compared byte
+  for byte on all CI platforms (`INVOICECOMPOSER_BLESS=1` rewrites them); a
+  test-only reader checks `ToUnicode` text, the attachment and the font
+  objects. The Rotis test is local and ignored by default:
+  `INVOICECOMPOSER_ROTIS_DIR=… cargo test -p composer-pdf --test rotis -- --ignored`.
+- **StrictPDF** is a dev-dependency of `composer-pdf` at tag v1.0.0 (git).
+  `tools/layer-check` allows exactly that git source, only as a dev
+  dependency of `composer-pdf`; `deny.toml` allows the repository.
+
 ## M4 — Raster preview component
 
 **Goal:** draw the same display list to pixels; inspect it.
@@ -250,7 +295,8 @@ Scope:
   (`text`, `address`, `fields`, `heading`, `rich_text`, `image`, `rect`,
   `line`, `columns`, `positions_table`, `totals`).
 - SVG logo import through usvg with the controlled subset (§6 of the
-  technology assessment), PNG assets.
+  technology assessment), PNG assets; the sRGB assumption for PNGs is made
+  visible to theme authors (tracked limitation L2).
 - Layout of a single page: all elements, positions table, totals block,
   formatting of dates/amounts/quantities, overflow errors.
 
@@ -263,6 +309,8 @@ Acceptance:
 - No business arithmetic anywhere (enforced by `Decimal`); amounts printed
   exactly as provided.
 - End-to-end: JSON fixture + theme → PDF → StrictPDF `Compliant`.
+- Tracked limitation L1 reassessed against the formats M5 introduces
+  (no-break spaces in amounts and labels), with a fixture.
 - Theme parser and SVG import fuzz targets run for a fixed time in CI without
   crashes.
 
@@ -338,6 +386,16 @@ Acceptance: InvoiceTool builds without lopdf (if nothing else needs it) and
 pdfium-render; macOS bundle no longer contains `libpdfium.dylib`; all tests pass.
 
 ---
+
+## Tracked limitations
+
+Accepted simplifications that stay visible until they are resolved. Raised
+in the M3 review (2026-12-18); neither blocks M3.
+
+| # | Limitation | Why it matters | Revisit |
+|---|---|---|---|
+| L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | Whenever text or exporter requirements grow (M5 formats and rich text at the latest): add a fixture with space/NBSP on one glyph, then fix, e.g. one CID per (glyph, text) pair for TrueType and `/ActualText` spans for CFF. |
+| L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | M5 (PNG assets in themes): at least make the assumption visible to theme authors (theme validation reports a PNG with a non-sRGB profile); later, convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
 
 ## Candidate later milestones (not planned)
 

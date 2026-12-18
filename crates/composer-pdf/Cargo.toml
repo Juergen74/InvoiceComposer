@@ -1,6 +1,6 @@
 [package]
 name = "composer-pdf"
-description = "InvoiceComposer PDF/A-3b writer for the display list (implemented from M3). No stability promise; use the invoicecomposer facade."
+description = "InvoiceComposer PDF/A-3b writer for the display list (pdf-writer). No stability promise; use the invoicecomposer facade."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,13 @@ publish.workspace = true
 
 [dependencies]
 composer-core.workspace = true
+miniz_oxide.workspace = true
+pdf-writer.workspace = true
+subsetter.workspace = true
+
+[dev-dependencies]
+# PDF/A-3b validation of every generated file (docs/ARCHITECTURE.md section 8.4).
+strictpdf.workspace = true
 
 [lints]
 workspace = true

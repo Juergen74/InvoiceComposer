@@ -45,21 +45,22 @@ pub struct Rule {
     pub external: &'static [&'static str],
 }
 
-/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M2
+/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M3
 /// (external crates: serde and serde_json; skrifa and harfrust for fonts
-/// and shaping, in `composer-core` only).
+/// and shaping and png for images, in `composer-core` only; pdf-writer,
+/// subsetter and miniz_oxide in `composer-pdf` only).
 pub const RULES: &[Rule] = &[
     Rule {
         name: "composer-core",
         kind: Kind::Library,
         workspace: &[],
-        external: &["serde", "serde_json", "skrifa", "harfrust"],
+        external: &["serde", "serde_json", "skrifa", "harfrust", "png"],
     },
     Rule {
         name: "composer-pdf",
         kind: Kind::Library,
         workspace: &["composer-core"],
-        external: &[],
+        external: &["pdf-writer", "subsetter", "miniz_oxide"],
     },
     Rule {
         name: "composer-raster",
@@ -112,14 +113,30 @@ pub const GUI_CRATES: &[&str] = &[
 /// Inside `composer-core`: a module and the sibling modules it must not use.
 /// The direction is `model` ← `theme` ← `layout` → `display`; `text` (fonts,
 /// shaping, line breaking) lies below `theme`, `layout` and `display`, and
-/// `geometry` (the length unit) below everything.
+/// `geometry` (the length unit) below everything. `image` (PNG decoding)
+/// sits beside `text` and imports no sibling module.
 pub const MODULE_RULES: &[(&str, &[&str])] = &[
-    ("geometry", &["model", "text", "theme", "layout", "display"]),
-    ("model", &["text", "theme", "layout", "display"]),
-    ("text", &["model", "theme", "layout", "display"]),
+    (
+        "geometry",
+        &["model", "text", "image", "theme", "layout", "display"],
+    ),
+    ("model", &["text", "image", "theme", "layout", "display"]),
+    ("text", &["model", "image", "theme", "layout", "display"]),
+    ("image", &["model", "text", "theme", "layout", "display"]),
     ("theme", &["layout", "display"]),
     ("display", &["theme", "layout"]),
 ];
+
+/// The only dependencies that may come from somewhere other than crates.io:
+/// (member, crate, exact `cargo metadata` source). Development dependencies
+/// only, so no product code depends on them. StrictPDF validates every PDF
+/// the tests write (`docs/ARCHITECTURE.md` section 8.4); it is published as
+/// a git repository at a fixed tag, not on crates.io.
+pub const GIT_DEV_DEPENDENCIES: &[(&str, &str, &str)] = &[(
+    "composer-pdf",
+    "strictpdf",
+    "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0",
+)];
 
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
@@ -199,10 +216,19 @@ fn check_package(rule: &Rule, package: &Value, outcome: &mut Outcome) {
                 "{name}: library crate depends on GUI crate `{target}` ({kind}); only applications may"
             ));
         } else {
+            let source = dependency["source"].as_str();
+            let allowed_git = kind == "dev"
+                && GIT_DEV_DEPENDENCIES
+                    .iter()
+                    .any(|&(member, krate, allowed)| {
+                        member == name && krate == target && source == Some(allowed)
+                    });
             let permitted = if is_member {
                 rule.workspace.contains(&target)
+            } else if allowed_git {
+                true
             } else {
-                if dependency["source"].as_str() != Some(CRATES_IO) {
+                if source != Some(CRATES_IO) {
                     outcome.problems.push(format!(
                         "{name}: external {kind} dependency `{target}` does not come from crates.io"
                     ));

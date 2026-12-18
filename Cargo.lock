@@ -3,6 +3,12 @@
 version = 4
 
 [[package]]
+name = "adler2"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -29,10 +35,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfg-if"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
 name = "composer-core"
 version = "0.1.0"
 dependencies = [
  "harfrust",
+ "png",
  "serde",
  "serde_json",
  "skrifa",
@@ -43,6 +56,10 @@ name = "composer-pdf"
 version = "0.1.0"
 dependencies = [
  "composer-core",
+ "miniz_oxide 0.9.1",
+ "pdf-writer",
+ "strictpdf",
+ "subsetter",
 ]
 
 [[package]]
@@ -50,6 +67,35 @@ name = "composer-raster"
 version = "0.1.0"
 dependencies = [
  "composer-core",
+]
+
+[[package]]
+name = "crc32fast"
+version = "1.5.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
+name = "fdeflate"
+version = "0.3.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
+dependencies = [
+ "simd-adler32",
+]
+
+[[package]]
+name = "flate2"
+version = "1.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
+dependencies = [
+ "crc32fast",
+ "miniz_oxide 0.9.1",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -109,10 +155,55 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "miniz_oxide"
+version = "0.8.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
+name = "miniz_oxide"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c"
+dependencies = [
+ "adler2",
+ "simd-adler32",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "pdf-writer"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ebae694e2aa3805ba367e04697e9b41ebe8954ef86ae32b69534f4829899f3d"
+dependencies = [
+ "bitflags",
+ "itoa",
+ "memchr",
+ "ryu",
+]
+
+[[package]]
+name = "png"
+version = "0.18.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61"
+dependencies = [
+ "bitflags",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
+]
 
 [[package]]
 name = "proc-macro2"
@@ -145,6 +236,18 @@ dependencies = [
  "smallvec",
  "yoke",
 ]
+
+[[package]]
+name = "rustc-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af34bff64b5830c0d8e220b4e63492bc310b6abc7a97cd7dd4e28899b98ffbf"
+
+[[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "serde"
@@ -190,6 +293,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "simd-adler32"
+version = "0.3.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+
+[[package]]
 name = "skrifa"
 version = "0.50.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -213,6 +322,79 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "strictpdf"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+dependencies = [
+ "strictpdf-core",
+ "strictpdf-document",
+ "strictpdf-parser",
+ "strictpdf-pdfa",
+ "strictpdf-verification",
+]
+
+[[package]]
+name = "strictpdf-core"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+
+[[package]]
+name = "strictpdf-document"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+dependencies = [
+ "strictpdf-core",
+ "strictpdf-filters",
+ "strictpdf-parser",
+]
+
+[[package]]
+name = "strictpdf-filters"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+dependencies = [
+ "flate2",
+]
+
+[[package]]
+name = "strictpdf-parser"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+dependencies = [
+ "strictpdf-core",
+ "strictpdf-filters",
+]
+
+[[package]]
+name = "strictpdf-pdfa"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+dependencies = [
+ "strictpdf-core",
+ "strictpdf-verification",
+]
+
+[[package]]
+name = "strictpdf-verification"
+version = "1.0.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+dependencies = [
+ "strictpdf-core",
+ "strictpdf-document",
+ "strictpdf-filters",
+ "strictpdf-parser",
+]
+
+[[package]]
+name = "subsetter"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
+dependencies = [
+ "rustc-hash",
+]
 
 [[package]]
 name = "syn"
@@ -285,6 +467,12 @@ dependencies = [
  "syn",
  "synstructure",
 ]
+
+[[package]]
+name = "zlib-rs"
+version = "0.6.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 
 [[package]]
 name = "zmij"

@@ -36,8 +36,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 pub use font::{
-    Embedding, EmbeddingRestriction, FontError, FontFace, GlyphOutlines, OutlineFormat,
-    OutlineSink, VerticalMetrics,
+    DescriptorMetrics, Embedding, EmbeddingRestriction, FontError, FontFace, GlyphOutlines,
+    OutlineFormat, OutlineSink, VerticalMetrics,
 };
 pub use shape::{ShapedGlyph, check_direction};
 pub use wrap::{

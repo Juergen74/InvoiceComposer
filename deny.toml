@@ -37,6 +37,15 @@ deny = [
     { name = "harfrust", wrappers = ["composer-core"] },
     { name = "read-fonts", wrappers = ["skrifa", "harfrust"] },
 
+    # M3: PNG decoding in composer-core only (module `image`); PDF writing,
+    # font subsetting and compression in composer-pdf only.
+    { name = "png", wrappers = ["composer-core"] },
+    { name = "pdf-writer", wrappers = ["composer-pdf"] },
+    { name = "subsetter", wrappers = ["composer-pdf"] },
+    { name = "miniz_oxide", wrappers = ["composer-pdf", "png", "flate2"] },
+    # StrictPDF validates the PDFs in composer-pdf's tests (dev dependency).
+    { name = "strictpdf", wrappers = ["composer-pdf"] },
+
     # No GUI crate anywhere until the designer application (composer-studio,
     # M7) exists; it will then be the only wrapper allowed.
     { name = "eframe" },
@@ -58,3 +67,6 @@ deny = [
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# StrictPDF is published as a git repository at a fixed tag (dev dependency
+# of composer-pdf; tools/layer-check pins the tag).
+allow-git = ["https://github.com/Juergen74/StrictPDF"]
