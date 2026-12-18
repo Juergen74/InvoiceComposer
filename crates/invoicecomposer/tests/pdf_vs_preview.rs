@@ -106,8 +106,10 @@ fn compare_page(name: &str, pdf: &RgbaImage, preview: &RgbaImage) -> Comparison 
         std::fs::create_dir_all(&dir).unwrap();
         let diff: Vec<u8> = pdf
             .pixels
-            .chunks_exact(4)
-            .zip(preview.pixels.chunks_exact(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(preview.pixels.as_chunks::<4>().0.iter())
             .flat_map(|(a, b)| {
                 let d = a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max().unwrap();
                 [255 - d, 255 - d, 255 - d, 255]
@@ -124,7 +126,9 @@ fn compare_page(name: &str, pdf: &RgbaImage, preview: &RgbaImage) -> Comparison 
                     format!("P6 {} {} 255\n", image.width, image.height).into_bytes(),
                     image
                         .pixels
-                        .chunks_exact(4)
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
                         .flat_map(|p| [p[0], p[1], p[2]])
                         .collect(),
                 ]

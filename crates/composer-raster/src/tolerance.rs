@@ -118,8 +118,10 @@ pub fn compare(a: &RgbaImage, b: &RgbaImage, tolerance: Tolerance) -> Option<Com
             for y in top..bottom {
                 let row = (y * width + left) * 4..(y * width + right) * 4;
                 for (pa, pb) in a.pixels[row.clone()]
-                    .chunks_exact(4)
-                    .zip(b.pixels[row].chunks_exact(4))
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(b.pixels[row].as_chunks::<4>().0.iter())
                 {
                     for channel in 0..4 {
                         sum_a[channel] += u64::from(pa[channel]);

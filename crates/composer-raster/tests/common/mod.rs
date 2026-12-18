@@ -22,7 +22,7 @@ pub fn expected_dir() -> PathBuf {
 /// Encodes RGBA8 as PNG. The page is always opaque, so it is stored as RGB
 /// (smaller files); decoding adds alpha 255 back.
 pub fn encode_png(image: &RgbaImage) -> Vec<u8> {
-    let opaque = image.pixels.chunks_exact(4).all(|p| p[3] == 255);
+    let opaque = image.pixels.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
     let mut out = Vec::new();
     {
         let mut encoder = png::Encoder::new(&mut out, image.width, image.height);
@@ -32,7 +32,9 @@ pub fn encode_png(image: &RgbaImage) -> Vec<u8> {
             encoder.set_color(png::ColorType::Rgb);
             let rgb: Vec<u8> = image
                 .pixels
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .flat_map(|p| [p[0], p[1], p[2]])
                 .collect();
             let mut writer = encoder.write_header().unwrap();
@@ -57,7 +59,9 @@ pub fn decode_png(bytes: &[u8]) -> RgbaImage {
     let pixels = match info.color_type {
         png::ColorType::Rgba => buffer,
         png::ColorType::Rgb => buffer
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2], 255])
             .collect(),
         other => panic!("unexpected PNG colour type {other:?}"),
