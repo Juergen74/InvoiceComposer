@@ -285,6 +285,32 @@ Acceptance:
 - An A4 page with the demo invoice renders in < 50 ms at 150 dpi on a
   developer machine (debug-free release build).
 
+### M4 implementation notes
+
+Choices made while implementing M4, for review. The full record, with the
+calibration data, is `M4_RASTER_PREVIEW.md`.
+
+- **One display list, two consumers.** `composer-raster` draws the
+  `LaidOutDocument` that `composer-pdf` writes: glyph runs as the outlines of
+  their own faces at the positions the run states (M2 `GlyphOutlines`,
+  unhinted), rects/lines/paths with the PDF's default stroke rules, images
+  from the shared `ImageSet`. It never shapes, wraps or places anything.
+- **tiny-skia 0.12** (no `png-format`) in `composer-raster` only; png (golden
+  images) and hayro (PDF-vs-preview) are dev dependencies, which
+  `tools/layer-check` now distinguishes (`dev_external`).
+- **API.** `render_page`, `render_page_with(RenderOptions { px_per_mm,
+  overlays })`, `hit_test`, `page_size_px`, `tolerance::{G3, compare, check}`;
+  `RasterError` with typed variants instead of `NotImplemented`.
+- **G3 fixed** at ≤ 2/255 on ≥ 99.99 % of pixels, max 32/255; golden PNGs of
+  every fixture page at 72 and 150 dpi. PDF-vs-preview at 150 dpi on 4 × 4
+  pixel blocks: ≤ 16/255 on ≥ 99.9 %, max 64/255; both proven to catch a
+  moved line, a missing rule and a wrong colour.
+- **Fixtures** shared in `testdata/display/` (moved from `composer-pdf`), plus
+  an invoice page from `demo/many-positions.json` placed by hand until M5;
+  it renders in 13 ms at 150 dpi.
+- **Viewer**: the `render` example writes PNGs with optional overlays and
+  timing; no window toolkit before M7.
+
 ## M5 — Theme format and layout engine (single page)
 
 **Goal:** documents and themes produce real invoice pages.
