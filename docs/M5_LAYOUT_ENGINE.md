@@ -1,6 +1,6 @@
 # M5 — Theme Format and Layout Engine
 
-Date: 2026-12-18 · Status: **proposed**, for Jonny's review
+Date: 2026-12-18 · Status: **accepted** by Jonny on 2026-12-18, with the corrections of §8
 (`IMPLEMENTATION_ROADMAP.md` M5; `ARCHITECTURE.md` §4–§6; `INTEGRATION.md`;
 `TECHNOLOGY_ASSESSMENT.md` §6)
 
@@ -24,11 +24,11 @@ Jonny's five principles for M5, and where each is kept:
 
 | Principle | How |
 |---|---|
-| Theme-driven layout, no hard-coded invoice coordinates | Every position, size, style, label and format comes from `theme.json`. The engine knows element *kinds* (text, address, table, totals, …), never where an invoice puts them. The Classic theme's coordinates are in `themes/classic/theme.json` only. |
+| Theme-driven layout, no hard-coded invoice coordinates | Every position, size, style, label and format comes from `theme.json`. The engine knows element *kinds* (text, address, table, totals, …), never where an invoice puts them. The LayArt theme's coordinates are in `themes/layart/theme.json` only. |
 | The existing text measurement and shaping pipeline | Every piece of text goes through `text::wrap` (harfrust shaping, UAX #14 breaks, M2) and `layout::text::text_items`. No second measuring code; `natural_width` is `wrap` with an unbounded width. |
-| One `LaidOutDocument` for both backends | `layout()` returns `Layout { document, warnings }`; the facade's `compose_pdf`, `write_pdf` and `render_page` all take that document. A test compares the PDF (rasterised by hayro) with the preview for the Classic invoices. |
+| One `LaidOutDocument` for both backends | `layout()` returns `Layout { document, warnings }`; the facade's `compose_pdf`, `write_pdf` and `render_page` all take that document. A test compares the PDF (rasterised by hayro) with the preview for the LayArt invoices. |
 | No invoice calculations | The engine reads supplied strings (`Decimal` has no arithmetic) and only formats them: grouping, separators, padding with zeros up to `min_fraction_digits`. It never rounds: more digits than `max_fraction_digits` is a `LayoutError::Format`. Totals, VAT rows and adjustments are printed as supplied, in the supplied order. |
-| Classic recreated as the first realistic theme | `themes/classic/`: the LayArt letterhead of InvoiceTool's `invoice_template.pdf` redrawn as SVG/PNG assets, field positions from `resources/layout.xml`, de/en labels (§5). |
+| LayArt recreated as the first realistic theme | `themes/layart/`: the LayArt letterhead of InvoiceTool's `invoice_template.pdf` redrawn as SVG/PNG assets, field positions from `resources/layout.xml`, de/en labels (§5). |
 
 Out of scope (later milestones, not started): pagination and following
 pages (M6), the designer (M7), InvoiceTool integration (M8).
@@ -67,7 +67,7 @@ the footer: blocks at fixed x or at natural width spread with equal gaps),
 `positions_table`, `totals`. Exactly one `positions_table` and one `totals`.
 
 `anchor: {below, gap}` moves an element down to `gap` below the bottom of an
-earlier element when that is lower than its own `y` (Classic: the closing
+earlier element when that is lower than its own `y` (LayArt: the closing
 text follows the totals block, as InvoiceTool does).
 
 ### 2.2 Bindings and labels
@@ -118,7 +118,7 @@ path segments.
 **Fonts the user supplies.** A theme names its font files; the files ship
 with the theme only when their licence allows it (M0 decision). Otherwise
 the application passes folders in `ThemeOptions::with_font_dir`, searched by
-file name. Classic uses this for Rotis (§5).
+file name. LayArt uses this for Rotis (§5).
 
 **Warnings** (`Theme::warnings`) do not stop loading:
 `ColorProfileIgnored` (L2, §6).
@@ -149,7 +149,7 @@ PDF gets vector artwork and the preview draws the same paths.
 - **Units.** Everything is integer micrometres (`Length`), font sizes
   millipoints; conversions round once. The display list is identical for
   identical input (G2); a test lays out twice and compares, and golden dumps
-  (`crates/composer-core/tests/expected/classic-*.txt`, with a checksum of
+  (`crates/composer-core/tests/expected/layart-*.txt`, with a checksum of
   every path coordinate) are compared on all three CI platforms.
 - **Text in a frame.** Text is wrapped to the frame width; it needs
   `(lines − 1) × line_height + 1 em` of height. More is
@@ -197,9 +197,11 @@ SvgError}`. `NotImplemented` is gone: nothing is a placeholder any more.
 `cargo run -p invoicecomposer --example compose -- THEME DOC.json OUT.pdf
 [--font-dir DIR] [--preview OUT.ppm]` composes from the command line.
 
-## 5. The Classic theme
+## 5. The LayArt theme
 
-`themes/classic/` recreates InvoiceTool's current invoice:
+`themes/layart/` recreates Jonny's LayArt invoice as InvoiceTool renders it
+(named LayArt, not Classic: the bundled generic "Classic" of M6, with OFL
+fonts and a placeholder logo, keeps that name; the theme id is unchanged):
 
 - **Artwork** from `invoice_template.pdf`, redrawn as native assets:
   `logo.svg` (the LayArt word mark, brush strokes and square; the letters of
@@ -213,12 +215,12 @@ SvgError}`. `NotImplemented` is gone: nothing is a placeholder any more.
   marks, heading and column rules, footer rule) are `line` elements with
   the template's widths and colour.
 - **Positions** from `resources/layout.xml`, checked by
-  `crates/composer-core/tests/classic.rs` within 0.1 mm: element frames,
+  `crates/composer-core/tests/layart.rs` within 0.1 mm: element frames,
   baselines (0.8 em, as InvoiceTool sets them; the heading, number and date
   share the template's baseline at 111.2565 mm), table rows, totals rows,
   footer, rules.
 - **Fonts.** Rotis Semi Sans, as today. It is commercial, so its files are
-  not committed (`themes/classic/fonts/.gitignore`); the user supplies them
+  not committed (`themes/layart/fonts/.gitignore`); the user supplies them
   (`fonts/README.md`). Tests use Source Sans 3 (OFL) under the Rotis file
   names; with every baseline fixed, positions do not depend on the font.
   The real files are tested locally (`INVOICECOMPOSER_ROTIS_DIR`); both
@@ -226,17 +228,18 @@ SvgError}`. `NotImplemented` is gone: nothing is a placeholder any more.
 
 Differences from InvoiceTool's renderer, all deliberate:
 
-| InvoiceTool | Classic theme | Why |
+| InvoiceTool | LayArt theme | Why |
 |---|---|---|
 | Hides VAT rows with rate 0 | Prints every supplied row, with the exemption reason under it | The composer renders rows; grouping is InvoiceTool's decision (M0) |
 | Rounds unit prices to two decimals | Prints them as supplied (`á 0,118 €`) | No rounding in the composer; InvoiceTool's adapter rounds if it wants |
 | Groups the number as "26 12 0007" | Prints `info.number` as supplied | Formatting of the number belongs to the adapter (or a later format option) |
 | Overflowing text: a warning, then drawn anyway | `LayoutError::Overflow` with element and sizes | M0: overflow is an error |
-| Return line longer than 79 mm wraps into two lines (with a warning) | Shrinks to fit, down to 6 pt (`min_size`), with a warning | The window line must stay one line |
+| Return line: company · contact person · street · locality, wrapping into two lines when too long | Company · street · locality at 9 pt; only a longer line shrinks, to 8.5 pt at the least (`min_size`), with a warning | Jonny's decision (§8); the contact person stays in the footer |
+| Introductory text above the heading | None | Never part of LayArt invoices (§8) |
 | Row heights from a 0.9 em "visual height" | `(lines − 1) × line height + 1 em` | One rule for all text; 0.1 em more room for the last line |
 
-Demo results with Classic: `domestic` and `international` lay out on one
-page. `long-texts` (introduction), `many-positions` (table) and `mixed-tax`
+Demo results with LayArt: `domestic` and `international` lay out on one
+page. `long-texts` (closing text), `many-positions` (table) and `mixed-tax`
 (six VAT rows, totals) are too long for one page and fail with
 `Overflow` naming the element; pagination is M6.
 
@@ -248,7 +251,7 @@ draw U+0020 and U+00A0 with one glyph (Rotis has two). `composer-pdf` now writes
 first text seen into `ToUnicode` and wraps every other use of that glyph in
 `/Span <</ActualText (…)>> BDC … EMC` (one marked-content span per glyph;
 it works for CFF and TrueType alike, without extra CIDs). Fixture `nbsp`
-(`testdata/display/fixtures.rs`) and the Classic PDFs prove extraction of
+(`testdata/display/fixtures.rs`) and the LayArt PDFs prove extraction of
 both characters; StrictPDF reports `Compliant`; the earlier golden PDFs
 are byte-identical (no shared glyphs there).
 
@@ -267,26 +270,38 @@ status.
   Recorded in `Cargo.toml`, `tools/layer-check` and `deny.toml`.
 - **Fuzzing.** `fuzz/` (outside the workspace, cargo-fuzz): `theme_json`
   (`Theme::check_json`) and `svg` (`VectorGraphic::from_svg`), seeded with
-  the Classic theme. CI runs each for 60 s on pushes and pull requests and
+  the LayArt theme. CI runs each for 60 s on pushes and pull requests and
   for 5 minutes in the weekly run.
 - **Tests added.** Theme validation (`composer-core/tests/theme.rs`),
-  Classic positions, amounts, VAT rows, overflow, determinism and golden
-  dumps (`composer-core/tests/classic.rs`), end to end with Factur-X and
-  StrictPDF plus golden PDFs (`composer-pdf/tests/classic.rs`), PDF vs
-  preview for Classic (`invoicecomposer/tests/pdf_vs_preview.rs`), facade
+  LayArt positions, amounts, VAT rows, overflow, determinism and golden
+  dumps (`composer-core/tests/layart.rs`), end to end with Factur-X and
+  StrictPDF plus golden PDFs (`composer-pdf/tests/layart.rs`), PDF vs
+  preview for LayArt (`invoicecomposer/tests/pdf_vs_preview.rs`), facade
   `compose_pdf`, unit tests for templates, formats, SVG and resolution.
 
-## 8. Questions for the review
+## 8. Review decisions (Jonny, 2026-12-18)
 
-1. **Name of the theme.** The roadmap's M6 plans a bundled "Classic" with
-   OFL fonts and a placeholder logo. This theme is the LayArt invoice with
-   Rotis. Keep it as `classic` and name M6's bundled one differently, or
-   rename this one (e.g. `layart`)?
-2. **Return line.** The demo issuer's return line needs 6.25–6.5 pt to fit
-   79 mm. Shrinking (minimum 6 pt) or dropping the contact person from it?
-3. **Exemption reason under VAT rows** (`vat_note`): wanted in Classic, or
-   should the reason appear elsewhere (e.g. above the closing text)?
-4. **Overlapping frames from `layout.xml`.** The recipient frame (57.6 +
-   32 mm) reaches 2.6 mm into the introduction frame (87 mm); a six-line
-   address (the domestic demo) runs into the introduction, as it would in
-   InvoiceTool. Keep the positions exactly, or move the introduction down?
+Technical review approved; architecture unchanged. Decisions on the four
+questions, as implemented:
+
+1. **Name**: the theme is **LayArt** (`themes/layart/`, display name
+   "LayArt", same id). "Classic" is reserved for M6's bundled generic theme.
+2. **Return line**: without the contact person (who stays in the full
+   address and the footer), at the normal 9 pt. LayArt's own sender line
+   ("LayArt · Amselstr. 31 · 86956 Schongau") fits at 9 pt (tested); the
+   demo issuer's longer company name needs 8.5 pt, which `min_size` allows
+   as the only fallback, with a warning. The 6 pt minimum is gone.
+3. **Exemption reason**: stays directly under its VAT row (`vat_note`).
+4. **Introductory text**: removed from the theme entirely. It was never
+   part of LayArt invoices (it came from an intermediate InvoiceTool
+   version). This also removes the overlap of the recipient frame with the
+   introduction; the recipient frame and every other position stay exactly
+   as in `layout.xml`, with no anchor added.
+
+L1 (`/ActualText`) and L2 (warning) need no more work before M6. For M6,
+pagination extends this layout engine and display list; it does not add a
+second layout system: the table continues across pages, totals stay
+together where possible, closing text and payment information follow the
+totals, headers and footers come from the theme, every page is part of the
+same `LaidOutDocument`. First goal: the long-text, many-position and
+six-VAT-row demos.

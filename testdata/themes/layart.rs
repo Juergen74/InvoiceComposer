@@ -1,6 +1,6 @@
-//! The Classic theme for tests, with OFL stand-ins for Rotis.
+//! The LayArt theme for tests, with OFL stand-ins for Rotis.
 //!
-//! The Classic theme names Rotis Semi Sans, a commercial font that is never
+//! The LayArt theme names Rotis Semi Sans, a commercial font that is never
 //! committed. Tests copy Source Sans 3 (SIL OFL, committed in
 //! `crates/composer-core/tests/fonts/`) into a folder under the Rotis file
 //! names and pass it as a font folder. Every baseline of the theme is fixed
@@ -19,8 +19,8 @@ pub fn workspace_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-pub fn classic_dir() -> PathBuf {
-    workspace_dir().join("themes/classic")
+pub fn layart_dir() -> PathBuf {
+    workspace_dir().join("themes/layart")
 }
 
 /// A folder with Source Sans 3 under the Rotis file names.
@@ -30,7 +30,7 @@ pub fn stand_in_fonts() -> PathBuf {
 }
 
 fn make_stand_in_fonts() -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("classic-stand-in-fonts");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("layart-stand-in-fonts");
     std::fs::create_dir_all(&dir).unwrap();
     let fonts = workspace_dir().join("crates/composer-core/tests/fonts");
     for (from, to) in [
@@ -50,18 +50,18 @@ fn make_stand_in_fonts() -> PathBuf {
     dir
 }
 
-/// The Classic theme with the stand-in fonts.
-pub fn classic() -> Theme {
+/// The LayArt theme with the stand-in fonts.
+pub fn layart() -> Theme {
     let options = ThemeOptions::new().with_font_dir(stand_in_fonts());
-    Theme::load_with(&classic_dir(), &options).unwrap_or_else(|e| panic!("{e}"))
+    Theme::load_with(&layart_dir(), &options).unwrap_or_else(|e| panic!("{e}"))
 }
 
-/// The Classic theme with the real Rotis files, if `INVOICECOMPOSER_ROTIS_DIR`
+/// The LayArt theme with the real Rotis files, if `INVOICECOMPOSER_ROTIS_DIR`
 /// is set.
-pub fn classic_with_rotis() -> Option<Theme> {
+pub fn layart_with_rotis() -> Option<Theme> {
     let dir = std::env::var_os("INVOICECOMPOSER_ROTIS_DIR")?;
     let options = ThemeOptions::new().with_font_dir(PathBuf::from(dir));
-    Some(Theme::load_with(&classic_dir(), &options).unwrap_or_else(|e| panic!("{e}")))
+    Some(Theme::load_with(&layart_dir(), &options).unwrap_or_else(|e| panic!("{e}")))
 }
 
 /// A demo document from `demo/`.

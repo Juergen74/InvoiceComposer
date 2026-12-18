@@ -1,6 +1,6 @@
-# Fonts of the Classic theme
+# Fonts of the LayArt theme
 
-The Classic theme is set in **Rotis Semi Sans** (Regular and Bold), as
+The LayArt theme is set in **Rotis Semi Sans** (Regular and Bold), as
 InvoiceTool's invoice is. Rotis is a commercial font: its files are not part
 of this repository and must never be committed (`.gitignore` here ignores
 everything but this README).
@@ -26,7 +26,7 @@ written: Rotis Semi Sans Std has `fsType` 4 (preview and print), which allows
 embedding a subset in the PDF.
 
 The tests use Source Sans 3 (SIL OFL) under the Rotis file names in a
-temporary folder (`testdata/themes/classic.rs`); every baseline of the theme
+temporary folder (`testdata/themes/layart.rs`); every baseline of the theme
 is fixed at 0.8 em, so positions do not depend on the font. Local tests with
 the real files: `INVOICECOMPOSER_ROTIS_DIR=<folder> cargo test -p
-composer-pdf --test classic -- --ignored`.
+composer-pdf --test layart -- --ignored`.

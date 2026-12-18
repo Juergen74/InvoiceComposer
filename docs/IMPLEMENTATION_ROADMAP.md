@@ -343,7 +343,8 @@ Acceptance:
 
 ### M5 implementation notes
 
-Choices made while implementing M5, proposed for the M5 review; the full
+Choices made while implementing M5; accepted in the M5 review (2026-12-18,
+`M5_LAYOUT_ENGINE.md` §8). The full
 record is `M5_LAYOUT_ENGINE.md`.
 
 - **Theme folder v1**: `theme.json` (schema `docs/theme.schema.json`),
@@ -361,7 +362,9 @@ record is `M5_LAYOUT_ENGINE.md`.
   optional note (exemption reason); formatting never rounds.
 - **usvg 0.51** (no default features) in `composer-core::theme::svg` only;
   SVG artwork becomes `Path` primitives.
-- **Classic theme** (`themes/classic/`): InvoiceTool's LayArt invoice, artwork
+- **LayArt theme** (`themes/layart/`; "Classic" stays reserved for M6's
+  bundled theme): Jonny's LayArt invoice without the introductory text and
+  with the return line at 9 pt without the contact person, artwork
   redrawn as SVG/PNG, positions from `layout.xml` (± 0.1 mm, tested), Rotis
   supplied by the user and never committed; tests use Source Sans 3 under
   the Rotis file names.
@@ -450,7 +453,7 @@ its milestone.
 
 | # | Limitation | Why it matters | Revisit |
 |---|---|---|---|
-| L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | **Fixed in M5** (proposed): other uses of a shared glyph are wrapped in `/ActualText` spans; fixture `nbsp` and the Classic PDFs prove extraction (`M5_LAYOUT_ENGINE.md` §6). Remove from this table once accepted. |
+| L1 | **ToUnicode holds one text per glyph.** When two different texts are set with the same glyph (e.g. U+0020 space and U+00A0 no-break space sharing one glyph), the first text seen is extracted for both. The M3 fixtures prove correct extraction for their input only, not for every text sequence. | Invoices use no-break spaces (amounts, units, "Nr. 42"); copied or searched text could differ from the data. | **Fixed in M5**: other uses of a shared glyph are wrapped in `/ActualText` spans; fixture `nbsp` and the LayArt PDFs prove extraction (`M5_LAYOUT_ENGINE.md` §6). |
 | L2 | **PNG colour profiles are ignored.** `iCCP`, `gAMA`, `cHRM` are dropped and samples are taken as sRGB; the sRGB output intent does not convert pixels. | A logo authored in another colour space (e.g. Display P3, Adobe RGB, a gamma-tagged PNG) prints with shifted colours. | **Visible since M5**: loading a theme reports `ThemeWarning::ColorProfileIgnored` for such a PNG. Still open: convert supported profiles to sRGB at load or embed the profile as an `ICCBased` image colour space. |
 | L3 | **Preview size is limited per side only.** `MAX_SIDE_PX` (16 384 px) caps width and height, but both near the cap still allocate about 1 GiB of RGBA. | An accidental zoom or render request in the designer could exhaust memory. | Before the interactive designer (M7): add an explicit total-pixel or memory budget to `render_page`. |
 

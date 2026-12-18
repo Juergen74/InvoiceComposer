@@ -81,7 +81,7 @@ jobs:
 
   # M5: the theme parser and the SVG importer read files InvoiceComposer did
   # not write. Each fuzz target runs for a fixed time, seeded with the
-  # Classic theme: one minute on pushes and pull requests, five on the
+  # LayArt theme: one minute on pushes and pull requests, five on the
   # weekly run (nightly toolchain and libFuzzer; the fuzz crate is outside
   # the workspace).
   fuzz:
@@ -93,9 +93,9 @@ jobs:
       matrix:
         include:
           - target: theme_json
-            seeds: themes/classic/theme.json
+            seeds: themes/layart/theme.json
           - target: svg
-            seeds: themes/classic/assets/*.svg
+            seeds: themes/layart/assets/*.svg
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly

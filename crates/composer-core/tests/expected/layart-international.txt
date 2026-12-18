@@ -192,13 +192,11 @@ column_rule_quantity line 40.000,114.000 → 40.000,210.000 0.176
 column_rule_unit_price line 150.000,114.000 → 150.000,210.000 0.176
 column_rule_total line 168.000,114.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-return_line [issuer.name] text f1 6.25pt @24.488,48.264 "Musterfirma Design GmbH"
-return_line [issuer.name] text f1 6.25pt @48.594,48.264 " · "
-return_line [issuer.name] text f1 6.25pt @50.025,48.264 "Erika Mustermann"
-return_line [issuer.name] text f1 6.25pt @66.722,48.264 " · "
-return_line [issuer.name] text f1 6.25pt @68.153,48.264 "Hauptstraße 12"
-return_line [issuer.name] text f1 6.25pt @82.256,48.264 " · "
-return_line [issuer.name] text f1 6.25pt @83.687,48.264 "12345 Musterstadt"
+return_line [issuer.name] text f1 8.5pt @23.131,48.899 "Musterfirma Design GmbH"
+return_line [issuer.name] text f1 8.5pt @55.915,48.899 " · "
+return_line [issuer.name] text f1 8.5pt @57.861,48.899 "Hauptstraße 12"
+return_line [issuer.name] text f1 8.5pt @77.040,48.899 " · "
+return_line [issuer.name] text f1 8.5pt @78.986,48.899 "12345 Musterstadt"
 recipient [recipient.address] text f1 12pt @26.000,60.987 "Alpine Media GmbH"
 recipient [recipient.address] text f1 12pt @26.000,66.067 "Mariahilfer Straße 101"
 recipient [recipient.address] text f1 12pt @26.000,76.227 "1060 Wien"

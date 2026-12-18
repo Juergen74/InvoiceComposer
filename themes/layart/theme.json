@@ -2,8 +2,8 @@
   "format": "invoicecomposer-theme",
   "format_version": 1,
   "id": "2d5097b3-56c6-4f65-8bd5-c5570d1e05b6",
-  "name": "Classic",
-  "description": "InvoiceTool's current invoice: the LayArt letterhead of invoice_template.pdf redrawn as native assets, with the field positions of resources/layout.xml. Set in Rotis Semi Sans, which the user supplies.",
+  "name": "LayArt",
+  "description": "The LayArt invoice: the letterhead of InvoiceTool's invoice_template.pdf redrawn as native assets, with the field positions of resources/layout.xml (no introductory text, return line without contact person). Set in Rotis Semi Sans, which the user supplies.",
   "page": { "size": "A4" },
   "fonts": {
     "rotis": {
@@ -139,11 +139,10 @@
 
     {
       "id": "return_line", "kind": "text", "x": 23, "y": 46.5, "w": 79, "h": 4, "style": "return_line", "align": "center",
-      "parts": ["{issuer.name}", "{issuer.contact_person}", "{issuer.address.street_line}", "{issuer.address.locality_line}"],
-      "separator": " · ", "min_size": 6
+      "parts": ["{issuer.name}", "{issuer.address.street_line}", "{issuer.address.locality_line}"],
+      "separator": " · ", "min_size": 8.5
     },
     { "id": "recipient", "kind": "address", "x": 26, "y": 57.6, "w": 90, "h": 32, "style": "address", "source": "recipient", "blank_line_before_locality": true },
-    { "id": "introduction", "kind": "rich_text", "x": 20, "y": 87, "w": 150, "h": 14, "style": "introduction", "source": "introduction" },
     { "id": "heading", "kind": "heading", "x": 19.956, "y": 106.741, "w": 30, "h": 7, "style": "heading" },
     { "id": "invoice_number", "kind": "text", "x": 50, "y": 107.87, "w": 75, "h": 6, "style": "number", "text": "{label.number_prefix} {info.number}" },
     {

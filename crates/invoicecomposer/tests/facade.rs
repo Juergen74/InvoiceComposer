@@ -229,14 +229,14 @@ fn errors_are_typed_instead_of_panicking() {
     assert!(std::error::Error::source(&error).is_some());
 }
 
-#[path = "../../../testdata/themes/classic.rs"]
-mod classic;
+#[path = "../../../testdata/themes/layart.rs"]
+mod layart;
 
 #[test]
 fn compose_pdf_goes_from_document_and_theme_to_pdf() {
-    let options = invoicecomposer::ThemeOptions::new().with_font_dir(classic::stand_in_fonts());
-    let theme = Theme::load_with(&classic::classic_dir(), &options).unwrap();
-    assert_eq!(theme.name(), "Classic");
+    let options = invoicecomposer::ThemeOptions::new().with_font_dir(layart::stand_in_fonts());
+    let theme = Theme::load_with(&layart::layart_dir(), &options).unwrap();
+    assert_eq!(theme.name(), "LayArt");
     assert!(theme.languages().any(|language| language == "de"));
     let json = include_str!("../../../demo/domestic.json");
     let document = invoicecomposer::parse_document(json).unwrap();

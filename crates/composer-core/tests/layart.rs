@@ -1,31 +1,31 @@
-//! M5 acceptance for the Classic theme: InvoiceTool's invoice recreated as a
+//! M5 acceptance for the LayArt theme: InvoiceTool's invoice recreated as a
 //! theme. Field positions match InvoiceTool's `resources/layout.xml` within
 //! 0.1 mm, amounts and VAT rows are printed exactly as supplied, layout is
 //! deterministic (guarantee G2), and documents that do not fit one page
 //! fail with a typed error.
 //!
-//! The display-list dumps in `tests/expected/classic-*.txt` are compared on
+//! The display-list dumps in `tests/expected/layart-*.txt` are compared on
 //! every run. After an intended change, rewrite them with
-//! `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test classic` and
+//! `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test layart` and
 //! review the diff.
 
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-#[path = "../../../testdata/themes/classic.rs"]
-mod classic;
+#[path = "../../../testdata/themes/layart.rs"]
+mod layart;
 
 use std::fmt::Write as _;
 use std::path::Path;
 
-use classic::{classic, demo};
 use composer_core::display::{Item, LaidOutDocument, PathSegment, Primitive};
 use composer_core::geometry::Length;
 use composer_core::layout::{LayoutError, LayoutWarning, layout};
 use composer_core::model::Decimal;
 use composer_core::model::v1::{TaxCategory, VatLine};
+use layart::{demo, layart};
 
 fn lay_out(name: &str) -> LaidOutDocument {
-    layout(&demo(name), &classic())
+    layout(&demo(name), &layart())
         .unwrap_or_else(|e| panic!("{name}: {e}"))
         .document
 }
@@ -82,7 +82,6 @@ fn element_frames_match_invoice_tool_layout_xml() {
         ("recipient", 26.0, 57.6, 90.0, 32.0),
         ("invoice_number", 50.0, 107.87, 75.0, 6.0),
         ("invoice_date", 128.0, 107.87, 62.0, 6.0),
-        ("introduction", 20.0, 87.0, 150.0, 14.0),
         ("positions", 20.0, 117.0, 170.0, 94.0),
         ("signature", 20.0, 252.3, 65.0, 5.0),
     ] {
@@ -208,7 +207,7 @@ fn every_vat_row_is_printed_as_supplied_in_order() {
     exempt.exemption_reason = Some("Steuerfrei nach § 4 Nr. 21 UStG".into());
     document.totals.vat.push(exempt);
     document.totals.vat.swap(0, 2);
-    let laid_out = layout(&document, &classic()).unwrap().document;
+    let laid_out = layout(&document, &layart()).unwrap().document;
     let totals = texts(&laid_out, "totals");
     assert_eq!(
         &totals[2..9],
@@ -234,11 +233,11 @@ fn layout_is_deterministic() {
 #[test]
 fn documents_that_do_not_fit_one_page_fail_with_the_element_named() {
     for (name, element) in [
-        ("long-texts", "introduction"),
+        ("long-texts", "closing"),
         ("many-positions", "positions"),
         ("mixed-tax", "totals"),
     ] {
-        match layout(&demo(name), &classic()) {
+        match layout(&demo(name), &layart()) {
             Err(LayoutError::Overflow {
                 element: found,
                 required,
@@ -252,18 +251,67 @@ fn documents_that_do_not_fit_one_page_fail_with_the_element_named() {
     }
 }
 
+/// The return line: issuer, street and locality, without the contact
+/// person (who stays in the footer), at 9 pt. Only a sender line longer
+/// than the window may shrink, to 8.5 pt at the least.
 #[test]
-fn the_return_line_shrinks_within_its_minimum_size() {
-    let result = layout(&demo("domestic"), &classic()).unwrap();
+fn the_return_line_has_no_contact_person_and_keeps_its_size() {
+    let mut document = demo("domestic");
+    document.issuer.name = "LayArt".into();
+    document.issuer.address.lines = vec!["Amselstr. 31".into()];
+    document.issuer.address.postal_code = "86956".into();
+    document.issuer.address.city = "Schongau".into();
+    let result = layout(&document, &layart()).unwrap();
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    let runs = texts(&result.document, "return_line");
+    assert_eq!(runs.concat(), "LayArt · Amselstr. 31 · 86956 Schongau");
+    for item in items(&result.document, "return_line") {
+        if let Primitive::GlyphRun { size, .. } = &item.primitive {
+            assert_eq!(size.millipoints(), 9000);
+        }
+    }
+    // The demo issuer's longer name needs slightly less.
+    let result = layout(&demo("domestic"), &layart()).unwrap();
     assert!(
-        result.warnings.iter().any(|warning| matches!(
-            warning,
-            LayoutWarning::Shrunk { element, size }
-                if element == "return_line" && size.millipoints() >= 6000 && size.millipoints() < 9000
-        )),
+        matches!(
+            result.warnings.as_slice(),
+            [LayoutWarning::Shrunk { element, size }]
+                if element == "return_line" && size.millipoints() == 8500
+        ),
         "{:?}",
         result.warnings
     );
+    assert!(
+        !texts(&result.document, "return_line")
+            .concat()
+            .contains("Erika Mustermann")
+    );
+    assert!(
+        texts(&result.document, "footer")
+            .iter()
+            .any(|t| t == "Erika Mustermann")
+    );
+}
+
+/// LayArt invoices have no introductory text, even when the document
+/// supplies one.
+#[test]
+fn there_is_no_introductory_text() {
+    let document = demo("domestic");
+    assert!(document.texts.introduction.is_some());
+    let laid_out = lay_out("domestic");
+    assert!(items(&laid_out, "introduction").is_empty());
+    let all: Vec<String> = laid_out.pages[0]
+        .items
+        .iter()
+        .filter_map(|item| match &item.primitive {
+            Primitive::GlyphRun { glyphs, .. } => {
+                Some(glyphs.iter().map(|g| g.text.as_str()).collect())
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(!all.iter().any(|t| t.contains("Sehr geehrter")), "{all:?}");
 }
 
 #[test]
@@ -366,7 +414,7 @@ fn display_lists_match_the_expected_dumps() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
     for name in ["domestic", "international"] {
         let out = dump(&lay_out(name));
-        let path = dir.join(format!("classic-{name}.txt"));
+        let path = dir.join(format!("layart-{name}.txt"));
         if bless {
             std::fs::write(&path, &out).unwrap();
             continue;

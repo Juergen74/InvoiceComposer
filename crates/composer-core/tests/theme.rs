@@ -253,9 +253,9 @@ fn png_with_gamma() -> Vec<u8> {
 }
 
 #[test]
-fn the_classic_theme_json_is_valid() {
+fn the_layart_theme_json_is_valid() {
     let json = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/classic/theme.json"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/layart/theme.json"),
     )
     .unwrap();
     Theme::check_json(&json).unwrap();

@@ -1,11 +1,11 @@
-//! M5 acceptance, end to end: invoice JSON + the Classic theme → layout →
+//! M5 acceptance, end to end: invoice JSON + the LayArt theme → layout →
 //! PDF/A-3b with the Factur-X attachment, `Compliant` according to
 //! StrictPDF, text extractable (no-break spaces included), byte-identical
 //! across runs and platforms (guarantee G1).
 //!
-//! The Classic theme is set in Source Sans 3 here, standing in for Rotis
-//! (see `testdata/themes/classic.rs`). The expected files are rewritten with
-//! `INVOICECOMPOSER_BLESS=1 cargo test -p composer-pdf --test classic`;
+//! The LayArt theme is set in Source Sans 3 here, standing in for Rotis
+//! (see `testdata/themes/layart.rs`). The expected files are rewritten with
+//! `INVOICECOMPOSER_BLESS=1 cargo test -p composer-pdf --test layart`;
 //! `INVOICECOMPOSER_PDF_OUT=<dir>` also writes them there for a viewer.
 //! With `INVOICECOMPOSER_ROTIS_DIR` set, the ignored test checks the real
 //! Rotis files the same way (never committed).
@@ -14,8 +14,8 @@
 
 mod common;
 
-#[path = "../../../testdata/themes/classic.rs"]
-mod classic;
+#[path = "../../../testdata/themes/layart.rs"]
+mod layart;
 
 use std::path::Path;
 
@@ -28,22 +28,22 @@ use composer_core::theme::Theme;
 const DEMOS: [&str; 2] = ["domestic", "international"];
 
 fn lay_out(name: &str, theme: &Theme) -> LaidOutDocument {
-    layout(&classic::demo(name), theme)
+    layout(&layart::demo(name), theme)
         .unwrap_or_else(|e| panic!("{name}: {e}"))
         .document
 }
 
 #[test]
-fn classic_invoices_are_compliant_and_byte_identical() {
-    let theme = classic::classic();
+fn layart_invoices_are_compliant_and_byte_identical() {
+    let theme = layart::layart();
     let bless = std::env::var_os("INVOICECOMPOSER_BLESS").is_some();
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
     for name in DEMOS {
         let document = lay_out(name, &theme);
         let bytes = write(&document, &factur_x_options());
-        let again = write(&lay_out(name, &classic::classic()), &factur_x_options());
+        let again = write(&lay_out(name, &layart::layart()), &factur_x_options());
         assert!(bytes == again, "{name}: two runs differ");
-        let file = format!("classic-{name}");
+        let file = format!("layart-{name}");
         keep(&file, &bytes);
         assert_compliant(&file, &bytes);
         let path = dir.join(format!("{file}.pdf"));
@@ -62,8 +62,8 @@ fn classic_invoices_are_compliant_and_byte_identical() {
 }
 
 #[test]
-fn classic_text_is_extracted_as_laid_out() {
-    let theme = classic::classic();
+fn layart_text_is_extracted_as_laid_out() {
+    let theme = layart::layart();
     for name in DEMOS {
         let document = lay_out(name, &theme);
         let bytes = write(&document, &factur_x_options());
@@ -77,8 +77,8 @@ fn classic_text_is_extracted_as_laid_out() {
 }
 
 #[test]
-fn classic_artwork_is_vector_paths_and_one_image() {
-    let document = lay_out("domestic", &classic::classic());
+fn layart_artwork_is_vector_paths_and_one_image() {
+    let document = lay_out("domestic", &layart::layart());
     let count = |element: &str, path: bool| {
         document.pages[0]
             .items
@@ -99,11 +99,11 @@ fn classic_artwork_is_vector_paths_and_one_image() {
 
 #[test]
 #[ignore = "needs the Rotis files: INVOICECOMPOSER_ROTIS_DIR=<folder>"]
-fn classic_with_rotis_is_compliant() {
-    let theme = classic::classic_with_rotis().expect("INVOICECOMPOSER_ROTIS_DIR is not set");
+fn layart_with_rotis_is_compliant() {
+    let theme = layart::layart_with_rotis().expect("INVOICECOMPOSER_ROTIS_DIR is not set");
     for name in DEMOS {
         let bytes = write(&lay_out(name, &theme), &factur_x_options());
-        keep(&format!("classic-{name}-rotis"), &bytes);
+        keep(&format!("layart-{name}-rotis"), &bytes);
         assert_compliant(name, &bytes);
     }
 }
