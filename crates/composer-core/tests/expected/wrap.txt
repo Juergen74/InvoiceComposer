@@ -1,0 +1,270 @@
+## domestic.json texts.introduction (Source Sans 3 10 pt, 170 mm)
+      0   40404 |Sehr geehrter Herr Beispiel,|
+      0   78468 |für unsere Leistungen erlauben wir uns zu berechnen:|
+## domestic.json texts.closing (Source Sans 3 10 pt, 170 mm)
+      0   42975 |Vielen Dank für Ihren Auftrag!|
+## domestic.json positions[0].description (Source Sans 3 10 pt, 80 mm)
+      0   51329 |*Gestaltung Geschäftsausstattung*|
+## domestic.json positions[1].description (Source Sans 3 10 pt, 80 mm)
+      0   49590 |Reinzeichnung und Druckvorstufe|
+## domestic.json positions[2].description (Source Sans 3 10 pt, 80 mm)
+      0   46919 |Fachbuch „Typografie im Alltag“|
+## domestic.json positions[3].description (Source Sans 3 10 pt, 80 mm)
+      0   59694 |Druck Visitenkarten, 4/4-farbig, 350 g/m²|
+## domestic.json positions[4].description (Source Sans 3 10 pt, 80 mm)
+      0   21692 |Versandkosten|
+## international.json texts.closing (Source Sans 3 10 pt, 170 mm)
+      0   42101 |Thank you for your business.|
+## international.json positions[0].description (Source Sans 3 10 pt, 80 mm)
+      0   37705 |Corporate design concept|
+## international.json positions[1].description (Source Sans 3 10 pt, 80 mm)
+      0   48884 |Logo adaptation for digital media|
+## international.json positions[2].description (Source Sans 3 10 pt, 80 mm)
+      0   39204 |Style guide (PDF, 40 pages)|
+## long-texts.json texts.introduction (Source Sans 3 10 pt, 170 mm)
+      0   48242 |Sehr geehrte Damen und Herren,|
+      0       0 ||
+      0  169033 |Die Gestaltung umfasst die vollständige Überarbeitung des Erscheinungsbildes einschließlich Farbwelt, Schriftwahl,|
+      0  167016 |Bildsprache und Gestaltungsraster. Die Gestaltung umfasst die vollständige Überarbeitung des Erscheinungsbildes|
+      0  163495 |einschließlich Farbwelt, Schriftwahl, Bildsprache und Gestaltungsraster. Die Gestaltung umfasst die vollständige|
+      0  162553 |Überarbeitung des Erscheinungsbildes einschließlich Farbwelt, Schriftwahl, Bildsprache und Gestaltungsraster.|
+## long-texts.json texts.closing (Source Sans 3 10 pt, 170 mm)
+      0  159748 |Wir bedanken uns für die angenehme Zusammenarbeit und freuen uns auf weitere gemeinsame Projekte. *Mit*|
+      0   32371 |*freundlichen Grüßen*|
+## long-texts.json texts.additional (Source Sans 3 10 pt, 170 mm)
+      0  152083 |Hinweis: Die Nutzungsrechte gehen mit vollständiger Bezahlung auf den Auftraggeber über. Hinweis: Die|
+      0  167100 |Nutzungsrechte gehen mit vollständiger Bezahlung auf den Auftraggeber über. Hinweis: Die Nutzungsrechte gehen|
+      0   80687 |mit vollständiger Bezahlung auf den Auftraggeber über.|
+## long-texts.json positions[0].description (Source Sans 3 10 pt, 80 mm)
+      0   66488 |Konzeption: *Neues Erscheinungsbild* für alle|
+      0   77929 |Kommunikationsmittel des Unternehmens, Print und|
+      0    9479 |Digital|
+## long-texts.json positions[1].description (Source Sans 3 10 pt, 80 mm)
+      0   78394 |Donaudampfschifffahrtsgesellschaftskapitänsmützen|
+      0   43600 |herstellungsbetriebsberatung|
+warning: LongWordBroken { word: "Donaudampfschifffahrtsgesellschaftskapitänsmützenherstellungsbetriebsberatung" }
+## long-texts.json positions[2].description (Source Sans 3 10 pt, 80 mm)
+      0   24994 |*Satz und Layout*|
+      0   48479 |Geschäftsbericht 2026, 64 Seiten,|
+      0   45448 |zweisprachig Deutsch/Englisch|
+## many-positions.json positions[0].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #01|
+## many-positions.json positions[1].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #02|
+## many-positions.json positions[2].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #03|
+## many-positions.json positions[3].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #04|
+## many-positions.json positions[4].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #05|
+## many-positions.json positions[5].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #06|
+## many-positions.json positions[6].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #07|
+## many-positions.json positions[7].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #08|
+## many-positions.json positions[8].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #09|
+## many-positions.json positions[9].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #10|
+## many-positions.json positions[10].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #11|
+## many-positions.json positions[11].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #12|
+## many-positions.json positions[12].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #13|
+## many-positions.json positions[13].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #14|
+## many-positions.json positions[14].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #15|
+## many-positions.json positions[15].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #16|
+## many-positions.json positions[16].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #17|
+## many-positions.json positions[17].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #18|
+## many-positions.json positions[18].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #19|
+## many-positions.json positions[19].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #20|
+## many-positions.json positions[20].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #21|
+## many-positions.json positions[21].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #22|
+## many-positions.json positions[22].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #23|
+## many-positions.json positions[23].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #24|
+## many-positions.json positions[24].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #25|
+## many-positions.json positions[25].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #26|
+## many-positions.json positions[26].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #27|
+## many-positions.json positions[27].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #28|
+## many-positions.json positions[28].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #29|
+## many-positions.json positions[29].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #30|
+## many-positions.json positions[30].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #31|
+## many-positions.json positions[31].description (Source Sans 3 10 pt, 80 mm)
+      0   29806 |Bildbearbeitung #32|
+## many-positions.json positions[32].description (Source Sans 3 10 pt, 80 mm)
+      0   31221 |Katalogseite Satz #33|
+## many-positions.json positions[33].description (Source Sans 3 10 pt, 80 mm)
+      0   30007 |Lizenz Stockfoto #34|
+## many-positions.json positions[34].description (Source Sans 3 10 pt, 80 mm)
+      0   33814 |Fachzeitschrift Abo #35|
+## many-positions.json positions[35].description (Source Sans 3 10 pt, 80 mm)
+      0   39130 |Fotografie Produktbild #36|
+## mixed-tax.json positions[0].description (Source Sans 3 10 pt, 80 mm)
+      0   52899 |Beratungsleistung Corporate Design|
+## mixed-tax.json positions[1].description (Source Sans 3 10 pt, 80 mm)
+      0   18792 |Fachliteratur|
+## mixed-tax.json positions[2].description (Source Sans 3 10 pt, 80 mm)
+      0   57739 |Schulung Typografie (Bildungsleistung)|
+## mixed-tax.json positions[3].description (Source Sans 3 10 pt, 80 mm)
+      0   73307 |Musterdrucke für Messestand (Lieferung in die EU)|
+## mixed-tax.json positions[4].description (Source Sans 3 10 pt, 80 mm)
+      0   41331 |Ausstellungsfläche Drittland|
+## mixed-tax.json positions[5].description (Source Sans 3 10 pt, 80 mm)
+      0   17533 |Datenträger|
+## mixed-tax.json positions[6].description (Source Sans 3 10 pt, 80 mm)
+      0   44450 |Nachbearbeitung Bildmaterial|
+## domestic.json texts.introduction (Lato 9.5 pt, 170 mm)
+      0   40445 |Sehr geehrter Herr Beispiel,|
+      0   78304 |für unsere Leistungen erlauben wir uns zu berechnen:|
+## domestic.json texts.closing (Lato 9.5 pt, 170 mm)
+      0   43995 |Vielen Dank für Ihren Auftrag!|
+## domestic.json positions[0].description (Lato 9.5 pt, 80 mm)
+      0   48404 |*Gestaltung Geschäftsausstattung*|
+## domestic.json positions[1].description (Lato 9.5 pt, 80 mm)
+      0   49751 |Reinzeichnung und Druckvorstufe|
+## domestic.json positions[2].description (Lato 9.5 pt, 80 mm)
+      0   46174 |Fachbuch „Typografie im Alltag“|
+## domestic.json positions[3].description (Lato 9.5 pt, 80 mm)
+      0   61312 |Druck Visitenkarten, 4/4-farbig, 350 g/m²|
+## domestic.json positions[4].description (Lato 9.5 pt, 80 mm)
+      0   21652 |Versandkosten|
+## international.json texts.closing (Lato 9.5 pt, 170 mm)
+      0   41874 |Thank you for your business.|
+## international.json positions[0].description (Lato 9.5 pt, 80 mm)
+      0   37872 |Corporate design concept|
+## international.json positions[1].description (Lato 9.5 pt, 80 mm)
+      0   48211 |Logo adaptation for digital media|
+## international.json positions[2].description (Lato 9.5 pt, 80 mm)
+      0   39724 |Style guide (PDF, 40 pages)|
+## long-texts.json texts.introduction (Lato 9.5 pt, 170 mm)
+      0   48567 |Sehr geehrte Damen und Herren,|
+      0       0 ||
+      0  168000 |Die Gestaltung umfasst die vollständige Überarbeitung des Erscheinungsbildes einschließlich Farbwelt, Schriftwahl,|
+      0  166671 |Bildsprache und Gestaltungsraster. Die Gestaltung umfasst die vollständige Überarbeitung des Erscheinungsbildes|
+      0  162886 |einschließlich Farbwelt, Schriftwahl, Bildsprache und Gestaltungsraster. Die Gestaltung umfasst die vollständige|
+      0  161022 |Überarbeitung des Erscheinungsbildes einschließlich Farbwelt, Schriftwahl, Bildsprache und Gestaltungsraster.|
+## long-texts.json texts.closing (Lato 9.5 pt, 170 mm)
+      0  159771 |Wir bedanken uns für die angenehme Zusammenarbeit und freuen uns auf weitere gemeinsame Projekte. *Mit*|
+      0   30367 |*freundlichen Grüßen*|
+## long-texts.json texts.additional (Lato 9.5 pt, 170 mm)
+      0  153482 |Hinweis: Die Nutzungsrechte gehen mit vollständiger Bezahlung auf den Auftraggeber über. Hinweis: Die|
+      0  168092 |Nutzungsrechte gehen mit vollständiger Bezahlung auf den Auftraggeber über. Hinweis: Die Nutzungsrechte gehen|
+      0   80442 |mit vollständiger Bezahlung auf den Auftraggeber über.|
+## long-texts.json positions[0].description (Lato 9.5 pt, 80 mm)
+      0   64397 |Konzeption: *Neues Erscheinungsbild* für alle|
+      0   76842 |Kommunikationsmittel des Unternehmens, Print und|
+      0    9525 |Digital|
+## long-texts.json positions[1].description (Lato 9.5 pt, 80 mm)
+      0   79327 |Donaudampfschifffahrtsgesellschaftskapitänsmützenh|
+      0   41031 |erstellungsbetriebsberatung|
+warning: LongWordBroken { word: "Donaudampfschifffahrtsgesellschaftskapitänsmützenherstellungsbetriebsberatung" }
+## long-texts.json positions[2].description (Lato 9.5 pt, 80 mm)
+      0   23483 |*Satz und Layout*|
+      0   49797 |Geschäftsbericht 2026, 64 Seiten,|
+      0   45581 |zweisprachig Deutsch/Englisch|
+## many-positions.json positions[0].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #01|
+## many-positions.json positions[1].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #02|
+## many-positions.json positions[2].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #03|
+## many-positions.json positions[3].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #04|
+## many-positions.json positions[4].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #05|
+## many-positions.json positions[5].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #06|
+## many-positions.json positions[6].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #07|
+## many-positions.json positions[7].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #08|
+## many-positions.json positions[8].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #09|
+## many-positions.json positions[9].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #10|
+## many-positions.json positions[10].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #11|
+## many-positions.json positions[11].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #12|
+## many-positions.json positions[12].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #13|
+## many-positions.json positions[13].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #14|
+## many-positions.json positions[14].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #15|
+## many-positions.json positions[15].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #16|
+## many-positions.json positions[16].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #17|
+## many-positions.json positions[17].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #18|
+## many-positions.json positions[18].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #19|
+## many-positions.json positions[19].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #20|
+## many-positions.json positions[20].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #21|
+## many-positions.json positions[21].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #22|
+## many-positions.json positions[22].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #23|
+## many-positions.json positions[23].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #24|
+## many-positions.json positions[24].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #25|
+## many-positions.json positions[25].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #26|
+## many-positions.json positions[26].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #27|
+## many-positions.json positions[27].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #28|
+## many-positions.json positions[28].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #29|
+## many-positions.json positions[29].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #30|
+## many-positions.json positions[30].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #31|
+## many-positions.json positions[31].description (Lato 9.5 pt, 80 mm)
+      0   29958 |Bildbearbeitung #32|
+## many-positions.json positions[32].description (Lato 9.5 pt, 80 mm)
+      0   31837 |Katalogseite Satz #33|
+## many-positions.json positions[33].description (Lato 9.5 pt, 80 mm)
+      0   30932 |Lizenz Stockfoto #34|
+## many-positions.json positions[34].description (Lato 9.5 pt, 80 mm)
+      0   34766 |Fachzeitschrift Abo #35|
+## many-positions.json positions[35].description (Lato 9.5 pt, 80 mm)
+      0   39546 |Fotografie Produktbild #36|
+## mixed-tax.json positions[0].description (Lato 9.5 pt, 80 mm)
+      0   53163 |Beratungsleistung Corporate Design|
+## mixed-tax.json positions[1].description (Lato 9.5 pt, 80 mm)
+      0   18478 |Fachliteratur|
+## mixed-tax.json positions[2].description (Lato 9.5 pt, 80 mm)
+      0   56310 |Schulung Typografie (Bildungsleistung)|
+## mixed-tax.json positions[3].description (Lato 9.5 pt, 80 mm)
+      0   74550 |Musterdrucke für Messestand (Lieferung in die EU)|
+## mixed-tax.json positions[4].description (Lato 9.5 pt, 80 mm)
+      0   41244 |Ausstellungsfläche Drittland|
+## mixed-tax.json positions[5].description (Lato 9.5 pt, 80 mm)
+      0   17724 |Datenträger|
+## mixed-tax.json positions[6].description (Lato 9.5 pt, 80 mm)
+      0   43615 |Nachbearbeitung Bildmaterial|

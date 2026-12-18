@@ -23,9 +23,14 @@ composer-raster = { path = "crates/composer-raster" }
 
 # External dependencies. Keep this list short; each entry is reviewed and is
 # also listed per crate in tools/layer-check (docs/ARCHITECTURE.md section 3).
-# M1 allows serde and serde_json only (docs/IMPLEMENTATION_ROADMAP.md, M1).
+# M1: serde and serde_json. M2 adds skrifa (font parsing, metrics, outlines)
+# and harfrust (OpenType shaping), both on the same read-fonts stack
+# (docs/TECHNOLOGY_ASSESSMENT.md section 4). Pinned to the minor version:
+# 0.x crates change their API, and each is used in one module only.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+harfrust = { version = "0.16", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -12,7 +12,8 @@ yanked = "deny"
 
 [licenses]
 version = 2
-allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
+# Zlib: foldhash, a dependency of read-fonts (under skrifa and harfrust).
+allow = ["MIT", "Apache-2.0", "Unicode-3.0", "Zlib"]
 
 [bans]
 multiple-versions = "warn"
@@ -29,6 +30,12 @@ deny = [
     # (and serde_json in the layer-check tool).
     { name = "serde", wrappers = ["composer-core"] },
     { name = "serde_json", wrappers = ["composer-core", "layer-check"] },
+
+    # M2: fonts and shaping, in composer-core only (module `text`). Both sit
+    # on read-fonts, which nothing else may use directly.
+    { name = "skrifa", wrappers = ["composer-core"] },
+    { name = "harfrust", wrappers = ["composer-core"] },
+    { name = "read-fonts", wrappers = ["skrifa", "harfrust"] },
 
     # No GUI crate anywhere until the designer application (composer-studio,
     # M7) exists; it will then be the only wrapper allowed.

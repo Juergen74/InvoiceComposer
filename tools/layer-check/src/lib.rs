@@ -45,14 +45,15 @@ pub struct Rule {
     pub external: &'static [&'static str],
 }
 
-/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M1
-/// (external crates: serde and serde_json only).
+/// The graph of `docs/ARCHITECTURE.md` section 3, at milestone M2
+/// (external crates: serde and serde_json; skrifa and harfrust for fonts
+/// and shaping, in `composer-core` only).
 pub const RULES: &[Rule] = &[
     Rule {
         name: "composer-core",
         kind: Kind::Library,
         workspace: &[],
-        external: &["serde", "serde_json"],
+        external: &["serde", "serde_json", "skrifa", "harfrust"],
     },
     Rule {
         name: "composer-pdf",
@@ -109,9 +110,13 @@ pub const GUI_CRATES: &[&str] = &[
 ];
 
 /// Inside `composer-core`: a module and the sibling modules it must not use.
-/// The direction is `model` ← `theme` ← `layout` → `display`.
+/// The direction is `model` ← `theme` ← `layout` → `display`; `text` (fonts,
+/// shaping, line breaking) lies below `theme`, `layout` and `display`, and
+/// `geometry` (the length unit) below everything.
 pub const MODULE_RULES: &[(&str, &[&str])] = &[
-    ("model", &["theme", "layout", "display"]),
+    ("geometry", &["model", "text", "theme", "layout", "display"]),
+    ("model", &["text", "theme", "layout", "display"]),
+    ("text", &["model", "theme", "layout", "display"]),
     ("theme", &["layout", "display"]),
     ("display", &["theme", "layout"]),
 ];
