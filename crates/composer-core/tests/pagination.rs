@@ -1,5 +1,5 @@
-//! M6 acceptance: pagination with every bundled theme (LayArt, Classic,
-//! Modern) and every demo document.
+//! M6 acceptance: pagination with every bundled theme (Classic, Modern)
+//! and every demo document.
 //!
 //! - Documents of any length paginate: no position is split, positions stay
 //!   in order, the table header repeats, the totals, closing text and
@@ -416,9 +416,7 @@ fn theme_variant(theme_name: &str, label: &str, change: impl Fn(&mut serde_json:
         serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     change(element(&mut json, "positions"));
     std::fs::write(&path, json.to_string()).unwrap();
-    let options =
-        composer_core::theme::ThemeOptions::new().with_font_dir(bundled::layart::stand_in_fonts());
-    Theme::load_with(&target, &options).unwrap()
+    Theme::load_with(&target, &composer_core::theme::ThemeOptions::new()).unwrap()
 }
 
 fn copy_dir(from: &Path, to: &Path) {
@@ -483,12 +481,6 @@ fn rows_move_closer_so_that_the_totals_fit() {
                 b < a
             })
             .collect();
-        // LayArt's totals area lies below its table area, so the end fits
-        // whenever the rows do; its squeezing only matters for very tall
-        // totals. Classic and Modern put the totals right under the rows.
-        if theme_name == "layart" {
-            continue;
-        }
         assert!(
             !saved.is_empty(),
             "{theme_name}: squeezing never saved a page"
@@ -559,19 +551,8 @@ fn a_single_position_keeps_page_one_and_the_totals_continue() {
                     break;
                 }
                 Ok(_) => lines += 1,
-                // LayArt's totals sit below its table area on page 1, so
-                // the position outgrows the table area before the totals
-                // stop fitting: it reaches the overflow error first.
-                Err(LayoutError::Overflow { element, .. })
-                    if theme_name == "layart" && element == "positions" =>
-                {
-                    break;
-                }
                 Err(error) => panic!("{theme_name} {lines}: {error}"),
             }
-        }
-        if theme_name == "layart" && found.is_none() {
-            continue;
         }
         let document = found.unwrap_or_else(|| panic!("{theme_name}: never two pages"));
         let rows = |page: usize| {

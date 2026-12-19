@@ -10,17 +10,13 @@ mod bundled;
 #[path = "../../../testdata/themes/dump.rs"]
 mod dump;
 
-use bundled::{THEMES, demo, layart::stand_in_fonts, theme, workspace_dir};
+use bundled::{THEMES, demo, theme, workspace_dir};
 use composer_core::layout::layout;
 use composer_core::theme::spec::KindSpec;
 use composer_core::theme::{Theme, ThemeError, ThemeFiles, ThemeOptions, ThemeSpec};
 
-fn options(name: &str) -> ThemeOptions {
-    if name == "layart" {
-        ThemeOptions::new().with_font_dir(stand_in_fonts())
-    } else {
-        ThemeOptions::new()
-    }
+fn options(_name: &str) -> ThemeOptions {
+    ThemeOptions::new()
 }
 
 #[test]
@@ -41,17 +37,17 @@ fn canonical_text_reads_back_to_the_same_spec() {
 
 #[test]
 fn canonical_text_is_compact_and_has_no_superfluous_fractions() {
-    let text = std::fs::read_to_string(workspace_dir().join("themes/layart/theme.json")).unwrap();
+    let text = std::fs::read_to_string(workspace_dir().join("themes/classic/theme.json")).unwrap();
     let canonical = ThemeSpec::from_json(&text).unwrap().to_json().unwrap();
     assert!(canonical.starts_with(
         "{\n  \"format\": \"invoicecomposer-theme\",\n  \"format_version\": 1,\n  \"id\": "
     ));
     assert!(
         canonical
-            .contains("\"return_line\": { \"font\": \"rotis\", \"size\": 9, \"baseline\": 0.8 }")
+            .contains("\"return_line\": { \"font\": \"sans\", \"size\": 7, \"color\": \"muted\" }")
     );
     assert!(canonical.contains(
-        "    { \"id\": \"heading\", \"kind\": \"heading\", \"x\": 19.956, \"y\": 106.741, \"w\": 30, \"h\": 7, \
+        "    { \"id\": \"heading\", \"kind\": \"heading\", \"x\": 20, \"y\": 97, \"w\": 170, \"h\": 9, \
          \"style\": \"heading\" },\n"
     ));
     assert!(!canonical.contains(".0,") && !canonical.contains(".0 "));
@@ -97,13 +93,16 @@ fn reading_a_folder_keeps_every_file_but_theme_json() {
 
 #[test]
 fn fonts_missing_from_memory_are_looked_up_in_font_folders() {
-    let (spec, files) = ThemeFiles::read_folder(&workspace_dir().join("themes/layart")).unwrap();
-    assert!(!files.contains("fonts/RotisSemiSansStd.otf"));
+    let folder = workspace_dir().join("themes/classic");
+    let (spec, mut files) = ThemeFiles::read_folder(&folder).unwrap();
+    assert!(files.remove("fonts/SourceSans3-Regular.otf"));
+    assert!(files.remove("fonts/SourceSans3-Bold.otf"));
     assert!(matches!(
         Theme::from_spec(&spec, &files, &ThemeOptions::new()),
         Err(ThemeError::MissingFont { .. })
     ));
-    assert!(Theme::from_spec(&spec, &files, &options("layart")).is_ok());
+    let options = ThemeOptions::new().with_font_dir(folder.join("fonts"));
+    assert!(Theme::from_spec(&spec, &files, &options).is_ok());
 }
 
 #[test]
@@ -131,22 +130,21 @@ fn edits_to_the_spec_take_effect_and_are_checked() {
 
 #[test]
 fn referenced_files_list_fonts_then_assets() {
-    let text = std::fs::read_to_string(workspace_dir().join("themes/layart/theme.json")).unwrap();
+    let text = std::fs::read_to_string(workspace_dir().join("themes/classic/theme.json")).unwrap();
     let spec = ThemeSpec::from_json(&text).unwrap();
     assert_eq!(
         spec.referenced_files(),
         [
-            "fonts/RotisSemiSansStd.otf",
-            "fonts/RotisSemiSansStd-Bold.otf",
-            "assets/layart-logo.svg",
-            "assets/layart-services.svg",
+            "fonts/SourceSans3-Regular.otf",
+            "fonts/SourceSans3-Bold.otf",
+            "assets/logo-placeholder.svg",
         ]
     );
     assert_eq!(
         spec.font_files(),
         [
-            "fonts/RotisSemiSansStd.otf",
-            "fonts/RotisSemiSansStd-Bold.otf"
+            "fonts/SourceSans3-Regular.otf",
+            "fonts/SourceSans3-Bold.otf"
         ]
     );
 }

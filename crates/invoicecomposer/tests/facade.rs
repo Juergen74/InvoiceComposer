@@ -229,14 +229,11 @@ fn errors_are_typed_instead_of_panicking() {
     assert!(std::error::Error::source(&error).is_some());
 }
 
-#[path = "../../../testdata/themes/layart.rs"]
-mod layart;
-
 #[test]
 fn compose_pdf_goes_from_document_and_theme_to_pdf() {
-    let options = invoicecomposer::ThemeOptions::new().with_font_dir(layart::stand_in_fonts());
-    let theme = Theme::load_with(&layart::layart_dir(), &options).unwrap();
-    assert_eq!(theme.name(), "LayArt");
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/classic");
+    let theme = Theme::load_with(&folder, &invoicecomposer::ThemeOptions::new()).unwrap();
+    assert_eq!(theme.name(), "Classic");
     assert!(theme.languages().any(|language| language == "de"));
     let json = include_str!("../../../demo/domestic.json");
     let document = invoicecomposer::parse_document(json).unwrap();
@@ -244,13 +241,7 @@ fn compose_pdf_goes_from_document_and_theme_to_pdf() {
     assert!(pdf.starts_with(b"%PDF-1.7"));
     let (laid_out, warnings) = invoicecomposer::layout_with_warnings(&document, &theme).unwrap();
     assert_eq!(laid_out.pages.len(), 1);
-    assert!(matches!(
-        warnings.as_slice(),
-        [
-            invoicecomposer::LayoutWarning::Fallback { element },
-            invoicecomposer::LayoutWarning::Shrunk { .. },
-        ] if element == "return_line"
-    ));
+    assert!(warnings.is_empty(), "{warnings:?}");
     // An invalid document is refused before layout.
     let mut invalid = document.clone();
     invalid.info.number = " ".into();

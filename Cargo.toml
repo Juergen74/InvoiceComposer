@@ -52,7 +52,7 @@ tiny-skia = { version = "0.12", default-features = false, features = ["std", "si
 hayro = { version = "0.10", default-features = false }
 # Tests only: PDF/A-3b validation. A git dependency at a fixed tag, as in
 # InvoiceTool; not on crates.io.
-strictpdf = { git = "https://github.com/Juergen74/StrictPDF", tag = "v1.0.0" }
+strictpdf = { git = "https://github.com/Juergen74/StrictPDF", tag = "v1.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -267,7 +267,7 @@ fn a_lower_module_using_a_higher_one_is_rejected() {
 }
 
 const STRICTPDF: &str =
-    "strictpdf = { git = \"https://github.com/Juergen74/StrictPDF\", tag = \"v1.0.0\" }";
+    "strictpdf = { git = \"https://github.com/Juergen74/StrictPDF\", tag = \"v1.1.0\" }";
 
 #[test]
 fn strictpdf_is_allowed_only_as_a_dev_dependency_of_composer_pdf_at_its_tag() {
@@ -287,7 +287,7 @@ fn strictpdf_is_allowed_only_as_a_dev_dependency_of_composer_pdf_at_its_tag() {
             .contains(&"composer-core: forbidden external dev dependency `strictpdf`".into()),
         "{other_member:?}"
     );
-    let other_tag = dev.replace("v1.0.0", "v0.9.0");
+    let other_tag = dev.replace("v1.1.0", "v0.9.0");
     let moved = problems("strictpdf_tag", &[("composer-pdf", &other_tag)], None);
     assert!(
         moved.contains(&"composer-pdf: forbidden external dev dependency `strictpdf`".into()),

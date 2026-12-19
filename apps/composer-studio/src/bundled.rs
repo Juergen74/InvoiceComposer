@@ -1,8 +1,7 @@
 //! The themes that ship with the designer, as templates: a new theme
 //! starts as a copy of one of them, with a new id (`docs/ARCHITECTURE.md`
 //! §5.1: bundled themes are only templates). Classic and Modern ship
-//! their fonts (SIL Open Font License, which allows redistribution);
-//! LayArt is not bundled: it names Rotis, which its user supplies.
+//! their fonts (SIL Open Font License, which allows redistribution).
 
 use invoicecomposer::{ThemeFiles, ThemeSpec};
 

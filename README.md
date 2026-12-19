@@ -18,7 +18,7 @@ testing, within the calibrated pixel tolerance G3 on every platform (M4, see
 [`docs/M4_RASTER_PREVIEW.md`](docs/M4_RASTER_PREVIEW.md)); theme folders
 (`theme.json` v1 with fonts, PNG and SVG assets, validated when loaded) and
 the single-page layout engine that turns a document and a theme into that
-display list, with InvoiceTool's invoice recreated as the LayArt theme (M5,
+display list (M5,
 see [`docs/M5_LAYOUT_ENGINE.md`](docs/M5_LAYOUT_ENGINE.md)); pagination
 over as many pages as an invoice needs, the bundled Classic and Modern
 themes and demo invoices with 1 to 60 positions (M6, see
@@ -41,7 +41,6 @@ out unless their distribution is confirmed (M7, see
 | `testdata/` | Display lists, the bundled themes' set-up and display-list dumps shared by the tests |
 | `themes/classic` | The bundled generic theme (Source Sans 3, OFL, included; placeholder logo) |
 | `themes/modern` | The bundled alternative theme (Lato, OFL, included; placeholder logo) |
-| `themes/layart` | InvoiceTool's invoice as a theme (Rotis supplied by the user, see `fonts/README.md`) |
 | `apps/composer-studio` | The theme designer (egui/eframe): the only crate with GUI dependencies |
 | `fuzz/` | Fuzz targets for the theme parser and SVG import (cargo-fuzz, nightly) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
@@ -82,15 +81,14 @@ The line breaks of the demo texts are compared with
 `crates/composer-core/tests/expected/wrap.txt`; after an intended change,
 rewrite it with `INVOICECOMPOSER_BLESS=1 cargo test -p composer-core --test wrap`
 and review the diff. The display lists of every demo with every bundled theme
-(`--test pagination` in `composer-core`) and the golden PDFs (`--test layart`
-and `--test pages` in `composer-pdf`) are compared the same way.
+(`--test pagination` in `composer-core`) and the golden PDFs (`--test pages`
+in `composer-pdf`) are compared the same way.
 
 Compose an invoice from the command line:
 
 ```sh
-cargo run -p invoicecomposer --example compose -- themes/layart demo/domestic.json \
-    out.pdf --font-dir ../InvoiceTool/resources/fonts --preview out.ppm
-# A bundled theme needs no font folder; several pages give out-p1.ppm, out-p2.ppm, …
+# Several pages give out-p1.ppm, out-p2.ppm, …; --font-dir DIR adds a folder
+# for fonts a theme names but does not contain.
 cargo run -p invoicecomposer --example compose -- themes/classic demo/sixty-positions.json \
     out.pdf --preview out.ppm
 ```
@@ -99,10 +97,10 @@ cargo run -p invoicecomposer --example compose -- themes/classic demo/sixty-posi
 
 ```sh
 cargo run --release -p composer-studio
-# Open a theme directly; fonts a theme names but does not contain (Rotis)
-# come from a font folder and are never copied into the theme:
-cargo run --release -p composer-studio -- themes/layart \
-    --font-dir ../InvoiceTool/resources/fonts
+# Open a theme directly; fonts a theme names but does not contain come
+# from a font folder and are never copied into the theme:
+cargo run --release -p composer-studio -- path/to/theme \
+    --font-dir path/to/fonts
 ```
 
 The designer's editing, saving, import and export are tested without a
@@ -113,13 +111,6 @@ build: `cargo test --release -p composer-studio --test latency`.
 
 Tests use two SIL OFL fonts committed unmodified in
 `crates/composer-core/tests/fonts/` (Lato, TrueType; Source Sans 3, CFF).
-Commercial fonts are never committed. InvoiceTool's Rotis faces are checked by
-a local test that is ignored by default; point it at the folder holding
-`RotisSemiSansStd.otf` and `RotisSemiSansStd-Bold.otf`:
-
-```sh
-INVOICECOMPOSER_ROTIS_DIR=../InvoiceTool/resources/fonts \
-    cargo test -p composer-core --test rotis -- --ignored
-INVOICECOMPOSER_ROTIS_DIR=../InvoiceTool/resources/fonts \
-    cargo test -p composer-pdf --test layart -- --ignored
-```
+The bundled themes ship only fonts whose licence allows redistribution.
+Commercial fonts and private themes are never committed: a theme that uses
+one carries its font files in its own folder, outside this repository.

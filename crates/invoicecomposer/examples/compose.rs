@@ -6,7 +6,7 @@
 //! ```
 //!
 //! `--font-dir` names a folder with font files the theme describes but does
-//! not ship (e.g. Rotis for the LayArt theme). The preview is written at
+//! not ship (e.g. a commercial font). The preview is written at
 //! 150 dpi as a binary PPM, which needs no image library; a document of
 //! several pages gets one file per page (`OUT-p1.ppm`, `OUT-p2.ppm`, …).
 

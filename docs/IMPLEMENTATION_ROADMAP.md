@@ -263,7 +263,7 @@ evidence for each spike item are in `M3_PDF_BACKEND_DECISION.md`.
   test-only reader checks `ToUnicode` text, the attachment and the font
   objects. The Rotis test is local and ignored by default:
   `INVOICECOMPOSER_ROTIS_DIR=… cargo test -p composer-pdf --test rotis -- --ignored`.
-- **StrictPDF** is a dev-dependency of `composer-pdf` at tag v1.0.0 (git).
+- **StrictPDF** is a dev-dependency of `composer-pdf` at tag v1.1.0 (git; v1.0.0 until M9).
   `tools/layer-check` allows exactly that git source, only as a dev
   dependency of `composer-pdf`; `deny.toml` allows the repository.
 
@@ -549,6 +549,23 @@ embedding, `pdf_preview.rs` and the bundled PDFium.
 
 Acceptance: InvoiceTool builds without lopdf (if nothing else needs it) and
 pdfium-render; macOS bundle no longer contains `libpdfium.dylib`; all tests pass.
+
+### M9 implementation notes
+
+- Done in InvoiceTool PR #11 (v0.10.0): the composer is the only renderer;
+  pdfium-render, skrifa and lopdf are gone; the Factur-X attachment is read
+  back through StrictPDF v1.1 (`Validator::with_associated_files`).
+- Only the generic themes ship (2026-12-19, Jonny): `themes/classic` and
+  `themes/modern`. The LayArt theme left this repository; it is a private
+  theme folder that carries its own Rotis files and is installed in
+  InvoiceTool like any other theme. Its tests were moved to Classic
+  (`crates/composer-core/tests/invoice.rs`; text fallback and
+  `document_number` groups use Classic with edits to its `theme.json`);
+  LayArt-only checks against InvoiceTool's old `layout.xml` went with it,
+  and so did the local Rotis tests. Earlier milestone notes that mention
+  LayArt are history.
+- composer-pdf's StrictPDF dev-dependency is v1.1.0; its tests read the
+  Factur-X attachment back through the associated-files report.
 
 ---
 
