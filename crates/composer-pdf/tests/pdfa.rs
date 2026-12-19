@@ -191,6 +191,35 @@ fn the_factur_x_attachment_is_associated_and_unchanged() {
     assert!(intent.contains("(sRGB IEC61966-2.1)"), "{intent}");
 }
 
+/// StrictPDF reads the attachment back as a reader would: one associated
+/// file, the Factur-X file of the document, with the bytes that were
+/// written and the Factur-X XMP values.
+#[test]
+fn strictpdf_reads_the_factur_x_attachment_back() {
+    let bytes = write(&combined(), &factur_x_options());
+    let report = strictpdf::Validator::pdfa3b()
+        .with_associated_files(true)
+        .validate(&bytes);
+    assert!(report.is_compliant(), "{}", report.status);
+    let files = report.associated_files.as_ref().unwrap();
+    assert!(files.incomplete.is_none(), "{:?}", files.incomplete);
+    assert_eq!(files.files.len(), 1);
+    let file = &files.files[0];
+    assert_eq!(file.name(), Some("factur-x.xml"));
+    assert!(file.associated_with_document && file.in_embedded_files);
+    assert_eq!(file.mime_type.as_deref(), Some("text/xml"));
+    let xml = factur_x_xml();
+    assert_eq!(file.data(), Some(xml.as_slice()));
+    assert_eq!(
+        files.factur_x_xml().and_then(|file| file.data()),
+        Some(xml.as_slice())
+    );
+    let fx = files.factur_x.as_ref().unwrap();
+    assert_eq!(fx.document_file_name.as_deref(), Some("factur-x.xml"));
+    assert_eq!(fx.document_type.as_deref(), Some("INVOICE"));
+    assert_eq!(fx.conformance_level.as_deref(), Some("EN 16931"));
+}
+
 #[test]
 fn bad_references_and_options_are_typed_errors() {
     let mut document = LaidOutDocument::new(vec![composer_core::display::Page::new(

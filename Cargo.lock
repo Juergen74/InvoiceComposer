@@ -2496,8 +2496,8 @@ dependencies = [
 
 [[package]]
 name = "strictpdf"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 dependencies = [
  "strictpdf-core",
  "strictpdf-document",
@@ -2508,13 +2508,13 @@ dependencies = [
 
 [[package]]
 name = "strictpdf-core"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 
 [[package]]
 name = "strictpdf-document"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 dependencies = [
  "strictpdf-core",
  "strictpdf-filters",
@@ -2523,16 +2523,16 @@ dependencies = [
 
 [[package]]
 name = "strictpdf-filters"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 dependencies = [
  "flate2",
 ]
 
 [[package]]
 name = "strictpdf-parser"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 dependencies = [
  "strictpdf-core",
  "strictpdf-filters",
@@ -2540,8 +2540,8 @@ dependencies = [
 
 [[package]]
 name = "strictpdf-pdfa"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 dependencies = [
  "strictpdf-core",
  "strictpdf-verification",
@@ -2549,8 +2549,8 @@ dependencies = [
 
 [[package]]
 name = "strictpdf-verification"
-version = "1.0.0"
-source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0#b863cdf83fa42a708883bcd30a8a819ecaefabf1"
+version = "1.1.0"
+source = "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0#0ac7c8be3184ef7ae300078c3bfada9c0f49867b"
 dependencies = [
  "strictpdf-core",
  "strictpdf-document",

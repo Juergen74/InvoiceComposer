@@ -87,7 +87,7 @@ jobs:
 
   # M5: the theme parser and the SVG importer read files InvoiceComposer did
   # not write. Each fuzz target runs for a fixed time, seeded with the
-  # LayArt theme: one minute on pushes and pull requests, five on the
+  # bundled themes: one minute on pushes and pull requests, five on the
   # weekly run (nightly toolchain and libFuzzer; the fuzz crate is outside
   # the workspace).
   fuzz:

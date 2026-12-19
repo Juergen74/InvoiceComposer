@@ -1,5 +1,5 @@
 //! M6 acceptance, end to end: every demo document with every bundled theme
-//! (LayArt, Classic, Modern) → paginated layout → one PDF/A-3b with the
+//! (Classic, Modern) → paginated layout → one PDF/A-3b with the
 //! Factur-X attachment. Every page of every file is checked by StrictPDF
 //! (`Compliant`), the PDF has the layout's pages, the text extracts as laid
 //! out, and two runs are byte-identical (guarantee G1). Two multi-page
@@ -56,7 +56,7 @@ fn every_demo_with_every_theme_is_compliant_on_every_page() {
 fn multi_page_invoices_are_byte_identical() {
     let bless = std::env::var_os("INVOICECOMPOSER_BLESS").is_some();
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/expected");
-    for (theme_name, name) in [("classic", "sixty-positions"), ("layart", "mixed-tax")] {
+    for (theme_name, name) in [("classic", "sixty-positions"), ("modern", "long-texts")] {
         let document = layout(&demo(name), &theme(theme_name)).unwrap().document;
         assert!(document.pages.len() > 1);
         let bytes = write(&document, &factur_x_options());

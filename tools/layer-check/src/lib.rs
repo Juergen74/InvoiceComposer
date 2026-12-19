@@ -158,7 +158,7 @@ pub const MODULE_RULES: &[(&str, &[&str])] = &[
 pub const GIT_DEV_DEPENDENCIES: &[(&str, &str, &str)] = &[(
     "composer-pdf",
     "strictpdf",
-    "git+https://github.com/Juergen74/StrictPDF?tag=v1.0.0",
+    "git+https://github.com/Juergen74/StrictPDF?tag=v1.1.0",
 )];
 
 const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";

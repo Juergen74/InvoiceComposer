@@ -24,20 +24,6 @@ fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Source Sans 3 under the Rotis file names, for LayArt.
-fn stand_in_fonts() -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("latency-fonts");
-    std::fs::create_dir_all(&dir).unwrap();
-    let fonts = workspace().join("crates/composer-core/tests/fonts");
-    for (from, to) in [
-        ("SourceSans3-Regular.otf", "RotisSemiSansStd.otf"),
-        ("SourceSans3-Bold.otf", "RotisSemiSansStd-Bold.otf"),
-    ] {
-        std::fs::copy(fonts.join(from), dir.join(to)).unwrap();
-    }
-    dir
-}
-
 #[test]
 #[cfg_attr(
     debug_assertions,
@@ -45,19 +31,10 @@ fn stand_in_fonts() -> PathBuf {
 )]
 fn every_edit_is_visible_within_half_a_second() {
     let document = documents::demo("sixty-positions").unwrap();
-    let fonts = stand_in_fonts();
     // 200 % zoom on a 2× screen.
     let px_per_mm = 2.0 * 96.0 / 25.4 * 2.0;
-    for (theme, element) in [
-        ("layart", "heading"),
-        ("classic", "heading"),
-        ("modern", "heading"),
-    ] {
-        let mut project = Project::open(
-            &workspace().join("themes").join(theme),
-            std::slice::from_ref(&fonts),
-        )
-        .unwrap();
+    for (theme, element) in [("classic", "heading"), ("modern", "heading")] {
+        let mut project = Project::open(&workspace().join("themes").join(theme), &[]).unwrap();
         let mut times = Vec::new();
         for step in 0..10 {
             let started = Instant::now();

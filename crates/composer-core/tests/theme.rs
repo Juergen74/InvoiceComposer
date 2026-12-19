@@ -277,10 +277,15 @@ fn png_with_gamma() -> Vec<u8> {
 }
 
 #[test]
-fn the_layart_theme_json_is_valid() {
-    let json = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/layart/theme.json"),
-    )
-    .unwrap();
-    Theme::check_json(&json).unwrap();
+fn the_bundled_theme_json_files_are_valid() {
+    for name in ["classic", "modern"] {
+        let json = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../themes")
+                .join(name)
+                .join("theme.json"),
+        )
+        .unwrap();
+        Theme::check_json(&json).unwrap_or_else(|e| panic!("{name}: {e}"));
+    }
 }

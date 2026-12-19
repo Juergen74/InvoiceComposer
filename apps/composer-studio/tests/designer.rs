@@ -437,20 +437,20 @@ fn export_leaves_fonts_out_unless_included() {
 
 #[test]
 fn fonts_from_a_font_folder_are_never_exported() {
-    // LayArt names Rotis, which the user supplies from a font folder.
-    let fonts = scratch("layart-fonts");
-    let source = workspace().join("themes/classic/fonts");
+    // A theme that names fonts it does not ship (as a theme with a
+    // commercial font does): Classic without its font files, which the
+    // user supplies from a font folder.
+    let theme = scratch("folder-fonts").join("theme");
+    let original = workspace().join("themes/classic");
+    std::fs::create_dir_all(theme.join("assets")).unwrap();
+    std::fs::copy(original.join("theme.json"), theme.join("theme.json")).unwrap();
     std::fs::copy(
-        source.join("SourceSans3-Regular.otf"),
-        fonts.join("RotisSemiSansStd.otf"),
+        original.join("assets/logo-placeholder.svg"),
+        theme.join("assets/logo-placeholder.svg"),
     )
     .unwrap();
-    std::fs::copy(
-        source.join("SourceSans3-Bold.otf"),
-        fonts.join("RotisSemiSansStd-Bold.otf"),
-    )
-    .unwrap();
-    let project = Project::open(&workspace().join("themes/layart"), &[]).unwrap();
+    let fonts = original.join("fonts");
+    let project = Project::open(&theme, &[]).unwrap();
     assert!(matches!(
         project.theme(),
         Err(ThemeError::MissingFont { .. })
@@ -464,63 +464,68 @@ fn fonts_from_a_font_folder_are_never_exported() {
             .iter()
             .all(|status| status.source == FontSource::FontFolder(fonts.clone()))
     );
-    let dir = scratch("layart-export");
+    let dir = scratch("folder-fonts-export");
     let report = project
-        .export(&dir.join("layart"), ExportFormat::Folder, true)
+        .export(&dir.join("theme"), ExportFormat::Folder, true)
         .unwrap();
     assert_eq!(
         report.fonts_not_in_theme,
         [
-            "fonts/RotisSemiSansStd.otf",
-            "fonts/RotisSemiSansStd-Bold.otf"
+            "fonts/SourceSans3-Regular.otf",
+            "fonts/SourceSans3-Bold.otf"
         ]
     );
-    assert!(!dir.join("layart/fonts/RotisSemiSansStd.otf").exists());
+    assert!(!dir.join("theme/fonts/SourceSans3-Regular.otf").exists());
+}
+
+/// Every file of a folder, relative to it, without `theme.json`.
+fn files_of(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path != folder.join("theme.json") {
+                files.push(path.strip_prefix(folder).unwrap().to_path_buf());
+            }
+        }
+    }
+    files.sort();
+    files
 }
 
 #[test]
-fn layart_is_unchanged_by_the_designer() {
-    // Opening LayArt and saving it without edits keeps every file, and the
-    // saved theme lays out exactly as the original.
-    let fonts = workspace().join("crates/composer-core/tests/fonts");
-    let stand_ins = scratch("layart-stand-ins");
-    std::fs::copy(
-        fonts.join("SourceSans3-Regular.otf"),
-        stand_ins.join("RotisSemiSansStd.otf"),
-    )
-    .unwrap();
-    std::fs::copy(
-        fonts.join("SourceSans3-Bold.otf"),
-        stand_ins.join("RotisSemiSansStd-Bold.otf"),
-    )
-    .unwrap();
-    let original = workspace().join("themes/layart");
-    let mut project = Project::open(&original, std::slice::from_ref(&stand_ins)).unwrap();
-    // Give it a folder of its own and save.
-    let copy = scratch("layart-copy").join("layart");
-    project.save_as(&copy).unwrap();
-    let options = ThemeOptions::new().with_font_dir(&stand_ins);
-    let before = Theme::load_with(&original, &options).unwrap();
-    let after = Theme::load_with(&copy, &options).unwrap();
-    for demo in ["domestic", "international", "sixty-positions"] {
-        let document = documents::demo(demo).unwrap();
-        assert_eq!(
-            invoicecomposer::layout(&document, &after).unwrap(),
-            invoicecomposer::layout(&document, &before).unwrap(),
-            "{demo}"
-        );
-    }
-    for file in [
-        "assets/layart-logo.svg",
-        "assets/layart-services.svg",
-        "fonts/.gitignore",
-        "fonts/README.md",
-    ] {
-        assert_eq!(
-            std::fs::read(copy.join(file)).unwrap(),
-            std::fs::read(original.join(file)).unwrap(),
-            "{file}"
-        );
+fn bundled_themes_are_unchanged_by_the_designer() {
+    // Opening a bundled theme and saving it without edits keeps every
+    // file, and the saved theme lays out exactly as the original.
+    for name in ["classic", "modern"] {
+        let original = workspace().join("themes").join(name);
+        let mut project = Project::open(&original, &[]).unwrap();
+        // Give it a folder of its own and save.
+        let copy = scratch(&format!("{name}-copy")).join(name);
+        project.save_as(&copy).unwrap();
+        let before = Theme::load_with(&original, &ThemeOptions::new()).unwrap();
+        let after = Theme::load_with(&copy, &ThemeOptions::new()).unwrap();
+        for demo in ["domestic", "international", "sixty-positions"] {
+            let document = documents::demo(demo).unwrap();
+            assert_eq!(
+                invoicecomposer::layout(&document, &after).unwrap(),
+                invoicecomposer::layout(&document, &before).unwrap(),
+                "{name} {demo}"
+            );
+        }
+        let files = files_of(&original);
+        assert_eq!(files_of(&copy), files, "{name}");
+        for file in files {
+            assert_eq!(
+                std::fs::read(copy.join(&file)).unwrap(),
+                std::fs::read(original.join(&file)).unwrap(),
+                "{name} {}",
+                file.display()
+            );
+        }
     }
 }
 
@@ -634,35 +639,35 @@ fn blocks_are_added_duplicated_reordered_and_removed() {
     let count = project.spec().elements.len();
     let document = documents::demo("domestic").unwrap();
 
-    // Jonny's logo as Affinity exports it: a DOCTYPE line and the cursor's
-    // shadow as a PNG inside the SVG.
-    let logo = std::fs::read(workspace().join("themes/layart/assets/layart-logo.svg")).unwrap();
-    let proportions = composer_studio::project::proportions("layart-logo.svg", &logo).unwrap();
-    assert!((proportions - 1004.0 / 237.0).abs() < 1e-3, "{proportions}");
+    // A logo as design apps export it: an XML declaration, a DOCTYPE line
+    // and a shadow as a PNG inside the SVG.
+    let logo = data("exported-logo.svg");
+    let proportions = composer_studio::project::proportions("company-logo.svg", &logo).unwrap();
+    assert!((proportions - 4.0).abs() < 1e-3, "{proportions}");
     let mut image = project.new_block(Block::Image, Some(proportions));
-    image.id = project.new_element_id("LayArt Logo");
-    assert_eq!(image.id, "layart_logo");
+    image.id = project.new_element_id("Company Logo");
+    assert_eq!(image.id, "company_logo");
     assert!(
         project
             .apply(Edit::AddElement {
                 element: image,
                 index: None,
-                image: Some(("layart-logo.svg".into(), logo)),
+                image: Some(("company-logo.svg".into(), logo)),
             })
             .unwrap()
     );
-    let added = project.spec().element("layart_logo").unwrap();
+    let added = project.spec().element("company_logo").unwrap();
     let KindSpec::Image { asset, .. } = &added.kind else {
         panic!("an image");
     };
-    assert_eq!(asset, "assets/layart-logo.svg");
+    assert_eq!(asset, "assets/company-logo.svg");
     let [_, _, w, h] = added.kind.frame();
     assert!((w / h - proportions).abs() < 0.01);
     let (laid_out, _) = project.layout(&document).unwrap();
     let images = laid_out.pages[0]
         .items
         .iter()
-        .filter(|item| item.source.element == "layart_logo")
+        .filter(|item| item.source.element == "company_logo")
         .filter(|item| {
             matches!(
                 item.primitive,
@@ -728,11 +733,11 @@ fn blocks_are_added_duplicated_reordered_and_removed() {
     // Removing the image removes its file.
     project
         .apply(Edit::RemoveElement {
-            element: "layart_logo".into(),
+            element: "company_logo".into(),
         })
         .unwrap();
-    assert!(project.spec().element("layart_logo").is_none());
-    assert!(!project.files().contains("assets/layart-logo.svg"));
+    assert!(project.spec().element("company_logo").is_none());
+    assert!(!project.files().contains("assets/company-logo.svg"));
 
     // Each change was one undo step: back to the template.
     while project.can_undo() {
