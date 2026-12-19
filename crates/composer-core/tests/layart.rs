@@ -332,46 +332,87 @@ fn tall_totals_move_up_with_the_last_position() {
     }
 }
 
-/// The return line: issuer, street and locality, without the contact
-/// person (who stays in the footer), at 9 pt. Only a sender line longer
-/// than the window may shrink, to 8.5 pt at the least.
+/// The return line: issuer, contact person, street and locality, as
+/// InvoiceTool's template renderer prints it, at 9 pt. A longer sender line
+/// may shrink to 8.5 pt; one that does not fit even then leaves out the
+/// contact person (who is also in the footer).
 #[test]
-fn the_return_line_has_no_contact_person_and_keeps_its_size() {
+fn the_return_line_names_the_contact_person_and_keeps_its_size() {
     let mut document = demo("domestic");
     document.issuer.name = "LayArt".into();
-    document.issuer.address.lines = vec!["Amselstr. 31".into()];
+    document.issuer.contact_person = Some("Jürgen Müller".into());
+    document.issuer.address.lines = vec!["Amselstraße 31".into()];
     document.issuer.address.postal_code = "86956".into();
     document.issuer.address.city = "Schongau".into();
     let result = layout(&document, &layart()).unwrap();
     assert!(result.warnings.is_empty(), "{:?}", result.warnings);
     let runs = texts(&result.document, "return_line");
-    assert_eq!(runs.concat(), "LayArt · Amselstr. 31 · 86956 Schongau");
+    assert_eq!(
+        runs.concat(),
+        "LayArt · Jürgen Müller · Amselstraße 31 · 86956 Schongau"
+    );
     for item in items(&result.document, "return_line") {
         if let Primitive::GlyphRun { size, .. } = &item.primitive {
             assert_eq!(size.millipoints(), 9000);
         }
     }
-    // The demo issuer's longer name needs slightly less.
+    // Without a contact person the part is left out with its separator.
+    document.issuer.contact_person = None;
+    let result = layout(&document, &layart()).unwrap();
+    assert_eq!(
+        texts(&result.document, "return_line").concat(),
+        "LayArt · Amselstraße 31 · 86956 Schongau"
+    );
+    // The demo issuer is too long with the contact person: the fallback
+    // leaves it out, and needs slightly less than 9 pt.
     let result = layout(&demo("domestic"), &layart()).unwrap();
     assert!(
         matches!(
             result.warnings.as_slice(),
-            [LayoutWarning::Shrunk { element, size }]
-                if element == "return_line" && size.millipoints() == 8500
+            [
+                LayoutWarning::Fallback { element },
+                LayoutWarning::Shrunk { element: shrunk, size },
+            ] if element == "return_line" && shrunk == "return_line" && size.millipoints() == 8500
         ),
         "{:?}",
         result.warnings
     );
-    assert!(
-        !texts(&result.document, "return_line")
-            .concat()
-            .contains("Erika Mustermann")
+    assert_eq!(
+        texts(&result.document, "return_line").concat(),
+        "Musterfirma Design GmbH · Hauptstraße 12 · 12345 Musterstadt"
     );
     assert!(
         texts(&result.document, "footer")
             .iter()
             .any(|t| t == "Erika Mustermann")
     );
+}
+
+/// LayArt prints an invoice number of digits as InvoiceTool's template
+/// renderer did: `26121042` as `26 12 1042`, in the heading and on
+/// following pages. The data keeps the number.
+#[test]
+fn invoice_numbers_of_digits_are_grouped_for_print() {
+    let mut document = demo("sixty-positions");
+    document.info.number = "26121042".into();
+    let result = layout(&document, &layart()).unwrap();
+    assert_eq!(
+        texts(&result.document, "invoice_number").concat(),
+        "Nr.: 26 12 1042"
+    );
+    let following: String = result.document.pages[1]
+        .items
+        .iter()
+        .filter(|item| item.source.element == "following_heading")
+        .filter_map(|item| match &item.primitive {
+            Primitive::GlyphRun { glyphs, .. } => {
+                Some(glyphs.iter().map(|g| g.text.as_str()).collect::<String>())
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(following.ends_with("Nr.: 26 12 1042"), "{following}");
+    assert_eq!(document.info.number, "26121042");
 }
 
 /// LayArt invoices have no introductory text, even when the document

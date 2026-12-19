@@ -122,7 +122,7 @@ impl Values<'_> {
             Field::Info(info_field) => {
                 let info = &document.info;
                 let text = match info_field {
-                    InfoField::Number => info.number.clone(),
+                    InfoField::Number => format::document_number(&info.number, formats),
                     InfoField::Date => format::date(info.date, formats),
                     InfoField::DueDate => info
                         .due_date

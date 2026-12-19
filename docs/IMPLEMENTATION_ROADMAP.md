@@ -2,9 +2,9 @@
 
 Status: **M0 accepted with corrections** (2026-12-18, see `M0_REVIEW_DECISIONS.md`).
 **M1 accepted** (2026-12-18; see "M1 implementation notes").
-**M2–M7 accepted** (2026-12-18). **M8 implemented in InvoiceTool, in review**
-([InvoiceTool PR #9](https://github.com/Juergen74/InvoiceTool/pull/9); see "M8
-implementation notes").
+**M2–M7 accepted** (2026-12-18). **M8 merged** (2026-12-19,
+[InvoiceTool PR #9](https://github.com/Juergen74/InvoiceTool/pull/9); see "M8
+implementation notes"), follow-ups from the first comparison in review.
 
 Each milestone is small, ends in something verifiable, and has written
 acceptance criteria. Nothing in a later milestone is started before the earlier
@@ -521,6 +521,24 @@ facade API of M7 was sufficient.
 - Tests: every InvoiceTool export test runs with both renderers; StrictPDF
   `Compliant` and StrictInvoice `Valid` with the official ZUGFeRD 2.5.2 package;
   end-to-end issuance test (failed render keeps number and draft, retry works).
+
+### M8 follow-ups (Jonny's comparison with the old PDFs, 2026-12-19)
+
+- Return line: LayArt prints the contact person again, like the template
+  renderer ("LayArt · Jürgen Müller · Amselstraße 31 · 86956 Schongau"). New
+  text option `fallback_parts`: laid out instead of `parts` when those do not
+  fit even at `min_size` (warning `LayoutWarning::Fallback`); LayArt's
+  fallback leaves out the contact person, who is also in the footer.
+- Invoice number: printed in groups by a theme format option,
+  `formats.<lang>.document_number = { "groups": [2, 2], "separator": " " }`
+  (`26121042` → `26 12 1042`). Only a number of ASCII digits longer than the
+  leading groups is grouped; anything else (e.g. `DRAFT`) is printed as
+  supplied. Print only: the data model and the e-invoice XML keep the number,
+  so InvoiceTool's data model does not change. LayArt uses `[2, 2]`.
+- InvoiceTool side (its own PR): invoice-level service date = earliest to
+  latest position date; country code → name table for the recipient address.
+- LayArt stays bundled in InvoiceTool for now; the final InvoiceTool is meant
+  to ship Classic, Modern and perhaps a very basic default theme (M9).
 
 ## M9 — Migration in InvoiceTool
 

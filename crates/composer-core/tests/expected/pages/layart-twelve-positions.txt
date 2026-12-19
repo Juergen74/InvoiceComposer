@@ -249,7 +249,7 @@ recipient [recipient.address] text f0 12pt @26.000,71.147 "Industriestraße 5"
 recipient [recipient.address] text f0 12pt @26.000,76.227 "Gebäude B"
 recipient [recipient.address] text f0 12pt @26.000,86.387 "54321 Beispielstadt"
 heading [title] text f0 16pt @19.956,111.257 "Invoice"
-invoice_number [info.number] text f1 12pt @50.000,111.257 "No.: 26120012"
+invoice_number [info.number] text f1 12pt @50.000,111.257 "No.: 26 12 0012"
 invoice_date [info.date] text f0 12pt @170.205,111.257 "18/12/2026"
 positions [positions[0].quantity] text f0 10pt @30.496,119.822 "1 pcs"
 positions [positions[0].service] text f0 10pt @42.000,119.822 "01/11/2026"
@@ -433,7 +433,7 @@ following_column_rule_quantity line 40.000,44.000 → 40.000,210.000 0.176
 following_column_rule_unit_price line 150.000,44.000 → 150.000,210.000 0.176
 following_column_rule_total line 168.000,44.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-following_heading [title] text f1 12pt @20.000,41.257 "Invoice No.: 26120012"
+following_heading [title] text f1 12pt @20.000,41.257 "Invoice No.: 26 12 0012"
 following_date [info.date] text f0 12pt @170.205,41.257 "18/12/2026"
 positions [positions[6].quantity] text f0 10pt @26.549,49.822 "3.75 hrs"
 positions [positions[6].service] text f0 10pt @42.000,49.822 "07/11/2026"

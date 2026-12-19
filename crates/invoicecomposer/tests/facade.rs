@@ -246,7 +246,10 @@ fn compose_pdf_goes_from_document_and_theme_to_pdf() {
     assert_eq!(laid_out.pages.len(), 1);
     assert!(matches!(
         warnings.as_slice(),
-        [invoicecomposer::LayoutWarning::Shrunk { element, .. }] if element == "return_line"
+        [
+            invoicecomposer::LayoutWarning::Fallback { element },
+            invoicecomposer::LayoutWarning::Shrunk { .. },
+        ] if element == "return_line"
     ));
     // An invalid document is refused before layout.
     let mut invalid = document.clone();

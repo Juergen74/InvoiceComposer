@@ -55,7 +55,7 @@ editors; the loader is the authority and also checks what a schema cannot.
 | `colors` | Name → `#RRGGBB`; styles and elements use a name or a hex value. |
 | `text_styles` | Name → font role, size (pt), bold, colour, `line_height` (mm, default 1.2 em), `baseline` (em from the top of a box to the first baseline; default the ascender; 0.8 = InvoiceTool). |
 | `labels` | Language → key → template. All languages have the same keys. |
-| `formats` | Language → date pattern, separators, amount pattern (`{number}`, `{symbol}`, `{code}`), grouping, fraction digits, currency symbols, unit names, service-period pattern. |
+| `formats` | Language → date pattern, separators, amount pattern (`{number}`, `{symbol}`, `{code}`), grouping, fraction digits, currency symbols, unit names, service-period pattern, document-number groups (`document_number`, added after M8). |
 | `elements` | Painted in order; each has `id`, `kind`, a frame `x y w h` (mm from the top left) and optional `anchor`. |
 
 Element kinds: `text` (template lines, or `parts` joined by a separator with

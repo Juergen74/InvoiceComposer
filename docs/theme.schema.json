@@ -297,6 +297,22 @@
         "period": {
           "type": "string",
           "description": "Service period pattern with {start} and {end}"
+        },
+        "document_number": {
+          "type": "object",
+          "description": "Prints a document number of digits in groups, e.g. groups [2, 2] prints 26121042 as 26 12 1042; other numbers are printed as supplied. Print only: the data and the e-invoice XML keep the number.",
+          "additionalProperties": false,
+          "properties": {
+            "groups": {
+              "type": "array",
+              "items": { "type": "integer", "minimum": 1, "maximum": 16 },
+              "minItems": 1,
+              "maxItems": 8,
+              "description": "Lengths of the leading groups; the remaining digits are the last group"
+            },
+            "separator": { "type": "string", "default": " ", "description": "Between the groups" }
+          },
+          "required": ["groups"]
         }
       },
       "required": [
@@ -419,6 +435,13 @@
             "min_size": {
               "type": "number",
               "description": "Smallest size in points the text may shrink to (in 0.25 pt steps) so it fits; a warning names the size used"
+            },
+            "fallback_parts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Needs parts: laid out instead of parts (same separator, same shrinking) when they do not fit even at min_size, e.g. a return line without the contact person; a warning says so"
             }
           },
           "required": [

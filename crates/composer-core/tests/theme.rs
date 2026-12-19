@@ -108,6 +108,30 @@ fn an_unknown_field_is_an_error_with_its_position() {
 }
 
 #[test]
+fn document_number_groups_are_checked() {
+    let with = |groups: &str| {
+        minimal("").replace(
+            r#""period": "{start} – {end}""#,
+            &format!(
+                r#""period": "{{start}} – {{end}}", "document_number": {{ "groups": {groups} }}"#
+            ),
+        )
+    };
+    assert!(load("number-groups", &with("[2, 2]")).is_ok());
+    for (name, groups) in [
+        ("number-groups-empty", "[]"),
+        ("number-groups-zero", "[2, 0]"),
+    ] {
+        match load(name, &with(groups)) {
+            Err(ThemeError::InvalidValue { location, .. }) => {
+                assert!(location.contains("document_number.groups"), "{location}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
 fn an_unknown_binding_is_an_error() {
     let json = minimal("").replace("{info.number}", "{info.numbr}");
     assert!(matches!(

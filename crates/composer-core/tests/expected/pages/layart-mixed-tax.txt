@@ -249,7 +249,7 @@ recipient [recipient.address] text f0 12pt @26.000,71.147 "Industriestraße 5"
 recipient [recipient.address] text f0 12pt @26.000,76.227 "Gebäude B"
 recipient [recipient.address] text f0 12pt @26.000,86.387 "54321 Beispielstadt"
 heading [title] text f0 16pt @19.956,111.257 "Rechnung"
-invoice_number [info.number] text f1 12pt @50.000,111.257 "Nr.: 26120009"
+invoice_number [info.number] text f1 12pt @50.000,111.257 "Nr.: 26 12 0009"
 invoice_date [info.place] text f0 12pt @148.221,111.257 "Musterstadt"
 invoice_date [info.place] text f0 12pt @169.159,111.257 ", "
 invoice_date [info.place] text f0 12pt @171.060,111.257 "18.12.2026"
@@ -427,7 +427,7 @@ following_column_rule_quantity line 40.000,44.000 → 40.000,210.000 0.176
 following_column_rule_unit_price line 150.000,44.000 → 150.000,210.000 0.176
 following_column_rule_total line 168.000,44.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26120009"
+following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26 12 0009"
 following_date [info.place] text f0 12pt @148.221,41.257 "Musterstadt"
 following_date [info.place] text f0 12pt @169.159,41.257 ", "
 following_date [info.place] text f0 12pt @171.060,41.257 "18.12.2026"

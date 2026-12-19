@@ -195,6 +195,26 @@ pub struct FormatSpec {
     /// Service period pattern.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub period: Option<String>,
+    /// How the document number is printed, e.g. `26121042` as `26 12 1042`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_number: Option<DocumentNumberSpec>,
+}
+
+/// Groups a document number of digits for print only; the data (and the
+/// e-invoice XML) keep the number as supplied.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentNumberSpec {
+    /// Lengths of the leading groups; the rest of the digits is the last
+    /// group. `[2, 2]` prints `26121042` as `26 12 1042`.
+    pub groups: Vec<u8>,
+    /// Between the groups; default one space.
+    #[serde(default = "default_number_separator")]
+    pub separator: String,
+}
+
+fn default_number_separator() -> String {
+    " ".to_owned()
 }
 
 /// How amounts are printed.
@@ -354,6 +374,10 @@ pub enum KindSpec {
         parts: Option<Vec<String>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         separator: Option<String>,
+        /// Used instead of `parts` when they do not fit, even at `min_size`
+        /// (e.g. the return line without the contact person).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fallback_parts: Option<Vec<String>>,
         /// Smallest size in points the text may shrink to so that it fits.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         min_size: Option<f64>,

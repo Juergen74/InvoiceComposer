@@ -70,6 +70,12 @@ pub enum LayoutWarning {
         /// The size used.
         size: FontSize,
     },
+    /// The parts of an element did not fit; its `fallback_parts` were laid
+    /// out instead.
+    Fallback {
+        /// The element.
+        element: String,
+    },
 }
 
 impl fmt::Display for LayoutWarning {
@@ -85,6 +91,10 @@ impl fmt::Display for LayoutWarning {
                 f,
                 "element `{element}`: text set at {} pt to fit",
                 size.to_points()
+            ),
+            Self::Fallback { element } => write!(
+                f,
+                "element `{element}`: too long, its shorter fallback text is shown"
             ),
         }
     }
@@ -460,11 +470,29 @@ impl<'a> Engine<'a> {
                 min_size,
             } => {
                 let (runs, path) = self.text_content(content, &element.id)?;
-                let used = match min_size {
-                    None => self.text_box(element, frame, &runs, *style, *align, path)?,
-                    Some(min_size) => self.shrinking_text_box(
-                        element, frame, &runs, *style, *align, *min_size, path,
-                    )?,
+                let warnings = self.warnings.len();
+                let fitted =
+                    self.fitting_text_box(element, frame, &runs, *style, *align, *min_size, path);
+                let used = match (fitted, content) {
+                    (
+                        Err(LayoutError::Overflow { .. }),
+                        TextContent::Parts {
+                            separator,
+                            fallback: Some(fallback),
+                            ..
+                        },
+                    ) if !self.grow => {
+                        // Warnings of the parts that are not used are dropped.
+                        self.warnings.truncate(warnings);
+                        self.warnings.push(LayoutWarning::Fallback {
+                            element: element.id.clone(),
+                        });
+                        let (runs, path) = self.part_runs(fallback, separator, &element.id)?;
+                        self.fitting_text_box(
+                            element, frame, &runs, *style, *align, *min_size, path,
+                        )?
+                    }
+                    (fitted, _) => fitted?,
                 };
                 Ok(grown(used))
             }
@@ -599,22 +627,62 @@ impl<'a> Engine<'a> {
         })
     }
 
+    /// A text box that shrinks down to `min_size`, if the theme allows it.
+    #[allow(clippy::too_many_arguments)]
+    fn fitting_text_box(
+        &mut self,
+        element: &Element,
+        frame: Frame,
+        runs: &Runs,
+        style: usize,
+        align: Align,
+        min_size: Option<FontSize>,
+        path: Option<String>,
+    ) -> Result<i32, LayoutError> {
+        match min_size {
+            None => self.text_box(element, frame, runs, style, align, path),
+            Some(min_size) => {
+                self.shrinking_text_box(element, frame, runs, style, align, min_size, path)
+            }
+        }
+    }
+
     /// The runs of a text element, with the data path of its first field.
     fn text_content(
         &self,
         content: &TextContent,
         element: &str,
     ) -> Result<(Runs, Option<String>), LayoutError> {
+        match content {
+            TextContent::Lines(lines) => self.joined_runs(lines, "\n", false, element),
+            TextContent::Parts {
+                parts, separator, ..
+            } => self.part_runs(parts, separator, element),
+        }
+    }
+
+    /// The runs of parts joined with their separator.
+    fn part_runs(
+        &self,
+        parts: &[Template],
+        separator: &str,
+        element: &str,
+    ) -> Result<(Runs, Option<String>), LayoutError> {
+        self.joined_runs(parts, separator, true, element)
+    }
+
+    fn joined_runs(
+        &self,
+        templates: &[Template],
+        separator: &str,
+        is_part: bool,
+        element: &str,
+    ) -> Result<(Runs, Option<String>), LayoutError> {
         let mut runs: Runs = Vec::new();
         let mut path = None;
         let mut first = true;
-        let (templates, separator) = match content {
-            TextContent::Lines(lines) => (lines, "\n"),
-            TextContent::Parts { parts, separator } => (parts, separator.as_str()),
-        };
         for template in templates {
             let expanded = self.expand(template, Row::None, element)?;
-            let is_part = matches!(content, TextContent::Parts { .. });
             // A literal empty line of a multi-line text is kept.
             let keep = if is_part {
                 !expanded.is_hidden()
