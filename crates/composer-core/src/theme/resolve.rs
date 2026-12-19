@@ -11,10 +11,11 @@ use super::template::{
 };
 use super::{
     Align, AmountFormat, AmountPiece, Anchor, Asset, Block, Color, Column, Columns, DatePiece,
-    Element, ElementKind, Entry, Fit, FontRole, Formats, Frame, MAX_FILE_BYTES,
-    MAX_THEME_JSON_BYTES, NumberFormat, PageSize, Pages, PeriodPiece, RichSource, Separator,
-    THEME_FORMAT, THEME_FORMAT_VERSION, Table, TableColumn, TableHeader, TextContent, TextStyle,
-    Theme, ThemeError, ThemeOptions, ThemeWarning, Totals, TotalsRow, VatNote, VectorGraphic,
+    DocumentNumberFormat, Element, ElementKind, Entry, Fit, FontRole, Formats, Frame,
+    MAX_FILE_BYTES, MAX_THEME_JSON_BYTES, NumberFormat, PageSize, Pages, PeriodPiece, RichSource,
+    Separator, THEME_FORMAT, THEME_FORMAT_VERSION, Table, TableColumn, TableHeader, TextContent,
+    TextStyle, Theme, ThemeError, ThemeOptions, ThemeWarning, Totals, TotalsRow, VatNote,
+    VectorGraphic,
 };
 use crate::geometry::Length;
 use crate::image::{RasterImage, ignored_color_chunks};
@@ -680,6 +681,7 @@ impl<'f> Resolver<'f> {
                 text,
                 parts,
                 separator,
+                fallback_parts,
                 min_size,
                 anchor: an,
             } => {
@@ -698,6 +700,9 @@ impl<'f> Resolver<'f> {
                         if separator.is_some() {
                             return Err(invalid(location, "`separator` needs `parts`"));
                         }
+                        if fallback_parts.is_some() {
+                            return Err(invalid(location, "`fallback_parts` needs `parts`"));
+                        }
                         TextContent::Lines(self.template(text, doc, location)?.lines())
                     }
                     (None, Some(parts)) => TextContent::Parts {
@@ -706,6 +711,15 @@ impl<'f> Resolver<'f> {
                             .map(|part| self.template(part, doc, location))
                             .collect::<Result<_, _>>()?,
                         separator: separator.clone().unwrap_or_else(|| " ".into()),
+                        fallback: fallback_parts
+                            .as_ref()
+                            .map(|parts| {
+                                parts
+                                    .iter()
+                                    .map(|part| self.template(part, doc, location))
+                                    .collect::<Result<_, _>>()
+                            })
+                            .transpose()?,
                     },
                     _ => {
                         return Err(invalid(location, "needs either `text` or `parts`"));
@@ -1398,7 +1412,12 @@ fn templates(kind: &ElementKind) -> Vec<&Template> {
     match kind {
         ElementKind::Text { content, .. } => match content {
             TextContent::Lines(lines) => list.extend(lines),
-            TextContent::Parts { parts, .. } => list.extend(parts),
+            TextContent::Parts {
+                parts, fallback, ..
+            } => {
+                list.extend(parts);
+                list.extend(fallback.iter().flatten());
+            }
         },
         ElementKind::Fields { rows, .. } => {
             for (label, value) in rows {
@@ -1564,6 +1583,29 @@ fn formats(file: &ThemeFile) -> Result<BTreeMap<String, Formats>, ThemeError> {
             PeriodPiece::Text,
             &format!("{location}, `period`"),
         )?;
+        let document_number = match &spec.document_number {
+            None => None,
+            Some(number) => {
+                check_text(&number.separator, "document_number.separator")?;
+                if number.groups.is_empty()
+                    || number.groups.len() > 8
+                    || number.groups.iter().any(|&group| group == 0 || group > 16)
+                {
+                    return Err(invalid(
+                        format!("{location}, `document_number.groups`"),
+                        "must be 1 to 8 group lengths of 1 to 16 digits",
+                    ));
+                }
+                Some(DocumentNumberFormat {
+                    groups: number
+                        .groups
+                        .iter()
+                        .map(|&group| usize::from(group))
+                        .collect(),
+                    separator: number.separator.clone(),
+                })
+            }
+        };
         let mut units = BTreeMap::new();
         for (from, to) in &spec.units {
             check_text(from, "units")?;
@@ -1604,6 +1646,7 @@ fn formats(file: &ThemeFile) -> Result<BTreeMap<String, Formats>, ThemeError> {
                 currencies: spec.currencies.clone(),
                 units,
                 period,
+                document_number,
             },
         );
     }

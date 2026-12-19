@@ -248,7 +248,7 @@ recipient [recipient.address] text f0 12pt @26.000,66.067 "Mariahilfer Straße 1
 recipient [recipient.address] text f0 12pt @26.000,76.227 "1060 Wien"
 recipient [recipient.address] text f0 12pt @26.000,81.307 "Austria"
 heading [title] text f0 16pt @19.956,111.257 "Invoice"
-invoice_number [info.number] text f1 12pt @50.000,111.257 "No.: 26120008"
+invoice_number [info.number] text f1 12pt @50.000,111.257 "No.: 26 12 0008"
 invoice_date [info.place] text f0 12pt @147.366,111.257 "Musterstadt"
 invoice_date [info.place] text f0 12pt @168.304,111.257 ", "
 invoice_date [info.place] text f0 12pt @170.205,111.257 "18/12/2026"

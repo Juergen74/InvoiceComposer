@@ -215,6 +215,15 @@ pub(crate) struct Formats {
     /// Unit as written (lower case) → printed unit.
     pub(crate) units: BTreeMap<String, String>,
     pub(crate) period: Vec<PeriodPiece>,
+    /// Leading group lengths and separator of the printed document number.
+    pub(crate) document_number: Option<DocumentNumberFormat>,
+}
+
+/// How a document number of digits is grouped for print.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DocumentNumberFormat {
+    pub(crate) groups: Vec<usize>,
+    pub(crate) separator: String,
 }
 
 /// One piece of a date pattern.
@@ -371,6 +380,8 @@ pub(crate) enum TextContent {
     Parts {
         parts: Vec<Template>,
         separator: String,
+        /// Laid out instead when `parts` do not fit (same separator).
+        fallback: Option<Vec<Template>>,
     },
 }
 

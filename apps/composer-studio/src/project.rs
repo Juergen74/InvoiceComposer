@@ -481,6 +481,7 @@ impl Project {
                 text: Some("Text".into()),
                 parts: None,
                 separator: None,
+                fallback_parts: None,
                 min_size: None,
                 anchor: None,
             },

@@ -249,7 +249,7 @@ recipient [recipient.address] text f0 12pt @26.000,71.147 "Industriestraße 5"
 recipient [recipient.address] text f0 12pt @26.000,76.227 "Gebäude B"
 recipient [recipient.address] text f0 12pt @26.000,86.387 "54321 Beispielstadt"
 heading [title] text f0 16pt @19.956,111.257 "Rechnung"
-invoice_number [info.number] text f1 12pt @50.000,111.257 "Nr.: 26120010"
+invoice_number [info.number] text f1 12pt @50.000,111.257 "Nr.: 26 12 0010"
 invoice_date [info.date] text f0 12pt @171.060,111.257 "18.12.2026"
 positions [positions[0].quantity] text f0 10pt @29.879,119.822 "1 Stk."
 positions [positions[0].service] text f0 10pt @42.000,119.822 "01.11.2026"
@@ -436,7 +436,7 @@ following_column_rule_quantity line 40.000,44.000 → 40.000,210.000 0.176
 following_column_rule_unit_price line 150.000,44.000 → 150.000,210.000 0.176
 following_column_rule_total line 168.000,44.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26120010"
+following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26 12 0010"
 following_date [info.date] text f0 12pt @171.060,41.257 "18.12.2026"
 positions [positions[7].quantity] text f0 10pt @26.217,49.822 "6 Seiten"
 positions [positions[7].service] text f0 10pt @42.000,49.822 "08.11.2026"
@@ -648,7 +648,7 @@ following_column_rule_quantity line 40.000,44.000 → 40.000,210.000 0.176
 following_column_rule_unit_price line 150.000,44.000 → 150.000,210.000 0.176
 following_column_rule_total line 168.000,44.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26120010"
+following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26 12 0010"
 following_date [info.date] text f0 12pt @171.060,41.257 "18.12.2026"
 positions [positions[19].quantity] text f0 10pt @28.256,49.822 "2 Mon."
 positions [positions[19].service] text f0 10pt @42.000,49.822 "20.11.2026"
@@ -860,7 +860,7 @@ following_column_rule_quantity line 40.000,44.000 → 40.000,210.000 0.176
 following_column_rule_unit_price line 150.000,44.000 → 150.000,210.000 0.176
 following_column_rule_total line 168.000,44.000 → 168.000,210.000 0.176
 footer_rule line 20.000,267.350 → 190.000,267.350 0.176
-following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26120010"
+following_heading [title] text f1 12pt @20.000,41.257 "Rechnung Nr.: 26 12 0010"
 following_date [info.date] text f0 12pt @171.060,41.257 "18.12.2026"
 positions [positions[31].quantity] text f0 10pt @25.378,49.822 "4,25 Std."
 positions [positions[31].service] text f0 10pt @42.000,49.822 "04.11.2026"

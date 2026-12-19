@@ -122,6 +122,29 @@ pub(crate) fn service(value: ServiceDate, formats: &Formats) -> String {
     }
 }
 
+/// A document number as printed: a number of ASCII digits that is longer
+/// than the leading groups is split into them, anything else is printed as
+/// supplied (e.g. `DRAFT`, `RE-2026-1`).
+pub(crate) fn document_number(value: &str, formats: &Formats) -> String {
+    let Some(format) = &formats.document_number else {
+        return value.to_owned();
+    };
+    let leading: usize = format.groups.iter().sum();
+    if value.len() <= leading || !value.bytes().all(|b| b.is_ascii_digit()) {
+        return value.to_owned();
+    }
+    let mut out = String::new();
+    let mut rest = value;
+    for &group in &format.groups {
+        let (head, tail) = rest.split_at(group);
+        out.push_str(head);
+        out.push_str(&format.separator);
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// A unit through the language's unit table (matched without case).
 pub(crate) fn unit(value: &str, formats: &Formats) -> String {
     let key = value.trim().to_lowercase();
@@ -171,6 +194,7 @@ mod tests {
                 PeriodPiece::Text(" – ".into()),
                 PeriodPiece::End,
             ],
+            document_number: None,
         }
     }
 
@@ -204,5 +228,21 @@ mod tests {
         assert_eq!(date(date_value, &f), "08.12.2026");
         assert_eq!(unit(" Stunden ", &f), "Std.");
         assert_eq!(unit("Pauschal", &f), "Pauschal");
+    }
+
+    #[test]
+    fn document_numbers_are_grouped_for_print_only_when_they_are_digits() {
+        let mut f = german();
+        assert_eq!(document_number("26121042", &f), "26121042");
+        f.document_number = Some(crate::theme::DocumentNumberFormat {
+            groups: vec![2, 2],
+            separator: " ".into(),
+        });
+        assert_eq!(document_number("26121042", &f), "26 12 1042");
+        assert_eq!(document_number("26121", &f), "26 12 1");
+        assert_eq!(document_number("2612", &f), "2612");
+        assert_eq!(document_number("DRAFT", &f), "DRAFT");
+        assert_eq!(document_number("RE-2026-1042", &f), "RE-2026-1042");
+        assert_eq!(document_number("２６１２１０４２", &f), "２６１２１０４２");
     }
 }
