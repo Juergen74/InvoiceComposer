@@ -5,7 +5,7 @@
 use std::io::Read;
 use std::path::Path;
 
-use invoicecomposer::PrintDocument;
+use invoicecomposer::{PrintDocument, TotalRole};
 
 use crate::StudioError;
 
@@ -39,8 +39,23 @@ pub const DEMOS: [(&str, &str); 8] = [
     ("long-texts", include_str!("../../../demo/long-texts.json")),
 ];
 
-/// A demo document by name.
+/// The demo that has a side image.
+const WITH_SIDE_IMAGE: &str = "single-position";
+
+/// A demo document by name, as InvoiceTool would send it. All of them show
+/// the sample side image, so that its place in the theme is visible with
+/// each (only one of the files has it), and none has the amount still to
+/// pay, which InvoiceTool does not send.
 pub fn demo(name: &str) -> Result<PrintDocument, StudioError> {
+    let mut document = parse_demo(name)?;
+    if document.images.side_image.is_none() {
+        document.images.side_image = parse_demo(WITH_SIDE_IMAGE)?.images.side_image;
+    }
+    document.totals.retain(|line| line.role != TotalRole::Due);
+    Ok(document)
+}
+
+fn parse_demo(name: &str) -> Result<PrintDocument, StudioError> {
     let (_, json) = DEMOS
         .iter()
         .find(|(demo, _)| *demo == name)

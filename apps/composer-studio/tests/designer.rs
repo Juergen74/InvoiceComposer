@@ -21,10 +21,11 @@
 use std::path::{Path, PathBuf};
 
 use composer_studio::bundled::Template;
+use composer_studio::columns;
 use composer_studio::documents;
 use composer_studio::{Block, Edit, ExportFormat, Face, FontSource, Project, StudioError};
 use invoicecomposer::theme_spec::{ElementSpec, ImageSourceSpec, KindSpec, TextStyleSpec};
-use invoicecomposer::{Theme, ThemeError, ThemeOptions};
+use invoicecomposer::{Theme, ThemeError, ThemeOptions, TotalRole};
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -633,6 +634,83 @@ fn every_demo_document_parses() {
         documents::demo(name).unwrap_or_else(|e| panic!("{name}: {e}"));
     }
     assert!(documents::demo("nothing").is_err());
+}
+
+#[test]
+fn every_demo_document_shows_the_side_image() {
+    let project = classic();
+    for (name, _) in documents::DEMOS {
+        let (laid_out, _) = project.layout(&documents::demo(name).unwrap()).unwrap();
+        assert!(
+            laid_out.pages[0]
+                .items
+                .iter()
+                .any(|item| item.source.element == "side_image"),
+            "{name}"
+        );
+    }
+}
+
+/// InvoiceTool sends no amount still to pay, so the samples show none.
+#[test]
+fn no_demo_document_has_an_amount_still_to_pay() {
+    for (name, json) in documents::DEMOS {
+        let file = invoicecomposer::parse_document(json).unwrap();
+        let sample = documents::demo(name).unwrap();
+        assert_eq!(sample.totals.len(), file.totals.len() - 1, "{name}");
+        assert!(sample.totals.iter().all(|t| t.role != TotalRole::Due));
+    }
+}
+
+/// `(id, x, w)` of the table's columns after column `id` was resized.
+fn resized(project: &mut Project, id: &str, width: f64) -> Vec<(String, f64, f64)> {
+    let mut table = project.spec().element("positions").unwrap().clone();
+    let KindSpec::PositionsTable { w, columns, .. } = &mut table.kind else {
+        panic!("positions is a table");
+    };
+    let index = columns.iter().position(|column| column.id == id).unwrap();
+    columns::set_width(columns, index, width, *w);
+    let after = columns
+        .iter()
+        .map(|column| (column.id.clone(), column.x, column.w))
+        .collect();
+    project.apply(Edit::SetElement { element: table }).unwrap();
+    after
+}
+
+/// The description gives or takes the space, the columns between move, and
+/// the table stays closed and as wide as it was.
+#[test]
+fn resizing_a_column_moves_the_others() {
+    let widths = |columns: &[(String, f64, f64)]| -> Vec<f64> {
+        let mut x = 0.0;
+        for (id, left, width) in columns {
+            assert!((left - x).abs() < 1e-6, "{id} starts at {left}, not {x}");
+            x += width;
+        }
+        assert!(x <= 170.0 + 1e-6, "{x}");
+        columns.iter().map(|(_, _, width)| *width).collect()
+    };
+    let mut project = classic();
+    // Right of the description, left of it, and far too wide.
+    let wider = resized(&mut project, "unit", 22.0);
+    assert_eq!(widths(&wider), [8.0, 71.0, 16.0, 22.0, 21.0, 11.0, 21.0]);
+    let number = resized(&mut project, "number", 10.0);
+    assert_eq!(widths(&number), [10.0, 69.0, 16.0, 22.0, 21.0, 11.0, 21.0]);
+    // The description has no room to grow, but may shrink and grow back.
+    let full = resized(&mut project, "description", 90.0);
+    assert_eq!(widths(&full), widths(&number));
+    let narrower = resized(&mut project, "description", 60.0);
+    assert_eq!(
+        widths(&narrower),
+        [10.0, 60.0, 16.0, 22.0, 21.0, 11.0, 21.0]
+    );
+    assert_eq!(resized(&mut project, "description", 90.0), full);
+    // The limits leave every column room for text.
+    let limit = resized(&mut project, "amount", 500.0);
+    assert_eq!(widths(&limit)[1], 4.0);
+    let limit = resized(&mut project, "amount", 0.0);
+    assert_eq!(widths(&limit)[6], 2.0);
 }
 
 #[test]

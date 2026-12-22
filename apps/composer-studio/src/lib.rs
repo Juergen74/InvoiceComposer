@@ -16,6 +16,7 @@
 
 pub mod archive;
 pub mod bundled;
+pub mod columns;
 pub mod documents;
 pub mod folder;
 pub mod project;
