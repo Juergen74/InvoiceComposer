@@ -4,6 +4,11 @@ Date: 2026-12-18 · Status: **accepted** by Jonny on 2026-12-18, with the correc
 (`IMPLEMENTATION_ROADMAP.md` M5; `ARCHITECTURE.md` §4–§6; `INTEGRATION.md`;
 `TECHNOLOGY_ASSESSMENT.md` §6)
 
+> **Changed on 2026-12-22** (`M0_REVIEW_DECISIONS.md` §5): themes have no
+> `labels` and `formats` any more; every value and word is finished text from
+> the print document. §2.1, §2.2 and §4 describe the current format. The contract is
+> `INTEGRATION.md`. This document otherwise records the milestone as it was.
+
 ## 1. What M5 delivers
 
 A document and a theme folder now produce a real invoice page:
@@ -54,15 +59,15 @@ editors; the loader is the authority and also checks what a schema cannot.
 | `fonts` | Role → `{regular, bold}` file paths. |
 | `colors` | Name → `#RRGGBB`; styles and elements use a name or a hex value. |
 | `text_styles` | Name → font role, size (pt), bold, colour, `line_height` (mm, default 1.2 em), `baseline` (em from the top of a box to the first baseline; default the ascender; 0.8 = InvoiceTool). |
-| `labels` | Language → key → template. All languages have the same keys. |
-| `formats` | Language → date pattern, separators, amount pattern (`{number}`, `{symbol}`, `{code}`), grouping, fraction digits, currency symbols, unit names, service-period pattern, document-number groups (`document_number`, added after M8). |
+| `document_number` | Optional: prints a number of digits in groups, `{"groups": [2, 2]}` = `26 12 0007`. |
 | `elements` | Painted in order; each has `id`, `kind`, a frame `x y w h` (mm from the top left) and optional `anchor`. |
 
 Element kinds: `text` (template lines, or `parts` joined by a separator with
 empty parts left out; optional `min_size` to shrink to fit), `heading`
-(document title), `address` (issuer or recipient), `fields` (label/value
+(document title), `address` (issuer, recipient or delivery), `fields` (label/value
 rows with a tab stop), `rich_text` (introduction, closing, additional),
-`image` (PNG or SVG; `contain` or `fill`), `rect`, `line`, `columns` (e.g.
+`image` (the `source` `logo` or `side_image` of the document, or a PNG or
+SVG `asset` of the theme; `contain` or `fill`), `rect`, `line`, `columns` (e.g.
 the footer: blocks at fixed x or at natural width spread with equal gaps),
 `positions_table`, `totals`. Exactly one `positions_table` and one `totals`.
 
@@ -72,25 +77,23 @@ text follows the totals block, as InvoiceTool does).
 
 ### 2.2 Bindings and labels
 
-Templates contain literal text, `{field}`, `{label.key}`, and alternatives
-`{a|b}` (first non-empty); `{{`/`}}` are braces. The field catalogue is closed:
+Templates contain literal text, `{field}`, `{label.name}`,
+`{label.name:upper}` (in capitals), and alternatives `{a|b}` (first
+non-empty); `{{`/`}}` are braces. The field catalogue is closed:
 
 | Prefix | Fields |
 |---|---|
 | `document.` | `title` |
-| `issuer.`, `recipient.` | `name`, `contact_person`, `address.lines`, `address.street_line`, `address.postal_code`, `address.city`, `address.locality_line`, `address.country_code`, `address.country_name`, `contacts.phone/fax/email/website`, `tax_number`, `vat_id`, `bank.bank_name/account_holder/iban/bic`, `extra_lines` |
-| `info.` | `number`, `date`, `due_date`, `service`, `currency`, `place`, `buyer_reference`, `order_reference` |
+| `issuer.`, `recipient.`, `delivery.` | `name`, `contact_person`, `address_block`, `address.lines`, `address.street_line`, `address.postal_code`, `address.city`, `address.locality_line`, `address.country`, `contacts.phone/fax/email/website`, `tax_number`, `vat_id`, `bank.bank_name/account_holder/iban/bic`, `extra_lines` |
+| `info.` | `number`, `date`, `due_date`, `service`, `place`, `buyer_reference`, `order_reference` |
 | `payment.` | `terms`, `instructions` |
-| `totals.` | `net_total`, `gross_total`, `paid_amount`, `amount_due` |
-| `custom.` | any key the document's custom fields carry |
-| `position.` (table only) | `number`, `description`, `details`, `service`, `quantity`, `unit`, `unit_price`, `vat_rate`, `tax_category`, `tax_exemption_reason`, `net_amount` |
-| `vat.` (VAT rows only) | `rate`, `taxable_amount`, `vat_amount`, `tax_category`, `exemption_reason` |
-| `adjustment.` (adjustment rows only) | `label`, `amount`, `vat_rate` |
+| `totals.` | `net`, `gross`, `paid`, `due` (the amounts of those rows) |
+| `position.` (table only) | `number`, `description`, `details`, `service`, `quantity`, `unit`, `unit_price`, `vat_rate`, `net_amount`, `running_total` |
 
-Labels (`{label.key}`) live in the theme per language (M0 decision); the
-document's `language` picks them, falling back from `de-AT` to `de`. A label
-may contain fields but no other labels. A language the theme does not have
-is `LayoutError::Language`.
+Labels are supplied by the document, from a fixed list of names
+(`INTEGRATION.md` §4.2). A name outside the list is an error when the theme is
+loaded; one the document lacks is `LayoutError::MissingLabels`. Labels do not
+count when a row or part is hidden because its fields are empty.
 
 ### 2.3 Loading and validation
 
@@ -170,18 +173,16 @@ PDF gets vector artwork and the preview draws the same paths.
   padding; the separator stroked `gap_before` below the last row, the next
   row `gap_after` below it; the background as high as the rows. Every
   supplied VAT row is printed, in order (InvoiceTool hides 0 % rows; the
-  composer does not decide that). `vat_note` prints a line under a VAT row
-  when its fields are not empty, e.g. the exemption reason that § 14 UStG
-  requires for exempt and reverse-charge groups. Adjustments in the
-  document without an `adjustments` row are `LayoutError::NotShown`.
+  composer does not decide that). `note` styles the line under a row that has
+  a note, e.g. the exemption reason that § 14 UStG
+  requires for exempt and reverse-charge groups. A row of the
+  document whose role the theme does not list is `LayoutError::NotShown`.
 - **Columns.** `spread`: natural widths (labels share a tab stop per block,
   `min_width_text` sets a minimum, wrapped entries do not widen a block),
   first block at the left edge, last ending at the right edge, equal integer
   gaps. Too wide is an overflow error.
-- **Formatting.** Dates by pattern; amounts by pattern with the currency
-  symbol; quantities and rates with their own grouping and minimum fraction
-  digits; units mapped by name (lower case) or printed as supplied. No
-  rounding anywhere (see §1).
+- **Formatting.** None: values are printed as supplied. Only the document
+  number may be set in groups (`document_number`).
 - **Metadata.** PDF title "‹document title› ‹number›", author = issuer name,
   language = document language.
 - **Source tags.** Every item carries its element, frame and data path
@@ -189,7 +190,7 @@ PDF gets vector artwork and the preview draws the same paths.
 
 ## 4. API (facade)
 
-`Theme::{load, load_with, check_json, id, name, description, languages,
+`Theme::{load, load_with, check_json, id, name, description, labels,
 warnings, element_ids}`, `ThemeOptions`, `ThemeWarning`, `ThemeError`;
 `layout(&document, &theme) -> LaidOutDocument`, `layout_with_warnings`,
 `LayoutWarning`, `LayoutError`, `compose_pdf`; `vector::{VectorGraphic,
