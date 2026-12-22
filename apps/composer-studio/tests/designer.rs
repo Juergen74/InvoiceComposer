@@ -25,7 +25,7 @@ use composer_studio::columns;
 use composer_studio::documents;
 use composer_studio::{Block, Edit, ExportFormat, Face, FontSource, Project, StudioError};
 use invoicecomposer::theme_spec::{ElementSpec, ImageSourceSpec, KindSpec, TextStyleSpec};
-use invoicecomposer::{Theme, ThemeError, ThemeOptions};
+use invoicecomposer::{Theme, ThemeError, ThemeOptions, TotalRole};
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -648,6 +648,17 @@ fn every_demo_document_shows_the_side_image() {
                 .any(|item| item.source.element == "side_image"),
             "{name}"
         );
+    }
+}
+
+/// InvoiceTool sends no amount still to pay, so the samples show none.
+#[test]
+fn no_demo_document_has_an_amount_still_to_pay() {
+    for (name, json) in documents::DEMOS {
+        let file = invoicecomposer::parse_document(json).unwrap();
+        let sample = documents::demo(name).unwrap();
+        assert_eq!(sample.totals.len(), file.totals.len() - 1, "{name}");
+        assert!(sample.totals.iter().all(|t| t.role != TotalRole::Due));
     }
 }
 

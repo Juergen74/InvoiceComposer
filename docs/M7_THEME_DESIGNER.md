@@ -20,7 +20,8 @@ a live preview:
   archive, export as a folder or a zip archive, export a sample PDF.
 - **Documents**: the eight demo invoices, or an invoice exported by
   InvoiceTool as a print document (JSON). The designer adds the sample side
-  image to the demos that have none.
+  image to the demos that have none and leaves out the amount still to pay
+  ("Zu zahlen"), which InvoiceTool does not send.
 - **Preview**: every page, zoom 25–400 %, element bounds, click an element
   to select it (highlighted on the page), the selected element's whole
   extent highlighted, layout and render times shown.
