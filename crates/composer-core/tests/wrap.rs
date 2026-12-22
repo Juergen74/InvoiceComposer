@@ -16,7 +16,7 @@ use std::path::Path;
 use common::{lato, source_sans, source_sans_bold};
 use composer_core::display::{FontSet, Item, Length, Point, Primitive, Rect, Rgb, SourceTag};
 use composer_core::layout::text::{TextPlacement, text_items};
-use composer_core::model::v1::{InvoiceDocument, RichText};
+use composer_core::model::v1::{PrintDocument, RichText};
 use composer_core::text::{
     Alignment, FontFace, FontPair, FontSize, Span, TextBlock, TextError, TextWarning, wrap,
 };
@@ -257,7 +257,7 @@ struct Style<'a> {
     size: FontSize,
 }
 
-fn set_document(out: &mut String, file: &str, document: &InvoiceDocument, style: &Style<'_>) {
+fn set_document(out: &mut String, file: &str, document: &PrintDocument, style: &Style<'_>) {
     let texts = [
         ("introduction", &document.texts.introduction),
         ("closing", &document.texts.closing),

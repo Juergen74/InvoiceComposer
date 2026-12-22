@@ -14,10 +14,9 @@ mod bundled;
 use bundled::{demo, theme, theme_dir};
 use composer_core::display::{Item, LaidOutDocument, Primitive};
 use composer_core::geometry::Length;
-use composer_core::layout::{LayoutWarning, layout};
-use composer_core::model::Decimal;
-use composer_core::model::v1::{TaxCategory, VatLine};
-use composer_core::theme::{Theme, ThemeFiles, ThemeOptions, ThemeSpec};
+use composer_core::layout::{LayoutError, LayoutWarning, check_image, layout};
+use composer_core::model::v1::{Label, Party, PrintImage, TotalLine, TotalRole};
+use composer_core::theme::{PictureError, Theme, ThemeFiles, ThemeOptions, ThemeSpec};
 
 fn classic() -> Theme {
     theme("classic")
@@ -106,19 +105,17 @@ fn amounts_are_printed_exactly_as_supplied() {
 }
 
 #[test]
-fn every_vat_row_is_printed_as_supplied_in_order() {
+fn every_totals_row_is_printed_as_supplied_in_order() {
     // The composer prints the VAT rows it is given, 0 % rows included, in
-    // the given order, with the exemption reason under the row.
+    // the given order, with the note under the row.
     let mut document = demo("domestic");
-    let mut exempt = VatLine::new(
-        Some(TaxCategory::Exempt),
-        Decimal::parse("0").unwrap(),
-        Decimal::parse("9.00").unwrap(),
-        Decimal::parse("0.00").unwrap(),
+    let mut exempt = TotalLine::new(
+        TotalRole::Vat,
+        "zzgl. 0 % USt. auf 9,00\u{a0}€",
+        "0,00\u{a0}€",
     );
-    exempt.exemption_reason = Some("Steuerfrei nach § 4 Nr. 21 UStG".into());
-    document.totals.vat.push(exempt);
-    document.totals.vat.swap(0, 2);
+    exempt.note = Some("Steuerfrei nach § 4 Nr. 21 UStG".into());
+    document.totals.insert(1, exempt);
     let laid_out = layout(&document, &classic()).unwrap().document;
     let totals = texts(&laid_out, "totals");
     assert_eq!(
@@ -127,12 +124,123 @@ fn every_vat_row_is_printed_as_supplied_in_order() {
             "zzgl. 0 % USt. auf 9,00\u{a0}€",
             "0,00\u{a0}€",
             "Steuerfrei nach § 4 Nr. 21 UStG",
-            "zzgl. 7 % USt. auf 69,80\u{a0}€",
-            "4,89\u{a0}€",
             "zzgl. 19 % USt. auf 1.818,40\u{a0}€",
             "345,50\u{a0}€",
+            "zzgl. 7 % USt. auf 69,80\u{a0}€",
+            "4,89\u{a0}€",
         ]
     );
+}
+
+/// Every label comes from the document: any language prints with the same
+/// theme, and a label the theme needs but the document lacks is an error
+/// naming it, not a gap on the invoice.
+#[test]
+fn labels_come_from_the_document() {
+    let mut document = demo("domestic");
+    document
+        .labels
+        .insert(Label::InvoiceNumber, "N° de facture".into());
+    document
+        .labels
+        .insert(Label::ColDescription, "Désignation".into());
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    assert!(texts(&laid_out, "info").contains(&"N° de facture".to_owned()));
+    assert!(texts(&laid_out, "positions").contains(&"Désignation".to_owned()));
+
+    document.labels.remove(&Label::Iban);
+    document.labels.remove(&Label::Date);
+    match layout(&document, &classic()) {
+        Err(LayoutError::MissingLabels { labels }) => {
+            assert_eq!(labels, [Label::Date, Label::Iban]);
+        }
+        other => panic!("{:?}", other.map(|l| l.warnings)),
+    }
+}
+
+/// A draft without a number prints the page without the number and its
+/// label.
+#[test]
+fn an_empty_number_leaves_its_row_out() {
+    let mut document = demo("domestic");
+    document.info.number = String::new();
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    let info = texts(&laid_out, "info");
+    assert_eq!(info[0], "Datum", "{info:?}");
+    assert_eq!(laid_out.metadata.title.as_deref(), Some("Rechnung"));
+}
+
+#[test]
+fn images_come_from_the_document() {
+    // Without images nothing is printed in their place.
+    let mut document = demo("single-position");
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    assert!(!items(&laid_out, "logo").is_empty());
+    assert!(!items(&laid_out, "side_image").is_empty());
+    document.images.logo = None;
+    document.images.side_image = None;
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    assert!(items(&laid_out, "logo").is_empty());
+    assert!(items(&laid_out, "side_image").is_empty());
+
+    // A PNG keeps its proportions inside the theme's frame.
+    let png = std::fs::read(bundled::workspace_dir().join("testdata/display/assets/logo-rgba.png"))
+        .unwrap();
+    document.images.logo = Some(PrintImage::Png(png));
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    let logo = items(&laid_out, "logo");
+    assert!(matches!(logo[0].primitive, Primitive::Image { .. }));
+
+    // An image that cannot be printed is an error naming it, and can be
+    // found before.
+    let text = PrintImage::Svg(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text y="5">A</text></svg>"#
+            .into(),
+    );
+    assert!(matches!(check_image(&text), Err(PictureError::Svg(_))));
+    document.images.logo = Some(text);
+    match layout(&document, &classic()) {
+        Err(LayoutError::Image { image, .. }) => assert_eq!(image, "images.logo"),
+        other => panic!("{:?}", other.map(|l| l.warnings)),
+    }
+}
+
+#[test]
+fn the_delivery_address_is_printed_when_there_is_one() {
+    let mut document = demo("domestic");
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    assert!(items(&laid_out, "delivery").is_empty());
+    let mut delivery = Party::new("Lager Nord", document.recipient.address.clone());
+    delivery.address.lines = vec!["Hafenstraße 1".into()];
+    document.delivery = Some(delivery);
+    let laid_out = layout(&document, &classic()).unwrap().document;
+    assert_eq!(
+        texts(&laid_out, "delivery"),
+        [
+            "Lieferadresse",
+            "Lager Nord",
+            "Hafenstraße 1",
+            "54321 Beispielstadt"
+        ]
+    );
+}
+
+/// A row the theme has no place for is an error: an invoice never silently
+/// loses an amount.
+#[test]
+fn a_totals_row_the_theme_does_not_show_is_an_error() {
+    let theme = classic_with(|json| {
+        let totals = element(json, "totals");
+        totals["rows"] = serde_json::json!(["net", "vat", "separator", "gross"]);
+        totals["styles"] = serde_json::json!({});
+    });
+    let mut document = demo("domestic");
+    assert!(matches!(
+        layout(&document, &theme),
+        Err(LayoutError::NotShown { .. })
+    ));
+    document.totals.retain(|line| line.role != TotalRole::Due);
+    assert!(layout(&document, &theme).is_ok());
 }
 
 #[test]
@@ -279,7 +387,7 @@ fn the_return_line_falls_back_to_fewer_parts() {
 #[test]
 fn invoice_numbers_of_digits_are_grouped_for_print() {
     let theme = classic_with(|json| {
-        json["formats"]["de"]["document_number"] = serde_json::json!({ "groups": [2, 2] });
+        json["document_number"] = serde_json::json!({ "groups": [2, 2] });
     });
     let mut document = demo("sixty-positions");
     document.info.number = "26121042".into();
@@ -309,7 +417,7 @@ fn invoice_numbers_of_digits_are_grouped_for_print() {
 }
 
 #[test]
-fn english_documents_use_the_english_labels_and_formats() {
+fn english_documents_print_their_english_text() {
     let document = lay_out("international");
     assert_eq!(texts(&document, "heading"), ["Invoice"]);
     let totals = texts(&document, "totals");

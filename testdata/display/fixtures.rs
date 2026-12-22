@@ -341,10 +341,10 @@ pub fn two_pages() -> LaidOutDocument {
 /// VAT rates), for the preview's speed target and as the busiest page of
 /// the comparisons.
 ///
-/// **A stand-in, not a layout**: there is no layout engine before M5, so
+/// **A stand-in, not a layout**: made before the layout engine (M5), so
 /// the data is placed at fixed coordinates in this test file, set with the
-/// same `wrap` and `text_items` the layout engine will use. Amounts are the
-/// document's strings as InvoiceTool sent them (no formatting before M5).
+/// same `wrap` and `text_items` the layout engine uses. Values are the
+/// document's strings as InvoiceTool sent them.
 pub fn invoice() -> LaidOutDocument {
     let json = std::fs::read_to_string(workspace_dir().join("demo/many-positions.json")).unwrap();
     let data = composer_core::model::from_json(&json).unwrap();
@@ -529,24 +529,15 @@ pub fn invoice() -> LaidOutDocument {
         },
     ));
     y += 2_000;
-    let totals = &data.totals;
-    let mut lines = vec![(
-        "Summe netto".to_owned(),
-        totals.net_total.as_str().to_owned(),
-        "totals.net_total".to_owned(),
-    )];
-    for (index, vat) in totals.vat.iter().enumerate() {
-        lines.push((
-            format!("USt. {} %", vat.rate.as_str()),
-            vat.vat_amount.as_str().to_owned(),
-            format!("totals.vat[{index}]"),
-        ));
-    }
-    lines.push((
-        "Gesamtbetrag".to_owned(),
-        totals.gross_total.as_str().to_owned(),
-        "totals.gross_total".to_owned(),
-    ));
+    let lines: Vec<(&str, &str, String)> = data
+        .totals
+        .iter()
+        .enumerate()
+        .map(|(index, line)| {
+            let label = line.label.as_str();
+            (label, line.amount.as_str(), format!("totals[{index}]"))
+        })
+        .collect();
     items.push(Item::new(
         SourceTag::new("totals", rect(120, 0, 70, 0)),
         Primitive::Rect {

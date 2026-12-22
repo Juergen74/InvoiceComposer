@@ -46,10 +46,9 @@ pub struct ThemeSpec {
     pub colors: BTreeMap<String, String>,
     /// Named text styles.
     pub text_styles: BTreeMap<String, TextStyleSpec>,
-    /// Language → label key → text (a template).
-    pub labels: BTreeMap<String, BTreeMap<String, String>>,
-    /// Language → number, date and amount formats.
-    pub formats: BTreeMap<String, FormatSpec>,
+    /// How the document number is printed, e.g. `26121042` as `26 12 1042`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document_number: Option<DocumentNumberSpec>,
     /// The elements in painting order.
     pub elements: Vec<ElementSpec>,
 }
@@ -102,7 +101,10 @@ impl ThemeSpec {
             add(&font.bold);
         }
         for element in &self.elements {
-            if let KindSpec::Image { asset, .. } = &element.kind {
+            if let KindSpec::Image {
+                asset: Some(asset), ..
+            } = &element.kind
+            {
                 add(asset);
             }
         }
@@ -167,39 +169,6 @@ pub struct TextStyleSpec {
     pub baseline: Option<f64>,
 }
 
-/// The formats of one language.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FormatSpec {
-    /// Date pattern, e.g. `DD.MM.YYYY`.
-    pub date: String,
-    /// Decimal separator.
-    pub decimal_separator: String,
-    /// Group separator.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub group_separator: String,
-    /// Amounts.
-    pub amount: AmountSpec,
-    /// Quantities.
-    #[serde(default, skip_serializing_if = "NumberSpec::is_default")]
-    pub quantity: NumberSpec,
-    /// VAT rates.
-    #[serde(default, skip_serializing_if = "NumberSpec::is_default")]
-    pub rate: NumberSpec,
-    /// Currency code → symbol.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub currencies: BTreeMap<String, String>,
-    /// Unit as written (lower case) → printed unit.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub units: BTreeMap<String, String>,
-    /// Service period pattern.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub period: Option<String>,
-    /// How the document number is printed, e.g. `26121042` as `26 12 1042`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub document_number: Option<DocumentNumberSpec>,
-}
-
 /// Groups a document number of digits for print only; the data (and the
 /// e-invoice XML) keep the number as supplied.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,41 +184,6 @@ pub struct DocumentNumberSpec {
 
 fn default_number_separator() -> String {
     " ".to_owned()
-}
-
-/// How amounts are printed.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AmountSpec {
-    /// E.g. `{number} {symbol}`.
-    pub pattern: String,
-    /// Group thousands.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub group: bool,
-    /// Pad the fraction with zeros up to this many digits.
-    #[serde(default, skip_serializing_if = "is_zero_u8")]
-    pub min_fraction_digits: u8,
-    /// More fraction digits than this is an error.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_fraction_digits: Option<u8>,
-}
-
-/// How quantities and rates are printed.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NumberSpec {
-    /// Group thousands.
-    #[serde(default)]
-    pub group: bool,
-    /// Pad the fraction with zeros up to this many digits.
-    #[serde(default, skip_serializing_if = "is_zero_u8")]
-    pub min_fraction_digits: u8,
-}
-
-impl NumberSpec {
-    fn is_default(&self) -> bool {
-        *self == Self::default()
-    }
 }
 
 /// One element: its `id`, its `kind` with the kind's own fields, and the
@@ -357,7 +291,9 @@ pub struct AnchorSpec {
 /// from the top left of the page) and an optional anchor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-#[allow(missing_docs)]
+// A theme has a few dozen elements: the size of the largest variant (the
+// table) does not matter.
+#[allow(missing_docs, clippy::large_enum_variant)]
 pub enum KindSpec {
     /// One text: `text` (lines) or `parts` joined with `separator`.
     Text {
@@ -439,15 +375,22 @@ pub enum KindSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         anchor: Option<AnchorSpec>,
     },
-    /// A PNG or SVG asset.
+    /// The logo or side image of the document (`source`), or decoration of
+    /// the theme: a PNG or SVG file of its folder (`asset`).
     Image {
         x: f64,
         y: f64,
         w: f64,
         h: f64,
-        asset: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<ImageSourceSpec>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asset: Option<String>,
         #[serde(default, skip_serializing_if = "FitSpec::is_contain")]
         fit: FitSpec,
+        /// Where a picture narrower than the box goes; default centred.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        align: Option<AlignSpec>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         anchor: Option<AnchorSpec>,
     },
@@ -519,6 +462,14 @@ pub enum KindSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         header: Option<HeaderSpec>,
         columns: Vec<TableColumnSpec>,
+        /// Under the last row of a page the table continues from: the
+        /// running net total, with the label `subtotal`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subtotal: Option<PageTotalSpec>,
+        /// Above the first row of a following page: the same amount, with
+        /// the label `carried_forward`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        carried_forward: Option<PageTotalSpec>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         anchor: Option<AnchorSpec>,
     },
@@ -540,9 +491,8 @@ pub enum KindSpec {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         separator: Option<SeparatorSpec>,
         rows: Vec<String>,
-        labels: BTreeMap<String, String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        vat_note: Option<VatNoteSpec>,
+        note: Option<NoteSpec>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         anchor: Option<AnchorSpec>,
     },
@@ -713,13 +663,10 @@ impl KindSpec {
     }
 }
 
-/// A line under each VAT row whose fields are not all empty, e.g. the
-/// exemption reason of a tax-exempt group.
+/// The note under a totals row that has one, e.g. why no VAT is charged.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VatNoteSpec {
-    /// Template.
-    pub text: String,
+pub struct NoteSpec {
     /// Text style.
     pub style: String,
     /// Space above, mm.
@@ -737,11 +684,21 @@ pub struct FieldRowSpec {
     pub value: String,
 }
 
+/// The image of the document an image element shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageSourceSpec {
+    /// The seller's logo.
+    Logo,
+    /// The seller's side image.
+    SideImage,
+}
+
 /// How an image fills its box.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FitSpec {
-    /// Scaled to fit, aspect ratio kept, centred (default).
+    /// Scaled to fit, aspect ratio kept, centred vertically (default).
     #[default]
     Contain,
     /// Stretched to the box.
@@ -854,6 +811,37 @@ fn yes() -> bool {
     true
 }
 
+/// The line with the running net total at the foot or top of a page. Its
+/// label and amount come from the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageTotalSpec {
+    /// Text style.
+    pub style: String,
+    /// Height of the line, mm.
+    pub height: f64,
+    /// Space between the line and the rows, mm.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub gap: f64,
+    /// The column the label starts in; it may run over the columns after it.
+    pub label_column: String,
+    /// The column the amount ends in, at its right edge.
+    pub amount_column: String,
+    /// A rule across the table on the side of the rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<RuleSpec>,
+}
+
+/// A horizontal rule.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RuleSpec {
+    /// Colour name or `#RRGGBB`.
+    pub color: String,
+    /// Width in points.
+    pub width_pt: f64,
+}
+
 /// The table's frame on following pages: same `x` and `w`, its own `y`
 /// and `h`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -956,11 +944,6 @@ fn is_true(value: &bool) -> bool {
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_zero(value: &f64) -> bool {
     *value == 0.0
-}
-
-#[allow(clippy::trivially_copy_pass_by_ref)]
-fn is_zero_u8(value: &u8) -> bool {
-    *value == 0
 }
 
 /// The canonical layout of the JSON text.

@@ -1,19 +1,14 @@
-//! The versioned integration model and its JSON form.
-//!
-//! [`v1`] is the current version. A breaking change adds `v2`; older versions
-//! stay readable (converted) for at least one release.
+//! The print document and its JSON form: [`v1`], the only version so far.
 
+mod base64;
+mod language;
 pub mod v1;
-mod value;
 
 use std::fmt;
 
 use serde::Deserialize;
 
-pub use value::{
-    CountryCode, CurrencyCode, Date, Decimal, LanguageTag, OtherTaxCode, TaxCategory, ValueError,
-    ValueKind,
-};
+pub use language::{LanguageTag, LanguageTagError};
 
 /// Limits that protect against hostile or broken input.
 pub mod limits {
@@ -21,8 +16,10 @@ pub mod limits {
     pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
     /// Longest accepted text value, in characters.
     pub const MAX_TEXT_CHARS: usize = 10_000;
-    /// Most entries in any one list (positions, VAT rows, runs, lines, …).
+    /// Most entries in any one list (positions, totals, runs, lines, …).
     pub const MAX_ITEMS: usize = 10_000;
+    /// Largest image file accepted, in bytes (4 MiB).
+    pub const MAX_IMAGE_BYTES: usize = 4 * 1024 * 1024;
 }
 
 /// Why a document was rejected.
@@ -31,14 +28,14 @@ pub mod limits {
 /// |---|---|
 /// | larger than [`limits::MAX_INPUT_BYTES`] | [`DocumentError::TooLarge`] |
 /// | not JSON | [`DocumentError::Syntax`] |
-/// | `"model"` missing or not `"invoicecomposer-invoice"` | [`DocumentError::UnsupportedModel`] |
+/// | `"model"` missing or not `"invoicecomposer-print"` | [`DocumentError::UnsupportedModel`] |
 /// | `"model_version"` missing or not a supported version | [`DocumentError::UnsupportedVersion`] |
-/// | unknown or missing field, wrong JSON type, invalid decimal, date or code | [`DocumentError::Data`] |
-/// | empty invoice number | [`DocumentError::EmptyField`] |
+/// | unknown or missing field, unknown label name, wrong JSON type | [`DocumentError::Data`] |
+/// | blank amount | [`DocumentError::EmptyField`] |
 /// | text too long / list too long / control character | [`DocumentError::TooLong`] / [`DocumentError::TooManyItems`] / [`DocumentError::ControlCharacter`] |
-/// | two VAT rows with the same (tax category, rate) | [`DocumentError::DuplicateVatEntry`] |
-/// | service period ending before it starts | [`DocumentError::InvalidPeriod`] |
-/// | bad or repeated custom field key | [`DocumentError::InvalidCustomFieldKey`] / [`DocumentError::DuplicateCustomFieldKey`] |
+/// | not exactly one net and one gross total, or two paid or due amounts | [`DocumentError::TotalRows`] |
+/// | a brace in the page label that is not `{page}` or `{pages}` | [`DocumentError::PageLabel`] |
+/// | image larger than [`limits::MAX_IMAGE_BYTES`] | [`DocumentError::ImageTooLarge`] |
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DocumentError {
@@ -69,18 +66,18 @@ pub enum DocumentError {
         found: Option<String>,
     },
     /// Well-formed JSON that does not fit the model: unknown or missing
-    /// field, wrong JSON type, or an invalid value (decimal, date, code).
+    /// field, unknown label name, wrong JSON type, or an invalid value.
     Data {
         /// 1-based line.
         line: usize,
         /// 1-based column.
         column: usize,
-        /// What is wrong, e.g. `invalid decimal "1,5": …`.
+        /// What is wrong, e.g. ``unknown field `discount` ``.
         message: String,
     },
     /// A field that must not be empty is empty or blank.
     EmptyField {
-        /// Field path, e.g. `info.number`.
+        /// Field path, e.g. `totals[0].amount`.
         path: String,
     },
     /// A text exceeds [`limits::MAX_TEXT_CHARS`].
@@ -106,35 +103,28 @@ pub enum DocumentError {
         /// Field path.
         path: String,
     },
-    /// Two VAT breakdown rows have the same tax category and rate.
-    DuplicateVatEntry {
-        /// Index of the second row in `totals.vat`.
-        index: usize,
-        /// Index of the first row with the same key.
-        first_index: usize,
-        /// The tax category code, if any.
-        tax_category: Option<String>,
-        /// The rate, as given in the second row.
-        rate: String,
+    /// The totals need exactly one net and one gross row, and at most one
+    /// paid and one due row.
+    TotalRows {
+        /// The role that is missing or repeated.
+        role: v1::TotalRole,
+        /// How many rows have it.
+        count: usize,
     },
-    /// A service period ends before it starts.
-    InvalidPeriod {
+    /// The page label contains a brace that is not part of `{page}` or
+    /// `{pages}`.
+    PageLabel {
+        /// The label.
+        value: String,
+    },
+    /// An image exceeds [`limits::MAX_IMAGE_BYTES`].
+    ImageTooLarge {
         /// Field path.
         path: String,
-    },
-    /// A custom field key is not 1–64 of `a-z`, `0-9`, `_`.
-    InvalidCustomFieldKey {
-        /// Field path.
-        path: String,
-    },
-    /// Two custom fields have the same key.
-    DuplicateCustomFieldKey {
-        /// Index of the second field.
-        index: usize,
-        /// Index of the first field with the key.
-        first_index: usize,
-        /// The key.
-        key: String,
+        /// Its size in bytes.
+        size: usize,
+        /// The limit.
+        limit: usize,
     },
     /// Serialising the document failed (not expected for valid documents).
     Serialize {
@@ -198,29 +188,23 @@ impl fmt::Display for DocumentError {
                 f,
                 "{path} contains a control character (only newline and tab are allowed)"
             ),
-            Self::DuplicateVatEntry {
-                index,
-                first_index,
-                tax_category,
-                rate,
-            } => write!(
-                f,
-                "totals.vat[{index}] repeats tax category {} with rate {rate} of totals.vat[{first_index}]; \
-                 InvoiceTool must supply one row per (tax category, rate)",
-                tax_category.as_deref().unwrap_or("(none)")
-            ),
-            Self::InvalidPeriod { path } => write!(f, "{path} ends before it starts"),
-            Self::InvalidCustomFieldKey { path } => {
-                write!(f, "{path} must be 1-64 characters of a-z, 0-9 and _")
+            Self::TotalRows { role, count: 0 } => {
+                write!(f, "totals have no `{}` row", role.name())
             }
-            Self::DuplicateCustomFieldKey {
-                index,
-                first_index,
-                key,
-            } => write!(
+            Self::TotalRows { role, count } => {
+                write!(
+                    f,
+                    "totals have {count} `{}` rows, one is allowed",
+                    role.name()
+                )
+            }
+            Self::PageLabel { value } => write!(
                 f,
-                "custom_fields[{index}] repeats key \"{key}\" of custom_fields[{first_index}]"
+                "labels.page {value:?} may contain only the placeholders {{page}} and {{pages}}"
             ),
+            Self::ImageTooLarge { path, size, limit } => {
+                write!(f, "{path} is {size} bytes, more than the limit of {limit}")
+            }
             Self::Serialize { message } => write!(f, "cannot serialise document: {message}"),
         }
     }
@@ -236,11 +220,8 @@ struct Header {
     model_version: Option<serde_json::Value>,
 }
 
-/// Parses and validates a document in any supported version.
-///
-/// Returns the current version's type; older versions are converted (only v1
-/// exists so far).
-pub fn from_json(json: &str) -> Result<v1::InvoiceDocument, DocumentError> {
+/// Parses and validates a document.
+pub fn from_json(json: &str) -> Result<v1::PrintDocument, DocumentError> {
     if json.len() > limits::MAX_INPUT_BYTES {
         return Err(DocumentError::TooLarge {
             size: json.len(),
@@ -264,7 +245,7 @@ pub fn from_json(json: &str) -> Result<v1::InvoiceDocument, DocumentError> {
             });
         }
     }
-    let document: v1::InvoiceDocument = serde_json::from_str(json).map_err(json_error)?;
+    let document: v1::PrintDocument = serde_json::from_str(json).map_err(json_error)?;
     v1::validate(&document)?;
     Ok(document)
 }
@@ -272,7 +253,7 @@ pub fn from_json(json: &str) -> Result<v1::InvoiceDocument, DocumentError> {
 /// Validates a document and writes its canonical JSON form: `serde_json`'s
 /// pretty form (two-space indentation) plus a final newline. Parsing this text
 /// and writing it again gives the same bytes.
-pub fn to_json(document: &v1::InvoiceDocument) -> Result<String, DocumentError> {
+pub fn to_json(document: &v1::PrintDocument) -> Result<String, DocumentError> {
     v1::validate(document)?;
     let mut text =
         serde_json::to_string_pretty(document).map_err(|error| DocumentError::Serialize {

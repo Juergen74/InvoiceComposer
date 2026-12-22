@@ -14,9 +14,8 @@ pub use display_fixtures::*;
 use std::path::{Path, PathBuf};
 
 use composer_core::display::{LaidOutDocument, Primitive};
-use composer_core::model::Date;
 use composer_pdf::{
-    AssociatedFile, FacturXDocumentType, PdfOptions, Timestamp, XmpExtension, write_pdf,
+    AssociatedFile, Date, FacturXDocumentType, PdfOptions, Timestamp, XmpExtension, write_pdf,
 };
 
 pub fn factur_x_xml() -> Vec<u8> {
@@ -25,7 +24,7 @@ pub fn factur_x_xml() -> Vec<u8> {
 }
 
 pub fn timestamp() -> Timestamp {
-    Timestamp::utc(Date::parse("2026-12-18").unwrap(), 12, 30, 0).unwrap()
+    Timestamp::utc(Date::new(2026, 12, 18).unwrap(), 12, 30, 0).unwrap()
 }
 
 /// The options InvoiceTool passes for a Factur-X EN 16931 invoice.

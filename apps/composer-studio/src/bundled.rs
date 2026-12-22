@@ -36,10 +36,6 @@ impl Template {
                 include_str!("../../../themes/classic/theme.json"),
                 vec![
                     (
-                        "assets/logo-placeholder.svg",
-                        include_bytes!("../../../themes/classic/assets/logo-placeholder.svg"),
-                    ),
-                    (
                         "fonts/OFL-SourceSans3.txt",
                         include_bytes!("../../../themes/classic/fonts/OFL-SourceSans3.txt"),
                     ),
@@ -56,10 +52,6 @@ impl Template {
             Self::Modern => (
                 include_str!("../../../themes/modern/theme.json"),
                 vec![
-                    (
-                        "assets/logo-placeholder.svg",
-                        include_bytes!("../../../themes/modern/assets/logo-placeholder.svg"),
-                    ),
                     (
                         "fonts/Lato-Bold.ttf",
                         include_bytes!("../../../themes/modern/fonts/Lato-Bold.ttf"),

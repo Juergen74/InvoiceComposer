@@ -83,7 +83,6 @@ fn reading_a_folder_keeps_every_file_but_theme_json() {
         paths,
         [
             "README.md",
-            "assets/logo-placeholder.svg",
             "fonts/OFL-SourceSans3.txt",
             "fonts/SourceSans3-Bold.otf",
             "fonts/SourceSans3-Regular.otf",
@@ -137,7 +136,6 @@ fn referenced_files_list_fonts_then_assets() {
         [
             "fonts/SourceSans3-Regular.otf",
             "fonts/SourceSans3-Bold.otf",
-            "assets/logo-placeholder.svg",
         ]
     );
     assert_eq!(

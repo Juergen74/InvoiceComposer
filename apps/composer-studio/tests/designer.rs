@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use composer_studio::bundled::Template;
 use composer_studio::documents;
 use composer_studio::{Block, Edit, ExportFormat, Face, FontSource, Project, StudioError};
-use invoicecomposer::theme_spec::{KindSpec, TextStyleSpec};
+use invoicecomposer::theme_spec::{ElementSpec, ImageSourceSpec, KindSpec, TextStyleSpec};
 use invoicecomposer::{Theme, ThemeError, ThemeOptions};
 
 fn workspace() -> PathBuf {
@@ -58,6 +58,13 @@ fn style(project: &Project, name: &str) -> TextStyleSpec {
     project.spec().text_styles[name].clone()
 }
 
+/// A new decoration: an image element that shows a file of the theme.
+fn ornament(project: &Project) -> ElementSpec {
+    let mut element = project.new_block(Block::Image, None);
+    element.id = "ornament".into();
+    element
+}
+
 /// The edits of the round-trip test: one of each kind the designer offers.
 fn edit_classic(project: &mut Project) {
     let edits = [
@@ -82,17 +89,17 @@ fn edit_classic(project: &mut Project) {
                 ..style(project, "heading")
             },
         },
-        Edit::SetLabel {
-            language: "de".into(),
-            key: "net_total".into(),
-            text: "Nettobetrag".into(),
-        },
         Edit::SetFlowBottom {
             flow_bottom: Some(265.0),
         },
+        Edit::AddElement {
+            element: ornament(project),
+            index: None,
+            image: Some(("ornament.svg".into(), data("exported-logo.svg"))),
+        },
         Edit::ReplaceImage {
-            element: "logo".into(),
-            file_name: "Firmen Logo.svg".into(),
+            element: "ornament".into(),
+            file_name: "Neues Ornament.svg".into(),
             bytes: data("logo.svg"),
         },
     ];
@@ -123,12 +130,12 @@ fn a_theme_made_in_the_designer_loads_unchanged() {
     let expected = std::fs::read_to_string(&expected_path).unwrap();
     assert_eq!(saved, expected);
 
-    // The replaced logo is in the folder, the old one is gone.
+    // The new picture is in the folder, the one it replaced is gone.
     assert_eq!(
-        std::fs::read(folder.join("assets/Firmen_Logo.svg")).unwrap(),
+        std::fs::read(folder.join("assets/Neues_Ornament.svg")).unwrap(),
         data("logo.svg")
     );
-    assert!(!folder.join("assets/logo-placeholder.svg").exists());
+    assert!(!folder.join("assets/ornament.svg").exists());
     // The fonts are the bundled ones.
     for font in ["SourceSans3-Regular.otf", "SourceSans3-Bold.otf"] {
         assert_eq!(
@@ -233,12 +240,13 @@ fn invalid_input_is_refused_with_the_composers_error() {
     );
     assert!(error.to_string().contains("embed"), "{error}");
 
+    let ornament = ornament(&project);
     let error = refused(
         &mut project,
-        Edit::ReplaceImage {
-            element: "logo".into(),
-            file_name: "text.svg".into(),
-            bytes: data("text.svg"),
+        Edit::AddElement {
+            element: ornament,
+            index: None,
+            image: Some(("text.svg".into(), data("text.svg"))),
         },
     );
     assert!(matches!(error, ThemeError::Svg { .. }), "{error}");
@@ -277,6 +285,15 @@ fn invalid_input_is_refused_with_the_composers_error() {
     );
 
     // Structural mistakes are refused too, without touching the theme.
+    // The logo is not the theme's to replace.
+    assert!(matches!(
+        project.apply(Edit::ReplaceImage {
+            element: "logo".into(),
+            file_name: "logo.svg".into(),
+            bytes: data("logo.svg"),
+        }),
+        Err(StudioError::Refused(_))
+    ));
     assert!(matches!(
         project.apply(Edit::MoveElement {
             element: "nothing".into(),
@@ -375,7 +392,10 @@ fn export_leaves_fonts_out_unless_included() {
         !dir.join("without-fonts/fonts/SourceSans3-Bold.otf")
             .exists()
     );
-    assert!(dir.join("without-fonts/assets/Firmen_Logo.svg").is_file());
+    assert!(
+        dir.join("without-fonts/assets/Neues_Ornament.svg")
+            .is_file()
+    );
     assert!(
         dir.join("without-fonts/fonts/OFL-SourceSans3.txt")
             .is_file()
@@ -442,13 +462,8 @@ fn fonts_from_a_font_folder_are_never_exported() {
     // user supplies from a font folder.
     let theme = scratch("folder-fonts").join("theme");
     let original = workspace().join("themes/classic");
-    std::fs::create_dir_all(theme.join("assets")).unwrap();
+    std::fs::create_dir_all(&theme).unwrap();
     std::fs::copy(original.join("theme.json"), theme.join("theme.json")).unwrap();
-    std::fs::copy(
-        original.join("assets/logo-placeholder.svg"),
-        theme.join("assets/logo-placeholder.svg"),
-    )
-    .unwrap();
     let fonts = original.join("fonts");
     let project = Project::open(&theme, &[]).unwrap();
     assert!(matches!(
@@ -535,16 +550,23 @@ fn saving_replaces_the_theme_folder_and_nothing_else() {
     let folder = dir.join("theme");
     let mut project = classic();
     project.save_as(&folder).unwrap();
+    let element = ornament(&project);
     project
-        .apply(Edit::ReplaceImage {
-            element: "logo".into(),
-            file_name: "logo.svg".into(),
-            bytes: data("logo.svg"),
+        .apply(Edit::AddElement {
+            element,
+            index: None,
+            image: Some(("ornament.svg".into(), data("logo.svg"))),
         })
         .unwrap();
     project.save().unwrap();
-    assert!(folder.join("assets/logo.svg").is_file());
-    assert!(!folder.join("assets/logo-placeholder.svg").exists());
+    assert!(folder.join("assets/ornament.svg").is_file());
+    project
+        .apply(Edit::RemoveElement {
+            element: "ornament".into(),
+        })
+        .unwrap();
+    project.save().unwrap();
+    assert!(!folder.join("assets/ornament.svg").exists());
     // No leftovers next to the folder.
     let names: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
@@ -639,7 +661,7 @@ fn blocks_are_added_duplicated_reordered_and_removed() {
     let count = project.spec().elements.len();
     let document = documents::demo("domestic").unwrap();
 
-    // A logo as design apps export it: an XML declaration, a DOCTYPE line
+    // An image as design apps export it: an XML declaration, a DOCTYPE line
     // and a shadow as a PNG inside the SVG.
     let logo = data("exported-logo.svg");
     let proportions = composer_studio::project::proportions("company-logo.svg", &logo).unwrap();
@@ -657,8 +679,11 @@ fn blocks_are_added_duplicated_reordered_and_removed() {
             .unwrap()
     );
     let added = project.spec().element("company_logo").unwrap();
-    let KindSpec::Image { asset, .. } = &added.kind else {
-        panic!("an image");
+    let KindSpec::Image {
+        asset: Some(asset), ..
+    } = &added.kind
+    else {
+        panic!("an image of the theme");
     };
     assert_eq!(asset, "assets/company-logo.svg");
     let [_, _, w, h] = added.kind.frame();
@@ -745,6 +770,42 @@ fn blocks_are_added_duplicated_reordered_and_removed() {
     }
     assert_eq!(project.spec(), classic().spec());
     assert_eq!(project.files(), classic().files());
+}
+
+/// The logo and the side image are places for the document's images: they
+/// add no file to the theme.
+#[test]
+fn logo_and_side_image_blocks_show_the_images_of_the_document() {
+    let mut project = classic();
+    let files = project.files().clone();
+    let document = documents::demo("single-position").unwrap();
+    for (block, id, expected) in [
+        (Block::Logo, "logo_2", ImageSourceSpec::Logo),
+        (Block::SideImage, "side_image_2", ImageSourceSpec::SideImage),
+    ] {
+        let element = project.new_block(block, None);
+        assert_eq!(element.id, id);
+        assert!(matches!(
+            element.kind,
+            KindSpec::Image { source: Some(source), asset: None, .. } if source == expected
+        ));
+        project
+            .apply(Edit::AddElement {
+                element,
+                index: None,
+                image: None,
+            })
+            .unwrap();
+        let (laid_out, _) = project.layout(&document).unwrap();
+        assert!(
+            laid_out.pages[0]
+                .items
+                .iter()
+                .any(|item| item.source.element == id),
+            "{id}"
+        );
+    }
+    assert_eq!(project.files(), &files);
 }
 
 /// An element another one is placed below cannot be removed, and the

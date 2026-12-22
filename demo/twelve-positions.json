@@ -1,9 +1,41 @@
 {
-  "model": "invoicecomposer-invoice",
+  "model": "invoicecomposer-print",
   "model_version": 1,
-  "kind": "invoice",
   "language": "en",
   "title": "Invoice",
+  "labels": {
+    "invoice_number": "Invoice no.",
+    "invoice_number_short": "No.",
+    "date": "Date",
+    "service": "Service",
+    "due_date": "Due date",
+    "buyer_reference": "Your reference",
+    "order_reference": "Order",
+    "customer_vat_id": "Your VAT ID",
+    "delivery_address": "Delivery address",
+    "col_number": "No.",
+    "col_description": "Description",
+    "col_quantity": "Qty",
+    "col_unit": "Unit",
+    "col_unit_price": "Unit price",
+    "col_vat": "VAT",
+    "col_amount": "Amount",
+    "unit_price_prefix": "at",
+    "subtotal": "Subtotal",
+    "carried_forward": "Carried forward",
+    "payment_terms": "Payment terms",
+    "payment_instructions": "Payment note",
+    "account_holder": "Account holder",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "phone": "Phone",
+    "fax": "Fax",
+    "email": "Email",
+    "website": "Web",
+    "tax_number": "Tax no.",
+    "vat_id": "VAT ID",
+    "page": "Page {page} of {pages}"
+  },
   "issuer": {
     "name": "Musterfirma Design GmbH",
     "contact_person": "Erika Mustermann",
@@ -12,32 +44,21 @@
         "Hauptstraße 12"
       ],
       "postal_code": "12345",
-      "city": "Musterstadt",
-      "country_code": "DE"
+      "city": "Musterstadt"
     },
     "contacts": {
       "phone": "+49 123 456789-0",
       "email": "info@musterfirma.example",
       "website": "www.musterfirma.example"
     },
-    "tax_ids": [
-      {
-        "kind": "tax_number",
-        "value": "12/345/67890"
-      },
-      {
-        "kind": "vat_id",
-        "value": "DE123456789"
-      }
-    ],
-    "bank_accounts": [
-      {
-        "bank_name": "Musterbank Musterstadt",
-        "account_holder": "Musterfirma Design GmbH",
-        "iban": "DE02 1203 0000 0000 2020 51",
-        "bic": "BYLADEM1001"
-      }
-    ]
+    "tax_number": "12/345/67890",
+    "vat_id": "DE123456789",
+    "bank": {
+      "bank_name": "Musterbank Musterstadt",
+      "account_holder": "Musterfirma Design GmbH",
+      "iban": "DE02 1203 0000 0000 2020 51",
+      "bic": "BYLADEM1001"
+    }
   },
   "recipient": {
     "name": "Beispiel Handels-AG",
@@ -48,21 +69,14 @@
         "Gebäude B"
       ],
       "postal_code": "54321",
-      "city": "Beispielstadt",
-      "country_code": "DE"
+      "city": "Beispielstadt"
     }
   },
   "info": {
     "number": "26120012",
-    "date": "2026-12-18",
-    "service": {
-      "period": {
-        "start": "2026-11-01",
-        "end": "2026-11-12"
-      }
-    },
-    "due_date": "2027-01-01",
-    "currency": "EUR"
+    "date": "18/12/2026",
+    "service": "01/11/2026 – 12/11/2026",
+    "due_date": "01/01/2027"
   },
   "positions": [
     {
@@ -72,15 +86,13 @@
           "text": "Product photography #01"
         }
       ],
-      "service": {
-        "date": "2026-11-01"
-      },
+      "service": "01/11/2026",
       "quantity": "1",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "45.00"
+      "unit": "pcs",
+      "unit_price": "€45.00",
+      "vat_rate": "19 %",
+      "net_amount": "€45.00",
+      "running_total": "€45.00"
     },
     {
       "number": "2",
@@ -89,15 +101,13 @@
           "text": "Image retouching #02"
         }
       ],
-      "service": {
-        "date": "2026-11-02"
-      },
+      "service": "02/11/2026",
       "quantity": "1.25",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "93.75"
+      "unit": "hrs",
+      "unit_price": "€75.00",
+      "vat_rate": "19 %",
+      "net_amount": "€93.75",
+      "running_total": "€138.75"
     },
     {
       "number": "3",
@@ -106,15 +116,13 @@
           "text": "Catalogue page layout #03"
         }
       ],
-      "service": {
-        "date": "2026-11-03"
-      },
+      "service": "03/11/2026",
       "quantity": "4",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "152.00"
+      "unit_price": "€38.00",
+      "vat_rate": "19 %",
+      "net_amount": "€152.00",
+      "running_total": "€290.75"
     },
     {
       "number": "4",
@@ -124,15 +132,13 @@
         }
       ],
       "details": "Including review, two rounds of corrections and delivery of print-ready files.",
-      "service": {
-        "date": "2026-11-04"
-      },
+      "service": "04/11/2026",
       "quantity": "11",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "218.90"
+      "unit": "pcs",
+      "unit_price": "€19.90",
+      "vat_rate": "19 %",
+      "net_amount": "€218.90",
+      "running_total": "€509.65"
     },
     {
       "number": "5",
@@ -141,15 +147,13 @@
           "text": "Trade journal subscription #05"
         }
       ],
-      "service": {
-        "date": "2026-11-05"
-      },
+      "service": "05/11/2026",
       "quantity": "7",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "62.30"
+      "unit": "mo.",
+      "unit_price": "€8.90",
+      "vat_rate": "7 %",
+      "net_amount": "€62.30",
+      "running_total": "€571.95"
     },
     {
       "number": "6",
@@ -158,15 +162,13 @@
           "text": "Product photography #06"
         }
       ],
-      "service": {
-        "date": "2026-11-06"
-      },
+      "service": "06/11/2026",
       "quantity": "3",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "135.00"
+      "unit": "pcs",
+      "unit_price": "€45.00",
+      "vat_rate": "19 %",
+      "net_amount": "€135.00",
+      "running_total": "€706.95"
     },
     {
       "number": "7",
@@ -175,15 +177,13 @@
           "text": "Image retouching #07"
         }
       ],
-      "service": {
-        "date": "2026-11-07"
-      },
+      "service": "07/11/2026",
       "quantity": "3.75",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "281.25"
+      "unit": "hrs",
+      "unit_price": "€75.00",
+      "vat_rate": "19 %",
+      "net_amount": "€281.25",
+      "running_total": "€988.20"
     },
     {
       "number": "8",
@@ -193,15 +193,13 @@
         }
       ],
       "details": "Including review, two rounds of corrections and delivery of print-ready files.",
-      "service": {
-        "date": "2026-11-08"
-      },
+      "service": "08/11/2026",
       "quantity": "6",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "228.00"
+      "unit_price": "€38.00",
+      "vat_rate": "19 %",
+      "net_amount": "€228.00",
+      "running_total": "€1,216.20"
     },
     {
       "number": "9",
@@ -210,15 +208,13 @@
           "text": "Stock photo licence #09"
         }
       ],
-      "service": {
-        "date": "2026-11-09"
-      },
+      "service": "09/11/2026",
       "quantity": "2",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "39.80"
+      "unit": "pcs",
+      "unit_price": "€19.90",
+      "vat_rate": "19 %",
+      "net_amount": "€39.80",
+      "running_total": "€1,256.00"
     },
     {
       "number": "10",
@@ -227,15 +223,13 @@
           "text": "Trade journal subscription #10"
         }
       ],
-      "service": {
-        "date": "2026-11-10"
-      },
+      "service": "10/11/2026",
       "quantity": "9",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "80.10"
+      "unit": "mo.",
+      "unit_price": "€8.90",
+      "vat_rate": "7 %",
+      "net_amount": "€80.10",
+      "running_total": "€1,336.10"
     },
     {
       "number": "11",
@@ -244,15 +238,13 @@
           "text": "Product photography #11"
         }
       ],
-      "service": {
-        "date": "2026-11-11"
-      },
+      "service": "11/11/2026",
       "quantity": "5",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "225.00"
+      "unit": "pcs",
+      "unit_price": "€45.00",
+      "vat_rate": "19 %",
+      "net_amount": "€225.00",
+      "running_total": "€1,561.10"
     },
     {
       "number": "12",
@@ -262,39 +254,49 @@
         }
       ],
       "details": "Including review, two rounds of corrections and delivery of print-ready files.",
-      "service": {
-        "date": "2026-11-12"
-      },
+      "service": "12/11/2026",
       "quantity": "2.25",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "168.75"
+      "unit": "hrs",
+      "unit_price": "€75.00",
+      "vat_rate": "19 %",
+      "net_amount": "€168.75",
+      "running_total": "€1,729.85"
     }
   ],
-  "totals": {
-    "net_total": "1729.85",
-    "vat": [
-      {
-        "tax_category": "S",
-        "rate": "19",
-        "taxable_amount": "1587.45",
-        "vat_amount": "301.62"
-      },
-      {
-        "tax_category": "S",
-        "rate": "7",
-        "taxable_amount": "142.40",
-        "vat_amount": "9.97"
-      }
-    ],
-    "gross_total": "2041.44",
-    "amount_due": "2041.44"
-  },
+  "totals": [
+    {
+      "role": "net",
+      "label": "Net total",
+      "amount": "€1,729.85"
+    },
+    {
+      "role": "vat",
+      "label": "plus 19 % VAT on €1,587.45",
+      "amount": "€301.62"
+    },
+    {
+      "role": "vat",
+      "label": "plus 7 % VAT on €142.40",
+      "amount": "€9.97"
+    },
+    {
+      "role": "gross",
+      "label": "Invoice total",
+      "amount": "€2,041.44"
+    },
+    {
+      "role": "due",
+      "label": "Amount due",
+      "amount": "€2,041.44"
+    }
+  ],
   "payment": {
     "terms": "Payable within 14 days without deduction.",
-    "instructions": "Please quote the invoice number with your payment.",
-    "means_code": "58"
+    "instructions": "Please quote the invoice number with your payment."
+  },
+  "images": {
+    "logo": {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 160\" width=\"400\" height=\"160\">\n  <title>Sample logo</title>\n  <rect x=\"3\" y=\"3\" width=\"394\" height=\"154\" rx=\"14\" fill=\"none\" stroke=\"#B0B6BE\" stroke-width=\"4\" stroke-dasharray=\"16 10\"/>\n  <circle cx=\"84\" cy=\"80\" r=\"44\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"54\" width=\"206\" height=\"18\" rx=\"9\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"90\" width=\"146\" height=\"18\" rx=\"9\" fill=\"#B0B6BE\"/>\n</svg>\n"
+    }
   }
 }

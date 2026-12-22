@@ -8,7 +8,7 @@ use composer_studio::bundled::Template;
 use composer_studio::{Edit, ExportFormat, Project, documents, folder};
 use eframe::egui;
 use invoicecomposer::display::LaidOutDocument;
-use invoicecomposer::{InvoiceDocument, Overlays, RenderOptions};
+use invoicecomposer::{Overlays, PrintDocument, RenderOptions};
 
 use crate::inspector::{self, Tab};
 
@@ -61,7 +61,7 @@ pub(crate) struct Studio {
     pub(crate) project: Option<Project>,
     font_dirs: Vec<PathBuf>,
     document_name: String,
-    document: Option<InvoiceDocument>,
+    document: Option<PrintDocument>,
     preview: Preview,
     page: usize,
     zoom: f32,
@@ -71,7 +71,6 @@ pub(crate) struct Studio {
     /// preview).
     pub(crate) scroll_to_selected: bool,
     pub(crate) tab: Tab,
-    pub(crate) language: String,
     /// Text being typed into a field, by field: kept while the field has
     /// focus, so that a template can pass through invalid states.
     pub(crate) buffers: HashMap<String, String>,
@@ -102,7 +101,6 @@ impl Studio {
             selected: None,
             scroll_to_selected: false,
             tab: Tab::Element,
-            language: String::new(),
             buffers: HashMap::new(),
             new_color: String::new(),
             status: None,
@@ -146,13 +144,6 @@ impl Studio {
     // ----- the theme -----
 
     fn set_project(&mut self, project: Project) {
-        self.language = project
-            .spec()
-            .labels
-            .keys()
-            .next()
-            .cloned()
-            .unwrap_or_default();
         if let Err(error) = project.theme() {
             self.status = Some((error.to_string(), true));
         } else {

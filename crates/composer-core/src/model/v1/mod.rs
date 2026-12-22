@@ -1,228 +1,306 @@
-//! Integration model, version 1 (`docs/INTEGRATION.md` §4).
+//! The print document, version 1 (`docs/INTEGRATION.md` §4).
 //!
-//! Plain data: finished, already calculated and rounded display values from
-//! InvoiceTool. No logic, no GUI, no storage, no InvoiceTool types.
+//! Everything InvoiceTool wants printed, as **finished text**: values already
+//! calculated, rounded and formatted, and every label in the invoice's
+//! language. InvoiceComposer places the text and changes none of it. The only
+//! text it fills in is the page number and page count.
 //!
-//! Every struct is `#[non_exhaustive]`: build it with its `new` function, which
-//! takes the required fields, then set the public optional fields. Adding an
-//! optional field is therefore not a breaking change for InvoiceTool's adapter.
+//! Every struct is `#[non_exhaustive]`: build it with `new` or `default`, then
+//! set the public fields. Adding an optional field is therefore not a breaking
+//! change for InvoiceTool's adapter.
 //!
 //! # JSON form
 //!
-//! The JSON form starts with `"model": "invoicecomposer-invoice"` and
+//! The JSON form starts with `"model": "invoicecomposer-print"` and
 //! `"model_version": 1`, followed by the fields in declaration order. Unknown
-//! fields are rejected. Absent optional values and empty optional lists are
-//! left out; `false` flags are left out. Values of the types in
-//! [`crate::model`] (decimals, dates, codes) are JSON strings. The canonical
-//! text is `serde_json`'s pretty form with two-space indentation and a final
-//! newline, see [`crate::model::to_json`].
+//! fields and unknown label names are rejected. Absent optional values, empty
+//! optional lists and `false` flags are left out. The canonical text is
+//! `serde_json`'s pretty form with two-space indentation and a final newline,
+//! see [`crate::model::to_json`].
 
 mod validate;
 
+use std::collections::BTreeMap;
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
-pub use crate::model::value::{
-    CountryCode, CurrencyCode, Date, Decimal, LanguageTag, OtherTaxCode, TaxCategory,
-};
+pub use crate::model::language::LanguageTag;
 pub use validate::validate;
 
 /// Value of the `"model"` header field.
-pub const MODEL_NAME: &str = "invoicecomposer-invoice";
+pub const MODEL_NAME: &str = "invoicecomposer-print";
 
-/// Value of the `"model_version"` header field for this module.
+/// Value of the `"model_version"` header field.
 pub const MODEL_VERSION: u32 = 1;
 
-/// The document InvoiceTool hands to InvoiceComposer.
+/// One document to print: title, labels, parties, invoice information,
+/// positions, totals, texts and images.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
-pub struct InvoiceDocument {
+pub struct PrintDocument {
+    /// Always [`MODEL_NAME`]; exists so the JSON form carries it.
     model: header::Model,
+    /// Always [`MODEL_VERSION`]; exists so the JSON form carries it.
     model_version: header::Version,
-    /// What kind of business document this is.
-    pub kind: DocumentKind,
-    /// Selects the theme's labels and formats, e.g. `de`, `en`.
+    /// The language of the text: PDF metadata only, it selects nothing.
     pub language: LanguageTag,
-    /// Printed title, e.g. "Rechnung", "Gutschrift"; supplied by InvoiceTool.
+    /// Printed title, e.g. `Rechnung`.
     pub title: String,
-    /// Draft or final; a theme may mark drafts.
-    #[serde(default, skip_serializing_if = "RenderStatus::is_final")]
-    pub status: RenderStatus,
-    /// The seller.
+    /// The words around the values, by name. A theme uses the names it needs;
+    /// one that is missing here is an error when the document is laid out.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub labels: BTreeMap<Label, String>,
+    /// Seller.
     pub issuer: Party,
-    /// The buyer.
+    /// Buyer.
     pub recipient: Party,
-    /// Number, dates, currency, references.
+    /// Where the goods went, if that is to be printed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<Party>,
+    /// Invoice number, dates and references.
     pub info: InvoiceInfo,
-    /// The invoice lines, in printing order.
+    /// The positions, in printing order.
     pub positions: Vec<Position>,
-    /// Final, rounded totals and the VAT breakdown.
-    pub totals: Totals,
+    /// The rows of the totals block, in printing order.
+    pub totals: Vec<TotalLine>,
     /// Payment terms and instructions.
     #[serde(default, skip_serializing_if = "Payment::is_empty")]
     pub payment: Payment,
-    /// Introductory, closing and additional text.
+    /// Free texts around the positions table.
     #[serde(default, skip_serializing_if = "Texts::is_empty")]
     pub texts: Texts,
-    /// Extra footer lines beyond the issuer data.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub footer: Vec<FooterEntry>,
-    /// Additional labelled values a theme can bind as `custom.<key>`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub custom_fields: Vec<CustomField>,
+    /// The seller's images.
+    #[serde(default, skip_serializing_if = "Images::is_empty")]
+    pub images: Images,
 }
 
-impl InvoiceDocument {
-    /// A final document with no positions, payment data, texts, footer or
-    /// custom fields; add those through the public fields.
+impl PrintDocument {
+    /// A document without labels, positions, totals, texts or images; set
+    /// them afterwards.
     pub fn new(
-        kind: DocumentKind,
         language: LanguageTag,
         title: impl Into<String>,
         issuer: Party,
         recipient: Party,
         info: InvoiceInfo,
-        totals: Totals,
     ) -> Self {
         Self {
             model: header::Model,
             model_version: header::Version,
-            kind,
             language,
             title: title.into(),
-            status: RenderStatus::Final,
+            labels: BTreeMap::new(),
             issuer,
             recipient,
+            delivery: None,
             info,
             positions: Vec::new(),
-            totals,
+            totals: Vec::new(),
             payment: Payment::default(),
             texts: Texts::default(),
-            footer: Vec::new(),
-            custom_fields: Vec::new(),
+            images: Images::default(),
         }
     }
 }
 
-/// Kind of business document. Other simple documents may be added as variants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum DocumentKind {
-    /// Commercial invoice (type code 380).
-    Invoice,
-    /// Credit note (381).
-    CreditNote,
-    /// Corrected invoice (384).
-    CorrectedInvoice,
-    /// Payment reminder; not produced by InvoiceTool yet.
-    PaymentReminder,
+/// Declares [`Label`] with its names, so that the enum, the JSON names and
+/// [`Label::ALL`] cannot drift apart.
+macro_rules! labels {
+    ($($(#[$doc:meta])* $variant:ident = $name:literal,)*) => {
+        /// The names of the labels: the fixed list InvoiceTool, the print
+        /// document and themes share. A theme refers to one as
+        /// `{label.<name>}`.
+        ///
+        /// The labels of the totals rows are not here: each
+        /// [`TotalLine`] brings its own.
+        #[derive(
+            Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+        )]
+        #[non_exhaustive]
+        pub enum Label {
+            $($(#[$doc])* #[serde(rename = $name)] $variant,)*
+        }
+
+        impl Label {
+            /// Every label, in declaration order.
+            pub const ALL: &'static [Self] = &[$(Self::$variant),*];
+
+            /// The name, as in the JSON form and in themes.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)*
+                }
+            }
+        }
+    };
 }
 
-/// Whether the document is final or a draft preview.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum RenderStatus {
-    /// An issued document.
-    #[default]
-    Final,
-    /// A draft; the number is typically `"DRAFT"`.
-    Draft,
+labels! {
+    /// Before the invoice number, e.g. `Rechnungsnr.`.
+    InvoiceNumber = "invoice_number",
+    /// A short form of it for a heading, e.g. `Nr.`.
+    InvoiceNumberShort = "invoice_number_short",
+    /// Invoice date.
+    Date = "date",
+    /// Service date or period.
+    Service = "service",
+    /// Due date.
+    DueDate = "due_date",
+    /// The buyer's reference.
+    BuyerReference = "buyer_reference",
+    /// The buyer's order.
+    OrderReference = "order_reference",
+    /// The buyer's VAT ID.
+    CustomerVatId = "customer_vat_id",
+    /// Delivery address.
+    DeliveryAddress = "delivery_address",
+    /// Column heading: position number.
+    ColNumber = "col_number",
+    /// Column heading: description.
+    ColDescription = "col_description",
+    /// Column heading: quantity.
+    ColQuantity = "col_quantity",
+    /// Column heading: unit.
+    ColUnit = "col_unit",
+    /// Column heading: unit price.
+    ColUnitPrice = "col_unit_price",
+    /// Column heading: VAT rate.
+    ColVat = "col_vat",
+    /// Column heading: net amount.
+    ColAmount = "col_amount",
+    /// Before a unit price inside a row, e.g. `à`.
+    UnitPricePrefix = "unit_price_prefix",
+    /// The net total so far, at the foot of a page, e.g. `Zwischensumme`.
+    Subtotal = "subtotal",
+    /// The same amount at the top of the next page, e.g. `Übertrag`.
+    CarriedForward = "carried_forward",
+    /// Payment terms.
+    PaymentTerms = "payment_terms",
+    /// Payment instructions.
+    PaymentInstructions = "payment_instructions",
+    /// Holder of the bank account.
+    AccountHolder = "account_holder",
+    /// IBAN.
+    Iban = "iban",
+    /// BIC.
+    Bic = "bic",
+    /// The seller's phone number.
+    Phone = "phone",
+    /// The seller's fax number.
+    Fax = "fax",
+    /// The seller's email address.
+    Email = "email",
+    /// The seller's website.
+    Website = "website",
+    /// The seller's tax number.
+    TaxNumber = "tax_number",
+    /// The seller's VAT ID.
+    VatId = "vat_id",
+    /// The page number, with `{page}` and `{pages}` where InvoiceComposer
+    /// fills in the numbers, e.g. `Seite {page} von {pages}`.
+    Page = "page",
 }
 
-impl RenderStatus {
-    fn is_final(&self) -> bool {
-        *self == Self::Final
+impl Label {
+    /// The label with this name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|label| label.name() == name)
     }
 }
 
-/// Issuer or recipient.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+impl fmt::Display for Label {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// A seller, buyer or delivery address.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Party {
-    /// Company or person name.
+    /// Company or person.
     pub name: String,
     /// Contact person.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contact_person: Option<String>,
     /// Postal address.
+    #[serde(default, skip_serializing_if = "Address::is_empty")]
     pub address: Address,
-    /// Phone, fax, e-mail, website.
+    /// Phone, fax, email and website.
     #[serde(default, skip_serializing_if = "Contacts::is_empty")]
     pub contacts: Contacts,
-    /// Tax identifiers InvoiceTool decided to print.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tax_ids: Vec<TaxId>,
-    /// Bank accounts, in printing order.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub bank_accounts: Vec<BankAccount>,
-    /// Additional lines such as department or "c/o".
+    /// Tax number, if it is to be printed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tax_number: Option<String>,
+    /// VAT ID, if it is to be printed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vat_id: Option<String>,
+    /// Bank account.
+    #[serde(default, skip_serializing_if = "BankAccount::is_empty")]
+    pub bank: BankAccount,
+    /// Lines between the contact person and the street, e.g. a department.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_lines: Vec<String>,
 }
 
 impl Party {
-    /// A party with only a name and an address.
+    /// A party with a name and an address.
     pub fn new(name: impl Into<String>, address: Address) -> Self {
         Self {
             name: name.into(),
-            contact_person: None,
             address,
-            contacts: Contacts::default(),
-            tax_ids: Vec::new(),
-            bank_accounts: Vec::new(),
-            extra_lines: Vec::new(),
+            ..Self::default()
         }
     }
 }
 
-/// A postal address, already composed into printable parts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A postal address.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Address {
-    /// Street line(s) and address additions.
+    /// Street and further lines above the postal code.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lines: Vec<String>,
     /// Postal code.
     pub postal_code: String,
     /// City.
     pub city: String,
-    /// Country code, if known.
+    /// Country as printed, e.g. `ÖSTERREICH`; none for the seller's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub country_code: Option<CountryCode>,
-    /// Printed country name; set only if the country is to be printed.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub country_name: Option<String>,
+    pub country: Option<String>,
 }
 
 impl Address {
-    /// An address with postal code and city only.
+    /// An address with postal code and city.
     pub fn new(postal_code: impl Into<String>, city: impl Into<String>) -> Self {
         Self {
-            lines: Vec::new(),
             postal_code: postal_code.into(),
             city: city.into(),
-            country_code: None,
-            country_name: None,
+            ..Self::default()
         }
+    }
+
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
     }
 }
 
-/// Contact channels.
+/// Contact details.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Contacts {
-    /// Telephone.
+    /// Phone number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phone: Option<String>,
-    /// Fax.
+    /// Fax number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fax: Option<String>,
-    /// E-mail address.
+    /// Email address.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
     /// Website.
@@ -236,41 +314,7 @@ impl Contacts {
     }
 }
 
-/// A tax identifier.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[non_exhaustive]
-pub struct TaxId {
-    /// What kind of identifier.
-    pub kind: TaxIdKind,
-    /// The identifier as printed.
-    pub value: String,
-}
-
-impl TaxId {
-    /// A tax identifier.
-    pub fn new(kind: TaxIdKind, value: impl Into<String>) -> Self {
-        Self {
-            kind,
-            value: value.into(),
-        }
-    }
-}
-
-/// Kind of a [`TaxId`]. JSON: `"vat_id"`, `"tax_number"` or `{"other": "label"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum TaxIdKind {
-    /// VAT identification number (USt-IdNr.).
-    VatId,
-    /// National tax number (Steuernummer).
-    TaxNumber,
-    /// Another identifier, with its printed label.
-    Other(String),
-}
-
-/// A bank account for payment.
+/// A bank account.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
@@ -290,100 +334,58 @@ pub struct BankAccount {
 }
 
 impl BankAccount {
-    /// An account with an IBAN only.
-    pub fn new(iban: impl Into<String>) -> Self {
-        Self {
-            iban: Some(iban.into()),
-            ..Self::default()
-        }
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
     }
 }
 
-/// Invoice number, dates, currency and references.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Invoice number, dates and references, as printed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct InvoiceInfo {
-    /// Invoice number as printed, e.g. `"26120007"` or `"DRAFT"`. Must not be empty.
+    /// Invoice number; empty for a draft that has none yet.
     pub number: String,
-    /// Invoice date.
-    pub date: Date,
-    /// Service or delivery date at invoice level.
+    /// Invoice date, e.g. `22.12.2026`.
+    pub date: String,
+    /// Service date or period, e.g. `01.12.2026 – 15.12.2026`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service: Option<ServiceDate>,
+    pub service: Option<String>,
     /// Due date.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub due_date: Option<Date>,
-    /// Currency of all amounts.
-    pub currency: CurrencyCode,
-    /// Place for "Ort, Datum".
+    pub due_date: Option<String>,
+    /// Place of issue, printed before the date by some themes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub place: Option<String>,
-    /// Buyer reference (e.g. Leitweg-ID).
+    /// The buyer's reference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buyer_reference: Option<String>,
-    /// Order reference.
+    /// The buyer's order.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order_reference: Option<String>,
 }
 
 impl InvoiceInfo {
-    /// Number, date and currency only.
-    pub fn new(number: impl Into<String>, date: Date, currency: CurrencyCode) -> Self {
+    /// Number and date.
+    pub fn new(number: impl Into<String>, date: impl Into<String>) -> Self {
         Self {
             number: number.into(),
-            date,
-            service: None,
-            due_date: None,
-            currency,
-            place: None,
-            buyer_reference: None,
-            order_reference: None,
+            date: date.into(),
+            ..Self::default()
         }
     }
 }
 
-/// A service or delivery date, or a period.
-/// JSON: `{"date": "2026-12-01"}` or `{"period": {"start": …, "end": …}}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum ServiceDate {
-    /// A single date.
-    Date(Date),
-    /// A period; `start` must not be after `end`.
-    Period(ServicePeriod),
-}
-
-/// A service period, both ends included.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[non_exhaustive]
-pub struct ServicePeriod {
-    /// First day.
-    pub start: Date,
-    /// Last day.
-    pub end: Date,
-}
-
-impl ServicePeriod {
-    /// A period; [`validate`] rejects one that ends before it starts.
-    pub fn new(start: Date, end: Date) -> Self {
-        Self { start, end }
-    }
-}
-
-/// Text with bold runs. Line breaks are `\n` inside a run.
-/// JSON: an array of runs, e.g. `[{"text": "Hello "}, {"text": "World", "bold": true}]`.
+/// Text with bold parts. Newlines are kept.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct RichText {
-    /// The runs, in order.
+    /// The runs, concatenated without separators.
     pub runs: Vec<TextRun>,
 }
 
 impl RichText {
-    /// One plain run.
+    /// Text without bold parts.
     pub fn plain(text: impl Into<String>) -> Self {
         Self {
             runs: vec![TextRun::new(text, false)],
@@ -391,14 +393,14 @@ impl RichText {
     }
 }
 
-/// A run of text with one style.
+/// Part of a [`RichText`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct TextRun {
-    /// The text; may contain `\n`.
+    /// The text.
     pub text: String,
-    /// Printed in the bold face.
+    /// Set in the bold face.
     #[serde(default, skip_serializing_if = "is_false")]
     pub bold: bool,
 }
@@ -413,187 +415,114 @@ impl TextRun {
     }
 }
 
+#[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_false(value: &bool) -> bool {
     !*value
 }
 
-/// One invoice line, with values calculated and rounded by InvoiceTool.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One position, as printed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Position {
-    /// Printed position number, e.g. `"1"`.
+    /// Position number.
     pub number: String,
-    /// Description with bold runs.
+    /// What was delivered.
     pub description: RichText,
-    /// Additional description; newlines are kept.
+    /// Further text below the description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub details: Option<String>,
-    /// Service date or period of this line.
+    /// Service date or period of this position.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub service: Option<ServiceDate>,
-    /// Quantity, at the precision InvoiceTool wants printed.
-    pub quantity: Decimal,
-    /// Unit as entered; a theme may abbreviate it.
+    pub service: Option<String>,
+    /// Quantity, e.g. `6,5`.
+    pub quantity: String,
+    /// Unit, e.g. `Std.`.
     pub unit: String,
-    /// Net unit price.
-    pub unit_price: Decimal,
-    /// VAT rate in percent, e.g. `"19"`.
-    pub vat_rate: Decimal,
-    /// Tax category from InvoiceTool, never inferred from the rate.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tax_category: Option<TaxCategory>,
-    /// Exemption reason from InvoiceTool.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tax_exemption_reason: Option<String>,
-    /// Net line amount, calculated and rounded by InvoiceTool.
-    pub net_amount: Decimal,
+    /// Unit price, e.g. `80,00 €`.
+    pub unit_price: String,
+    /// VAT rate, e.g. `19 %`.
+    pub vat_rate: String,
+    /// Net amount, e.g. `520,00 €`.
+    pub net_amount: String,
+    /// The net amounts of this and all earlier positions added up. A theme
+    /// can print the value of the last position on a page as the page's
+    /// subtotal and carry it forward to the next page.
+    pub running_total: String,
 }
 
-impl Position {
-    /// A line without details, service date, tax category or exemption reason.
-    pub fn new(
-        number: impl Into<String>,
-        description: RichText,
-        quantity: Decimal,
-        unit: impl Into<String>,
-        unit_price: Decimal,
-        vat_rate: Decimal,
-        net_amount: Decimal,
-    ) -> Self {
-        Self {
-            number: number.into(),
-            description,
-            details: None,
-            service: None,
-            quantity,
-            unit: unit.into(),
-            unit_price,
-            vat_rate,
-            tax_category: None,
-            tax_exemption_reason: None,
-            net_amount,
+/// What a row of the totals block is, so that a theme can style it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum TotalRole {
+    /// Net total. Exactly one.
+    Net,
+    /// A discount or surcharge on the whole invoice.
+    Adjustment,
+    /// VAT of one category and rate.
+    Vat,
+    /// Invoice total. Exactly one.
+    Gross,
+    /// Already paid. At most one.
+    Paid,
+    /// Still to pay. At most one.
+    Due,
+}
+
+impl TotalRole {
+    /// The name, as in the JSON form and in themes.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Net => "net",
+            Self::Adjustment => "adjustment",
+            Self::Vat => "vat",
+            Self::Gross => "gross",
+            Self::Paid => "paid",
+            Self::Due => "due",
         }
     }
 }
 
-/// Final totals. Nothing here is computed or checked by InvoiceComposer.
+/// A row of the totals block, as printed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
-pub struct Totals {
-    /// Net total.
-    pub net_total: Decimal,
-    /// Discounts and surcharges, in printing order.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub adjustments: Vec<Adjustment>,
-    /// VAT breakdown: one entry per (tax category, rate), in printing order.
-    pub vat: Vec<VatLine>,
-    /// Gross total.
-    pub gross_total: Decimal,
-    /// Amount already paid.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paid_amount: Option<Decimal>,
-    /// Amount still due.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount_due: Option<Decimal>,
-}
-
-impl Totals {
-    /// Net and gross total with an empty VAT breakdown.
-    pub fn new(net_total: Decimal, gross_total: Decimal) -> Self {
-        Self {
-            net_total,
-            adjustments: Vec::new(),
-            vat: Vec::new(),
-            gross_total,
-            paid_amount: None,
-            amount_due: None,
-        }
-    }
-}
-
-/// A document-level discount or surcharge.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[non_exhaustive]
-pub struct Adjustment {
-    /// Printed label.
+pub struct TotalLine {
+    /// What the row is.
+    pub role: TotalRole,
+    /// E.g. `zzgl. 19 % USt. auf 520,00 €`.
     pub label: String,
-    /// Signed amount.
-    pub amount: Decimal,
-    /// VAT rate it applies to.
+    /// E.g. `98,80 €`.
+    pub amount: String,
+    /// Printed below the row, e.g. why no VAT is charged.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub vat_rate: Option<Decimal>,
-    /// Tax category it applies to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tax_category: Option<TaxCategory>,
+    pub note: Option<String>,
 }
 
-impl Adjustment {
-    /// An adjustment without rate or category.
-    pub fn new(label: impl Into<String>, amount: Decimal) -> Self {
+impl TotalLine {
+    /// A row without a note.
+    pub fn new(role: TotalRole, label: impl Into<String>, amount: impl Into<String>) -> Self {
         Self {
+            role,
             label: label.into(),
-            amount,
-            vat_rate: None,
-            tax_category: None,
+            amount: amount.into(),
+            note: None,
         }
     }
 }
 
-/// One row of the VAT breakdown, supplied finished by InvoiceTool and printed
-/// as it is: never combined, split, omitted, reordered or recomputed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-#[non_exhaustive]
-pub struct VatLine {
-    /// Tax category of the group; `None` only if InvoiceTool has none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tax_category: Option<TaxCategory>,
-    /// Rate in percent.
-    pub rate: Decimal,
-    /// Taxable amount, rounded by InvoiceTool.
-    pub taxable_amount: Decimal,
-    /// VAT amount, rounded by InvoiceTool.
-    pub vat_amount: Decimal,
-    /// Exemption or reverse-charge text for this group.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exemption_reason: Option<String>,
-}
-
-impl VatLine {
-    /// A row with category, rate and amounts.
-    pub fn new(
-        tax_category: Option<TaxCategory>,
-        rate: Decimal,
-        taxable_amount: Decimal,
-        vat_amount: Decimal,
-    ) -> Self {
-        Self {
-            tax_category,
-            rate,
-            taxable_amount,
-            vat_amount,
-            exemption_reason: None,
-        }
-    }
-}
-
-/// Payment terms and instructions.
+/// How to pay.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Payment {
-    /// E.g. "Zahlbar innerhalb von 14 Tagen ohne Abzug."
+    /// Payment terms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terms: Option<String>,
-    /// Free text, e.g. "Bitte Rechnungsnummer angeben."
+    /// Payment instructions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instructions: Option<String>,
-    /// UNTDID 4461 payment means code; informational, not interpreted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub means_code: Option<String>,
 }
 
 impl Payment {
@@ -602,18 +531,18 @@ impl Payment {
     }
 }
 
-/// Free texts of the document.
+/// Free texts.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Texts {
-    /// Text before the positions.
+    /// Above the positions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub introduction: Option<RichText>,
-    /// Text after the totals.
+    /// Below the totals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing: Option<RichText>,
-    /// Any further text.
+    /// Further text, where the theme has a place for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub additional: Option<RichText>,
 }
@@ -624,49 +553,83 @@ impl Texts {
     }
 }
 
-/// An extra footer line, optionally with a label.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The seller's images. A theme sets only their place and size, and prints
+/// nothing for one that is missing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
-pub struct FooterEntry {
-    /// Printed label, e.g. "Geschäftsführer".
+pub struct Images {
+    /// The logo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
-    /// The text.
-    pub text: String,
+    pub logo: Option<PrintImage>,
+    /// An image at the side of the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side_image: Option<PrintImage>,
 }
 
-impl FooterEntry {
-    /// An unlabelled line.
-    pub fn new(text: impl Into<String>) -> Self {
-        Self {
-            label: None,
-            text: text.into(),
-        }
+impl Images {
+    fn is_empty(&self) -> bool {
+        *self == Self::default()
     }
 }
 
-/// A labelled value a theme can bind as `custom.<key>`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+/// An image file: SVG text or the bytes of a PNG file.
+///
+/// In JSON `{ "svg": "<svg …>" }` or `{ "png": "<base64>" }`. Text inside an
+/// SVG must be converted to outlines. The content is checked when the
+/// document is laid out, or earlier with the facade's `check_image`.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 #[non_exhaustive]
-pub struct CustomField {
-    /// Binding key: 1–64 of `a-z`, `0-9`, `_`, unique in the document.
-    pub key: String,
-    /// Printed label.
-    pub label: String,
-    /// Printed value.
-    pub value: String,
+pub enum PrintImage {
+    /// The text of an SVG file.
+    Svg(String),
+    /// The bytes of a PNG file.
+    #[serde(with = "png_bytes")]
+    Png(Vec<u8>),
 }
 
-impl CustomField {
-    /// A custom field.
-    pub fn new(key: impl Into<String>, label: impl Into<String>, value: impl Into<String>) -> Self {
-        Self {
-            key: key.into(),
-            label: label.into(),
-            value: value.into(),
+impl PrintImage {
+    /// Size of the file in bytes.
+    pub fn len(&self) -> usize {
+        match self {
+            Self::Svg(text) => text.len(),
+            Self::Png(bytes) => bytes.len(),
         }
+    }
+
+    /// Whether the file is empty.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+impl fmt::Debug for PrintImage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let kind = match self {
+            Self::Svg(_) => "Svg",
+            Self::Png(_) => "Png",
+        };
+        write!(f, "{kind}({} bytes)", self.len())
+    }
+}
+
+/// PNG bytes as a base64 string.
+mod png_bytes {
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use crate::model::base64;
+
+    pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&base64::encode(bytes))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<u8>, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        base64::decode(&text).ok_or_else(|| D::Error::custom("the PNG image is not base64"))
     }
 }
 

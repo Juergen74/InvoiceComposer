@@ -1,63 +1,61 @@
-//! InvoiceComposer: turns invoice data from InvoiceTool and a theme folder
-//! into a PDF/A-3b invoice with an embedded XML attachment, and into pixel
-//! previews of the same layout.
+//! InvoiceComposer: turns a print document from InvoiceTool and a theme
+//! folder into a PDF/A-3b invoice with an embedded XML attachment, and into
+//! pixel previews of the same layout.
 //!
 //! This crate is the **only stable API**; the `composer-*` crates behind it
 //! carry no stability promise.
 //!
-//! # Status (milestone M7)
+//! InvoiceTool supplies the data, every word on the page and the seller's
+//! images; a theme supplies the design and is free of language.
 //!
-//! Available now:
-//! - the versioned integration model ([`model::v1`], re-exported at the crate
-//!   root) with its JSON form: [`parse_document`], [`document_to_json`],
-//!   [`validate_document`];
-//! - the display-list data types ([`display`]), including shaped text
-//!   ([`display::Primitive::GlyphRun`]), vector paths and PNG images
-//!   ([`display::RasterImage`]);
-//! - font loading with the embedding-permission check ([`text::FontFace`]);
+//! - The print document ([`model::v1`], re-exported at the crate root) with
+//!   its JSON form: [`parse_document`], [`document_to_json`],
+//!   [`validate_document`]. [`check_image`] tells whether an image can be
+//!   printed, for the moment the user picks it.
+//! - Themes ([`Theme::load`], [`Theme::load_with`]): a folder with
+//!   `theme.json` (format v1, `docs/theme.schema.json`), font files and
+//!   PNG or SVG decoration, validated when loaded ([`ThemeError`],
+//!   [`ThemeWarning`]). [`Theme::labels`] names the labels a theme prints.
+//!   For editing, the same as data: [`ThemeSpec`] with its files in memory
+//!   ([`ThemeFiles`]), checked by [`Theme::from_spec`] and written back as
+//!   canonical JSON.
+//! - [`layout()`] / [`layout_with_warnings`]: a document and a theme as laid
+//!   out pages, and [`compose_pdf`] from document to PDF in one call.
 //! - [`write_pdf`]: a display list as PDF/A-3b with the Factur-X XML
 //!   attachment ([`AssociatedFile`], [`XmpExtension`]), byte-identical for
-//!   identical input;
+//!   identical input.
 //! - [`render_page`] / [`render_page_with`]: the same display list as RGBA
 //!   pixels, with inspection overlays ([`RenderOptions`]), and [`hit_test`]
 //!   from a point back to the element and data it shows. The preview draws
 //!   the glyphs and primitives the PDF writer writes; it never lays out or
 //!   shapes text itself. Within the pixel tolerance of guarantee G3
-//!   ([`tolerance::G3`]) on every platform;
-//! - themes ([`Theme::load`], [`Theme::load_with`]): a folder with
-//!   `theme.json` (format v1, `docs/theme.schema.json`), font files, PNG
-//!   and SVG assets, validated when loaded ([`ThemeError`],
-//!   [`ThemeWarning`]); for editing (M7), the same as data: [`ThemeSpec`]
-//!   with its files in memory ([`ThemeFiles`]), checked by
-//!   [`Theme::from_spec`] and written back as canonical JSON;
-//! - [`layout`] / [`layout_with_warnings`]: a document and a theme as one
-//!   laid-out page, and [`compose_pdf`] from document to PDF in one call.
-//!   The layout formats the supplied values and never calculates or rounds.
-//!   Nothing panics.
+//!   ([`tolerance::G3`]) on every platform.
+//! - The display-list data types ([`display`]) and font loading with the
+//!   embedding-permission check ([`text::FontFace`]).
 //!
-//! # Calculation contract
+//! Nothing panics.
 //!
-//! InvoiceTool supplies final, calculated and rounded display amounts.
-//! InvoiceComposer never performs monetary arithmetic and never rounds:
-//! [`Decimal`] has no arithmetic operations (`docs/INTEGRATION.md` §4.3).
+//! # Finished text
+//!
+//! Every value in the print document is text, already calculated, rounded
+//! and formatted. InvoiceComposer prints it as it is: it knows no decimal
+//! type, no currency and no date (`docs/INTEGRATION.md` §4).
 //!
 //! ```
 //! let json = include_str!("../../../demo/domestic.json");
 //! let document = invoicecomposer::parse_document(json).unwrap();
 //! assert_eq!(document.info.number, "26120007");
+//! assert_eq!(document.positions[1].net_amount, "552,50\u{a0}€");
 //! assert_eq!(invoicecomposer::document_to_json(&document).unwrap(), json);
 //! ```
 
 use std::fmt;
 
-/// The integration model, by version. The crate root re-exports the current
+/// The print document, by version. The crate root re-exports the current
 /// version.
 pub mod model {
     pub use composer_core::model::v1;
-    pub use composer_core::model::{
-        CountryCode, CurrencyCode, Date, Decimal, DocumentError, LanguageTag, OtherTaxCode,
-        TaxCategory, ValueError, ValueKind, limits,
-    };
+    pub use composer_core::model::{DocumentError, LanguageTag, LanguageTagError, limits};
 }
 
 /// The display list: pages of positioned primitives shared by the PDF
@@ -82,17 +80,13 @@ pub mod text {
 
 pub use composer_core::layout::{LayoutError, LayoutWarning};
 pub use composer_core::model::v1::{
-    Address, Adjustment, BankAccount, Contacts, CustomField, DocumentKind, FooterEntry,
-    InvoiceDocument, InvoiceInfo, Party, Payment, Position, RenderStatus, RichText, ServiceDate,
-    ServicePeriod, TaxId, TaxIdKind, TextRun, Texts, Totals, VatLine,
+    Address, BankAccount, Contacts, Images, InvoiceInfo, Label, Party, Payment, Position,
+    PrintDocument, PrintImage, RichText, TextRun, Texts, TotalLine, TotalRole,
 };
-pub use composer_core::model::{
-    CountryCode, CurrencyCode, Date, Decimal, DocumentError, LanguageTag, OtherTaxCode,
-    TaxCategory, ValueError, ValueKind,
-};
+pub use composer_core::model::{DocumentError, LanguageTag, LanguageTagError};
 pub use composer_core::theme::{
-    MAX_FOLDER_BYTES, MAX_FOLDER_FILES, Theme, ThemeError, ThemeFiles, ThemeOptions, ThemeSpec,
-    ThemeWarning,
+    MAX_FOLDER_BYTES, MAX_FOLDER_FILES, PictureError, Theme, ThemeError, ThemeFiles, ThemeOptions,
+    ThemeSpec, ThemeWarning,
 };
 
 /// The editable form of `theme.json` ([`ThemeSpec`] and its parts), for
@@ -112,7 +106,7 @@ pub mod vector {
     };
 }
 pub use composer_pdf::{
-    AfRelationship, AssociatedFile, FacturXDocumentType, PdfError, PdfOptions, Timestamp,
+    AfRelationship, AssociatedFile, Date, FacturXDocumentType, PdfError, PdfOptions, Timestamp,
     XmpExtension,
 };
 pub use composer_raster::{
@@ -128,35 +122,41 @@ pub mod tolerance {
 
 use display::{LaidOutDocument, SourceTag};
 
-/// Parses and validates a document from its JSON form (any supported model
-/// version; converted to the current one).
-pub fn parse_document(json: &str) -> Result<InvoiceDocument, DocumentError> {
+/// Parses and validates a document from its JSON form.
+pub fn parse_document(json: &str) -> Result<PrintDocument, DocumentError> {
     composer_core::model::from_json(json)
 }
 
 /// Validates a document and returns its canonical JSON form. Parsing that
 /// text and writing it again gives the same bytes.
-pub fn document_to_json(document: &InvoiceDocument) -> Result<String, DocumentError> {
+pub fn document_to_json(document: &PrintDocument) -> Result<String, DocumentError> {
     composer_core::model::to_json(document)
 }
 
 /// Checks the structure of a document built in code (`docs/INTEGRATION.md`
 /// §4.4). Does not check that amounts add up.
-pub fn validate_document(document: &InvoiceDocument) -> Result<(), DocumentError> {
+pub fn validate_document(document: &PrintDocument) -> Result<(), DocumentError> {
     composer_core::model::v1::validate(document)
+}
+
+/// Whether an image of a print document can be printed: a PNG that decodes,
+/// or an SVG within the supported subset (text as outlines). Returns the PNG
+/// colour chunks that will be ignored, empty if none.
+pub fn check_image(image: &PrintImage) -> Result<Vec<&'static str>, PictureError> {
+    composer_core::layout::check_image(image)
 }
 
 /// Validates the document and lays it out with the theme, on as many pages
 /// as it needs.
 /// Warnings are dropped; see [`layout_with_warnings`].
-pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError> {
+pub fn layout(document: &PrintDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError> {
     Ok(layout_with_warnings(document, theme)?.0)
 }
 
-/// Like [`layout`], and also returns what was laid out with a warning
-/// (a word broken between characters), in painting order.
+/// Like [`layout()`], and also returns what was laid out with a warning
+/// (e.g. a word broken between characters), in painting order.
 pub fn layout_with_warnings(
-    document: &InvoiceDocument,
+    document: &PrintDocument,
     theme: &Theme,
 ) -> Result<(LaidOutDocument, Vec<LayoutWarning>), ComposeError> {
     validate_document(document)?;
@@ -166,7 +166,7 @@ pub fn layout_with_warnings(
 
 /// Validates, lays out and writes a PDF/A-3b in memory.
 pub fn compose_pdf(
-    document: &InvoiceDocument,
+    document: &PrintDocument,
     theme: &Theme,
     options: &PdfOptions,
 ) -> Result<Vec<u8>, ComposeError> {

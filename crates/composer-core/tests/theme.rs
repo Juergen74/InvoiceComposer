@@ -23,20 +23,7 @@ const MINIMAL: &str = r##"{
   "fonts": { "sans": { "regular": "fonts/SourceSans3-Regular.otf", "bold": "fonts/SourceSans3-Bold.otf" } },
   "colors": { "text": "#000000" },
   "text_styles": { "body": { "font": "sans", "size": 10 } },
-  "labels": { "de": { "subtotal": "Zwischensumme", "vat_row": "+ {vat.rate} % MwSt.", "gross_total": "Gesamt" } },
-  "formats": {
-    "de": {
-      "date": "DD.MM.YYYY",
-      "decimal_separator": ",",
-      "group_separator": ".",
-      "amount": { "pattern": "{number} {symbol}", "group": true, "min_fraction_digits": 2 },
-      "quantity": { "group": false },
-      "rate": { "group": false },
-      "currencies": { "EUR": "€" },
-      "units": {},
-      "period": "{start} – {end}"
-    }
-  },
+  "document_number": { "groups": [2, 2] },
   "elements": [
     { "id": "number", "kind": "text", "x": 20, "y": 20, "w": 100, "h": 6, "style": "body", "text": "{info.number}" },
     ASSET_ELEMENT
@@ -51,8 +38,7 @@ const MINIMAL: &str = r##"{
     {
       "id": "totals", "kind": "totals", "x": 120, "y": 210, "w": 70, "h": 40, "style": "body",
       "row_spacing": 5, "row_height": 4,
-      "rows": ["net_total", "vat", "gross_total"],
-      "labels": { "net_total": "{label.subtotal}", "vat": "{label.vat_row}", "gross_total": "{label.gross_total}" }
+      "rows": ["net", "vat", "gross"]
     }
   ]
 }"##;
@@ -109,14 +95,7 @@ fn an_unknown_field_is_an_error_with_its_position() {
 
 #[test]
 fn document_number_groups_are_checked() {
-    let with = |groups: &str| {
-        minimal("").replace(
-            r#""period": "{start} – {end}""#,
-            &format!(
-                r#""period": "{{start}} – {{end}}", "document_number": {{ "groups": {groups} }}"#
-            ),
-        )
-    };
+    let with = |groups: &str| minimal("").replace("[2, 2]", groups);
     assert!(load("number-groups", &with("[2, 2]")).is_ok());
     for (name, groups) in [
         ("number-groups-empty", "[]"),
@@ -124,7 +103,7 @@ fn document_number_groups_are_checked() {
     ] {
         match load(name, &with(groups)) {
             Err(ThemeError::InvalidValue { location, .. }) => {
-                assert!(location.contains("document_number.groups"), "{location}");
+                assert!(location.contains("document_number"), "{location}");
             }
             other => panic!("{other:?}"),
         }
@@ -138,12 +117,59 @@ fn an_unknown_binding_is_an_error() {
         load("unknown-binding", &json),
         Err(ThemeError::UnknownBinding { binding, .. }) if binding == "info.numbr"
     ));
+    // A label outside the fixed list.
+    let json = minimal("").replace("{info.number}", "{label.invoice_nr}");
+    assert!(matches!(
+        load("unknown-label", &json),
+        Err(ThemeError::UnknownReference { kind: "label", name, .. }) if name == "invoice_nr"
+    ));
     // A position field outside the positions table.
     let json = minimal("").replace("{info.number}", "{position.description}");
     assert!(matches!(
         load("misplaced-binding", &json),
         Err(ThemeError::UnknownBinding { binding, .. }) if binding == "position.description"
     ));
+}
+
+/// Themes are free of language: the blocks that held labels and formats
+/// are unknown fields.
+#[test]
+fn themes_have_no_labels_and_no_formats() {
+    for block in ["labels", "formats"] {
+        let json = minimal("").replace(
+            r#""page": {"#,
+            &format!(r#""{block}": {{ "de": {{}} }}, "page": {{"#),
+        );
+        assert!(
+            matches!(
+                load("language", &json),
+                Err(ThemeError::UnknownField { field, .. }) if field == block
+            ),
+            "{block}"
+        );
+    }
+}
+
+/// An image element shows a file of the theme or an image of the
+/// document: one of them, never both.
+#[test]
+fn an_image_element_has_an_asset_or_a_source() {
+    let element = |what: &str| {
+        minimal(&format!(
+            r#"{{ "id": "logo", "kind": "image", "x": 20, "y": 30, "w": 20, "h": 10{what} }},"#
+        ))
+    };
+    assert!(load("image-source", &element(r#", "source": "logo""#)).is_ok());
+    for (name, what) in [
+        ("image-nothing", ""),
+        (
+            "image-both",
+            r#", "source": "logo", "asset": "assets/logo.svg""#,
+        ),
+        ("image-unknown", r#", "source": "stamp""#),
+    ] {
+        assert!(load(name, &element(what)).is_err(), "{name}");
+    }
 }
 
 #[test]

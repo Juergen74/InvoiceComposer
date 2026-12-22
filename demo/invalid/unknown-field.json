@@ -1,9 +1,41 @@
 {
-  "model": "invoicecomposer-invoice",
+  "model": "invoicecomposer-print",
   "model_version": 1,
-  "kind": "invoice",
   "language": "de",
   "title": "Rechnung",
+  "labels": {
+    "invoice_number": "Rechnungsnr.",
+    "invoice_number_short": "Nr.",
+    "date": "Datum",
+    "service": "Leistung",
+    "due_date": "Fällig am",
+    "buyer_reference": "Ihre Referenz",
+    "order_reference": "Bestellung",
+    "customer_vat_id": "Ihre USt-IdNr.",
+    "delivery_address": "Lieferadresse",
+    "col_number": "Pos.",
+    "col_description": "Beschreibung",
+    "col_quantity": "Menge",
+    "col_unit": "Einheit",
+    "col_unit_price": "Einzelpreis",
+    "col_vat": "USt.",
+    "col_amount": "Betrag",
+    "unit_price_prefix": "à",
+    "subtotal": "Zwischensumme",
+    "carried_forward": "Übertrag",
+    "payment_terms": "Zahlungsbedingungen",
+    "payment_instructions": "Zahlungshinweis",
+    "account_holder": "Kontoinhaber",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "phone": "Tel.",
+    "fax": "Fax",
+    "email": "E-Mail",
+    "website": "Web",
+    "tax_number": "St.-Nr.",
+    "vat_id": "USt-IdNr.",
+    "page": "Seite {page} von {pages}"
+  },
   "issuer": {
     "name": "Musterfirma Design GmbH",
     "contact_person": "Erika Mustermann",
@@ -12,32 +44,21 @@
         "Hauptstraße 12"
       ],
       "postal_code": "12345",
-      "city": "Musterstadt",
-      "country_code": "DE"
+      "city": "Musterstadt"
     },
     "contacts": {
       "phone": "+49 123 456789-0",
       "email": "info@musterfirma.example",
       "website": "www.musterfirma.example"
     },
-    "tax_ids": [
-      {
-        "kind": "tax_number",
-        "value": "12/345/67890"
-      },
-      {
-        "kind": "vat_id",
-        "value": "DE123456789"
-      }
-    ],
-    "bank_accounts": [
-      {
-        "bank_name": "Musterbank Musterstadt",
-        "account_holder": "Musterfirma Design GmbH",
-        "iban": "DE02 1203 0000 0000 2020 51",
-        "bic": "BYLADEM1001"
-      }
-    ]
+    "tax_number": "12/345/67890",
+    "vat_id": "DE123456789",
+    "bank": {
+      "bank_name": "Musterbank Musterstadt",
+      "account_holder": "Musterfirma Design GmbH",
+      "iban": "DE02 1203 0000 0000 2020 51",
+      "bic": "BYLADEM1001"
+    }
   },
   "recipient": {
     "name": "Beispiel Handels-AG",
@@ -48,21 +69,15 @@
         "Gebäude B"
       ],
       "postal_code": "54321",
-      "city": "Beispielstadt",
-      "country_code": "DE"
+      "city": "Beispielstadt"
     }
   },
   "info": {
     "number": "26120007",
-    "date": "2026-12-18",
-    "service": {
-      "period": {
-        "start": "2026-11-01",
-        "end": "2026-11-30"
-      }
-    },
-    "due_date": "2027-01-01",
-    "currency": "EUR",
+    "date": "18.12.2026",
+    "service": "01.11.2026 – 30.11.2026",
+    "due_date": "01.01.2027",
+    "discount": "10 %",
     "place": "Musterstadt",
     "buyer_reference": "04011000-12345-67",
     "order_reference": "PO-2026-0815"
@@ -79,11 +94,10 @@
       "details": "Briefbogen, Visitenkarten, Kurzmitteilung",
       "quantity": "1",
       "unit": "Pauschal",
-      "unit_price": "1200.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "1200.00",
-      "discount": "10"
+      "unit_price": "1.200,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "1.200,00 €",
+      "running_total": "1.200,00 €"
     },
     {
       "number": "2",
@@ -92,12 +106,12 @@
           "text": "Reinzeichnung und Druckvorstufe"
         }
       ],
-      "quantity": "6.5",
-      "unit": "Stunden",
-      "unit_price": "85.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "552.50"
+      "quantity": "6,5",
+      "unit": "Std.",
+      "unit_price": "85,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "552,50 €",
+      "running_total": "1.752,50 €"
     },
     {
       "number": "3",
@@ -107,11 +121,11 @@
         }
       ],
       "quantity": "2",
-      "unit": "Stück",
-      "unit_price": "34.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "69.80"
+      "unit": "Stk.",
+      "unit_price": "34,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "69,80 €",
+      "running_total": "1.822,30 €"
     },
     {
       "number": "4",
@@ -121,11 +135,11 @@
         }
       ],
       "quantity": "500",
-      "unit": "Stück",
-      "unit_price": "0.118",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "59.00"
+      "unit": "Stk.",
+      "unit_price": "0,118 €",
+      "vat_rate": "19 %",
+      "net_amount": "59,00 €",
+      "running_total": "1.881,30 €"
     },
     {
       "number": "5",
@@ -136,35 +150,42 @@
       ],
       "quantity": "1",
       "unit": "Pauschal",
-      "unit_price": "6.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "6.90"
+      "unit_price": "6,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "6,90 €",
+      "running_total": "1.888,20 €"
     }
   ],
-  "totals": {
-    "net_total": "1888.20",
-    "vat": [
-      {
-        "tax_category": "S",
-        "rate": "19",
-        "taxable_amount": "1818.40",
-        "vat_amount": "345.50"
-      },
-      {
-        "tax_category": "S",
-        "rate": "7",
-        "taxable_amount": "69.80",
-        "vat_amount": "4.89"
-      }
-    ],
-    "gross_total": "2238.59",
-    "amount_due": "2238.59"
-  },
+  "totals": [
+    {
+      "role": "net",
+      "label": "Summe netto",
+      "amount": "1.888,20 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 19 % USt. auf 1.818,40 €",
+      "amount": "345,50 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 7 % USt. auf 69,80 €",
+      "amount": "4,89 €"
+    },
+    {
+      "role": "gross",
+      "label": "Rechnungsbetrag",
+      "amount": "2.238,59 €"
+    },
+    {
+      "role": "due",
+      "label": "Zu zahlen",
+      "amount": "2.238,59 €"
+    }
+  ],
   "payment": {
     "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
-    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an.",
-    "means_code": "58"
+    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an."
   },
   "texts": {
     "introduction": [
@@ -177,5 +198,10 @@
         "text": "Vielen Dank für Ihren Auftrag!"
       }
     ]
+  },
+  "images": {
+    "logo": {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 160\" width=\"400\" height=\"160\">\n  <title>Sample logo</title>\n  <rect x=\"3\" y=\"3\" width=\"394\" height=\"154\" rx=\"14\" fill=\"none\" stroke=\"#B0B6BE\" stroke-width=\"4\" stroke-dasharray=\"16 10\"/>\n  <circle cx=\"84\" cy=\"80\" r=\"44\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"54\" width=\"206\" height=\"18\" rx=\"9\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"90\" width=\"146\" height=\"18\" rx=\"9\" fill=\"#B0B6BE\"/>\n</svg>\n"
+    }
   }
 }

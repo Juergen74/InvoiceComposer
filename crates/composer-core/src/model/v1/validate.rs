@@ -1,247 +1,203 @@
-//! Structural validation of a v1 document (`docs/INTEGRATION.md` §4.4).
+//! Structural validation of a print document (`docs/INTEGRATION.md` §4.4).
 //!
-//! Checks only what rendering needs to be safe and consistent: a non-empty
-//! invoice number, text limits (hostile input), a VAT breakdown without
-//! duplicate (tax category, rate) entries, periods that do not end before
-//! they start, and usable custom field keys. Version, decimal syntax, dates
-//! and code shapes are already guaranteed by the types and the JSON parser.
+//! Checks only what printing needs to be safe and complete: size limits
+//! (hostile input), no control characters, one net and one gross total,
+//! amounts that are not blank, and a page label whose placeholders exist.
+//! An empty invoice number is allowed: a draft may have none.
 //!
-//! It does **not** check that amounts add up: that is InvoiceTool's and
-//! StrictInvoice's job, and InvoiceComposer never calculates.
+//! It does **not** check that amounts add up: they are text here. That is
+//! InvoiceTool's and StrictInvoice's job.
 
-use std::collections::HashMap;
-
-use super::{InvoiceDocument, Party, RichText, ServiceDate, TaxCategory};
+use super::{Label, Party, PrintDocument, RichText, TotalRole};
 use crate::model::{DocumentError, limits};
 
 /// Checks `document`; returns the first problem found, in field order.
-pub fn validate(document: &InvoiceDocument) -> Result<(), DocumentError> {
-    let mut check = Check;
-    check.text("title", &document.title)?;
-    check.party("issuer", &document.issuer)?;
-    check.party("recipient", &document.recipient)?;
+pub fn validate(document: &PrintDocument) -> Result<(), DocumentError> {
+    text("title", &document.title)?;
+    for (label, value) in &document.labels {
+        text(&format!("labels.{label}"), value)?;
+    }
+    if let Some(page) = document.labels.get(&Label::Page) {
+        page_label(page)?;
+    }
+    party("issuer", &document.issuer)?;
+    party("recipient", &document.recipient)?;
+    if let Some(delivery) = &document.delivery {
+        party("delivery", delivery)?;
+    }
 
     let info = &document.info;
-    check.non_empty("info.number", &info.number)?;
-    check.text("info.number", &info.number)?;
-    if let Some(service) = &info.service {
-        check.service("info.service", service)?;
+    text("info.number", &info.number)?;
+    text("info.date", &info.date)?;
+    for (name, value) in [
+        ("service", &info.service),
+        ("due_date", &info.due_date),
+        ("place", &info.place),
+        ("buyer_reference", &info.buyer_reference),
+        ("order_reference", &info.order_reference),
+    ] {
+        optional(&format!("info.{name}"), value.as_deref())?;
     }
-    check.optional("info.place", info.place.as_deref())?;
-    check.optional("info.buyer_reference", info.buyer_reference.as_deref())?;
-    check.optional("info.order_reference", info.order_reference.as_deref())?;
 
-    check.count("positions", document.positions.len())?;
-    for (i, position) in document.positions.iter().enumerate() {
-        let path = format!("positions[{i}]");
-        check.text(&format!("{path}.number"), &position.number)?;
-        check.rich(&format!("{path}.description"), &position.description)?;
-        check.optional(&format!("{path}.details"), position.details.as_deref())?;
-        if let Some(service) = &position.service {
-            check.service(&format!("{path}.service"), service)?;
+    count("positions", document.positions.len())?;
+    for (index, position) in document.positions.iter().enumerate() {
+        let path = |name: &str| format!("positions[{index}].{name}");
+        text(&path("number"), &position.number)?;
+        rich(&path("description"), &position.description)?;
+        optional(&path("details"), position.details.as_deref())?;
+        optional(&path("service"), position.service.as_deref())?;
+        text(&path("quantity"), &position.quantity)?;
+        text(&path("unit"), &position.unit)?;
+        text(&path("unit_price"), &position.unit_price)?;
+        text(&path("vat_rate"), &position.vat_rate)?;
+        amount(&path("net_amount"), &position.net_amount)?;
+        amount(&path("running_total"), &position.running_total)?;
+    }
+
+    count("totals", document.totals.len())?;
+    for (index, line) in document.totals.iter().enumerate() {
+        text(&format!("totals[{index}].label"), &line.label)?;
+        amount(&format!("totals[{index}].amount"), &line.amount)?;
+        optional(&format!("totals[{index}].note"), line.note.as_deref())?;
+    }
+    for (role, required) in [
+        (TotalRole::Net, true),
+        (TotalRole::Gross, true),
+        (TotalRole::Paid, false),
+        (TotalRole::Due, false),
+    ] {
+        let count = document.totals.iter().filter(|l| l.role == role).count();
+        if count > 1 || (required && count == 0) {
+            return Err(DocumentError::TotalRows { role, count });
         }
-        check.text(&format!("{path}.unit"), &position.unit)?;
-        check.optional(
-            &format!("{path}.tax_exemption_reason"),
-            position.tax_exemption_reason.as_deref(),
-        )?;
     }
 
-    let totals = &document.totals;
-    check.count("totals.adjustments", totals.adjustments.len())?;
-    for (i, adjustment) in totals.adjustments.iter().enumerate() {
-        check.text(&format!("totals.adjustments[{i}].label"), &adjustment.label)?;
-    }
-    check.count("totals.vat", totals.vat.len())?;
-    let mut groups: HashMap<(Option<&TaxCategory>, &str), usize> = HashMap::new();
-    for (index, line) in totals.vat.iter().enumerate() {
-        check.optional(
-            &format!("totals.vat[{index}].exemption_reason"),
-            line.exemption_reason.as_deref(),
-        )?;
-        // "19", "19.0" and "19.00" are the same rate: compare without
-        // trailing fractional zeros (no rounding involved).
-        let key = (line.tax_category.as_ref(), line.rate.trimmed());
-        if let Some(&first_index) = groups.get(&key) {
-            return Err(DocumentError::DuplicateVatEntry {
-                index,
-                first_index,
-                tax_category: line.tax_category.as_ref().map(|c| c.code().to_owned()),
-                rate: line.rate.as_str().to_owned(),
-            });
-        }
-        groups.insert(key, index);
-    }
-
-    let payment = &document.payment;
-    check.optional("payment.terms", payment.terms.as_deref())?;
-    check.optional("payment.instructions", payment.instructions.as_deref())?;
-    check.optional("payment.means_code", payment.means_code.as_deref())?;
+    optional("payment.terms", document.payment.terms.as_deref())?;
+    optional(
+        "payment.instructions",
+        document.payment.instructions.as_deref(),
+    )?;
 
     let texts = &document.texts;
-    for (name, text) in [
+    for (name, value) in [
         ("introduction", &texts.introduction),
         ("closing", &texts.closing),
         ("additional", &texts.additional),
     ] {
-        if let Some(text) = text {
-            check.rich(&format!("texts.{name}"), text)?;
+        if let Some(value) = value {
+            rich(&format!("texts.{name}"), value)?;
         }
     }
 
-    check.count("footer", document.footer.len())?;
-    for (i, entry) in document.footer.iter().enumerate() {
-        check.optional(&format!("footer[{i}].label"), entry.label.as_deref())?;
-        check.text(&format!("footer[{i}].text"), &entry.text)?;
-    }
-
-    check.count("custom_fields", document.custom_fields.len())?;
-    let mut keys: HashMap<&str, usize> = HashMap::new();
-    for (i, field) in document.custom_fields.iter().enumerate() {
-        let path = format!("custom_fields[{i}]");
-        let key = field.key.as_str();
-        let key_ok = (1..=64).contains(&key.len())
-            && key
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
-        if !key_ok {
-            return Err(DocumentError::InvalidCustomFieldKey {
-                path: format!("{path}.key"),
+    let images = &document.images;
+    for (name, image) in [("logo", &images.logo), ("side_image", &images.side_image)] {
+        if let Some(image) = image
+            && image.len() > limits::MAX_IMAGE_BYTES
+        {
+            return Err(DocumentError::ImageTooLarge {
+                path: format!("images.{name}"),
+                size: image.len(),
+                limit: limits::MAX_IMAGE_BYTES,
             });
         }
-        if let Some(&first_index) = keys.get(key) {
-            return Err(DocumentError::DuplicateCustomFieldKey {
-                index: i,
-                first_index,
-                key: key.to_owned(),
-            });
-        }
-        keys.insert(key, i);
-        check.text(&format!("{path}.label"), &field.label)?;
-        check.text(&format!("{path}.value"), &field.value)?;
     }
     Ok(())
 }
 
-struct Check;
-
-impl Check {
-    fn text(&mut self, path: &str, text: &str) -> Result<(), DocumentError> {
-        let length = text.chars().count();
-        if length > limits::MAX_TEXT_CHARS {
-            return Err(DocumentError::TooLong {
-                path: path.to_owned(),
-                length,
-                limit: limits::MAX_TEXT_CHARS,
-            });
-        }
-        if text
-            .chars()
-            .any(|c| c.is_control() && c != '\n' && c != '\t')
-        {
-            return Err(DocumentError::ControlCharacter {
-                path: path.to_owned(),
-            });
-        }
-        Ok(())
+/// The page label may contain `{page}` and `{pages}`, and no other brace:
+/// a mistyped placeholder would otherwise be printed on every page.
+fn page_label(value: &str) -> Result<(), DocumentError> {
+    let rest = value.replace("{page}", "").replace("{pages}", "");
+    if rest.contains(['{', '}']) {
+        return Err(DocumentError::PageLabel {
+            value: value.to_owned(),
+        });
     }
+    Ok(())
+}
 
-    fn optional(&mut self, path: &str, text: Option<&str>) -> Result<(), DocumentError> {
-        text.map_or(Ok(()), |text| self.text(path, text))
+fn text(path: &str, value: &str) -> Result<(), DocumentError> {
+    let length = value.chars().count();
+    if length > limits::MAX_TEXT_CHARS {
+        return Err(DocumentError::TooLong {
+            path: path.to_owned(),
+            length,
+            limit: limits::MAX_TEXT_CHARS,
+        });
     }
+    if value
+        .chars()
+        .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(DocumentError::ControlCharacter {
+            path: path.to_owned(),
+        });
+    }
+    Ok(())
+}
 
-    fn non_empty(&mut self, path: &str, text: &str) -> Result<(), DocumentError> {
-        if text.trim().is_empty() {
-            Err(DocumentError::EmptyField {
-                path: path.to_owned(),
-            })
-        } else {
-            Ok(())
-        }
-    }
+fn optional(path: &str, value: Option<&str>) -> Result<(), DocumentError> {
+    value.map_or(Ok(()), |value| text(path, value))
+}
 
-    fn count(&mut self, path: &str, count: usize) -> Result<(), DocumentError> {
-        if count > limits::MAX_ITEMS {
-            Err(DocumentError::TooManyItems {
-                path: path.to_owned(),
-                count,
-                limit: limits::MAX_ITEMS,
-            })
-        } else {
-            Ok(())
-        }
+/// An amount that is always printed: text, not blank.
+fn amount(path: &str, value: &str) -> Result<(), DocumentError> {
+    if value.trim().is_empty() {
+        return Err(DocumentError::EmptyField {
+            path: path.to_owned(),
+        });
     }
+    text(path, value)
+}
 
-    fn rich(&mut self, path: &str, text: &RichText) -> Result<(), DocumentError> {
-        self.count(path, text.runs.len())?;
-        for (i, run) in text.runs.iter().enumerate() {
-            self.text(&format!("{path}[{i}].text"), &run.text)?;
-        }
-        Ok(())
+fn count(path: &str, count: usize) -> Result<(), DocumentError> {
+    if count > limits::MAX_ITEMS {
+        return Err(DocumentError::TooManyItems {
+            path: path.to_owned(),
+            count,
+            limit: limits::MAX_ITEMS,
+        });
     }
+    Ok(())
+}
 
-    fn service(&mut self, path: &str, service: &ServiceDate) -> Result<(), DocumentError> {
-        match service {
-            ServiceDate::Period(period) if period.start > period.end => {
-                Err(DocumentError::InvalidPeriod {
-                    path: path.to_owned(),
-                })
-            }
-            _ => Ok(()),
-        }
+fn rich(path: &str, value: &RichText) -> Result<(), DocumentError> {
+    count(path, value.runs.len())?;
+    for (index, run) in value.runs.iter().enumerate() {
+        text(&format!("{path}[{index}].text"), &run.text)?;
     }
+    Ok(())
+}
 
-    fn party(&mut self, path: &str, party: &Party) -> Result<(), DocumentError> {
-        self.text(&format!("{path}.name"), &party.name)?;
-        self.optional(
-            &format!("{path}.contact_person"),
-            party.contact_person.as_deref(),
-        )?;
-        let address = &party.address;
-        self.count(&format!("{path}.address.lines"), address.lines.len())?;
-        for (i, line) in address.lines.iter().enumerate() {
-            self.text(&format!("{path}.address.lines[{i}]"), line)?;
+fn party(path: &str, party: &Party) -> Result<(), DocumentError> {
+    let address = &party.address;
+    text(&format!("{path}.name"), &party.name)?;
+    text(&format!("{path}.address.postal_code"), &address.postal_code)?;
+    text(&format!("{path}.address.city"), &address.city)?;
+    for (name, lines) in [
+        ("address.lines", &address.lines),
+        ("extra_lines", &party.extra_lines),
+    ] {
+        count(&format!("{path}.{name}"), lines.len())?;
+        for (index, line) in lines.iter().enumerate() {
+            text(&format!("{path}.{name}[{index}]"), line)?;
         }
-        self.text(&format!("{path}.address.postal_code"), &address.postal_code)?;
-        self.text(&format!("{path}.address.city"), &address.city)?;
-        self.optional(
-            &format!("{path}.address.country_name"),
-            address.country_name.as_deref(),
-        )?;
-        let contacts = &party.contacts;
-        for (name, value) in [
-            ("phone", &contacts.phone),
-            ("fax", &contacts.fax),
-            ("email", &contacts.email),
-            ("website", &contacts.website),
-        ] {
-            self.optional(&format!("{path}.contacts.{name}"), value.as_deref())?;
-        }
-        self.count(&format!("{path}.tax_ids"), party.tax_ids.len())?;
-        for (i, id) in party.tax_ids.iter().enumerate() {
-            if let super::TaxIdKind::Other(label) = &id.kind {
-                self.text(&format!("{path}.tax_ids[{i}].kind.other"), label)?;
-            }
-            self.text(&format!("{path}.tax_ids[{i}].value"), &id.value)?;
-        }
-        self.count(&format!("{path}.bank_accounts"), party.bank_accounts.len())?;
-        for (i, account) in party.bank_accounts.iter().enumerate() {
-            for (name, value) in [
-                ("bank_name", &account.bank_name),
-                ("account_holder", &account.account_holder),
-                ("iban", &account.iban),
-                ("bic", &account.bic),
-            ] {
-                self.optional(
-                    &format!("{path}.bank_accounts[{i}].{name}"),
-                    value.as_deref(),
-                )?;
-            }
-        }
-        self.count(&format!("{path}.extra_lines"), party.extra_lines.len())?;
-        for (i, line) in party.extra_lines.iter().enumerate() {
-            self.text(&format!("{path}.extra_lines[{i}]"), line)?;
-        }
-        Ok(())
     }
+    for (name, value) in [
+        ("contact_person", &party.contact_person),
+        ("address.country", &address.country),
+        ("contacts.phone", &party.contacts.phone),
+        ("contacts.fax", &party.contacts.fax),
+        ("contacts.email", &party.contacts.email),
+        ("contacts.website", &party.contacts.website),
+        ("tax_number", &party.tax_number),
+        ("vat_id", &party.vat_id),
+        ("bank.bank_name", &party.bank.bank_name),
+        ("bank.account_holder", &party.bank.account_holder),
+        ("bank.iban", &party.bank.iban),
+        ("bank.bic", &party.bank.bic),
+    ] {
+        optional(&format!("{path}.{name}"), value.as_deref())?;
+    }
+    Ok(())
 }

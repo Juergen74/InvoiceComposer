@@ -1,25 +1,21 @@
 //! From the JSON form ([`super::schema`]) to a checked [`Theme`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 use super::spec::{self as schema, AlignSpec, KindSpec, ThemeSpec as ThemeFile};
-use super::template::{
-    Context, Field, PartyRole, Piece, Template, TemplateError, check_context, is_key_byte,
-};
+use super::template::{Context, Field, PartyRole, Piece, Template, TemplateError, is_key_byte};
 use super::{
-    Align, AmountFormat, AmountPiece, Anchor, Asset, Block, Color, Column, Columns, DatePiece,
-    DocumentNumberFormat, Element, ElementKind, Entry, Fit, FontRole, Formats, Frame,
-    MAX_FILE_BYTES, MAX_THEME_JSON_BYTES, NumberFormat, PageSize, Pages, PeriodPiece, RichSource,
-    Separator, THEME_FORMAT, THEME_FORMAT_VERSION, Table, TableColumn, TableHeader, TextContent,
-    TextStyle, Theme, ThemeError, ThemeOptions, ThemeWarning, Totals, TotalsRow, VatNote,
-    VectorGraphic,
+    Align, Anchor, Asset, Block, Color, Column, Columns, DocumentNumberFormat, Element,
+    ElementKind, Entry, Fit, FontRole, Frame, MAX_FILE_BYTES, MAX_THEME_JSON_BYTES, Note, PageSize,
+    PageTotal, Pages, Picture, PictureError, RichSource, Separator, THEME_FORMAT,
+    THEME_FORMAT_VERSION, Table, TableColumn, TableHeader, TextContent, TextStyle, Theme,
+    ThemeError, ThemeOptions, ThemeWarning, Totals, TotalsRow, VectorGraphic,
 };
 use crate::geometry::Length;
-use crate::image::{RasterImage, ignored_color_chunks};
-use crate::model::LanguageTag;
+use crate::model::v1::{Label, TotalRole};
 use crate::text::{FontFace, FontSize};
 
 /// Largest length accepted anywhere, in millimetres.
@@ -344,8 +340,6 @@ struct Resolver<'f> {
     fonts: Vec<FontRole>,
     styles: BTreeMap<String, usize>,
     style_list: Vec<TextStyle>,
-    /// Language → key → template.
-    labels: BTreeMap<String, BTreeMap<String, Template>>,
     assets: Vec<Asset>,
     asset_paths: BTreeMap<String, usize>,
     warnings: Vec<ThemeWarning>,
@@ -360,7 +354,6 @@ impl<'f> Resolver<'f> {
             fonts: Vec::new(),
             styles: BTreeMap::new(),
             style_list: Vec::new(),
-            labels: BTreeMap::new(),
             assets: Vec::new(),
             asset_paths: BTreeMap::new(),
             warnings: Vec::new(),
@@ -432,7 +425,6 @@ impl<'f> Resolver<'f> {
                 baseline_milli_em,
             });
         }
-        resolver.labels = labels(file)?;
         Ok(resolver)
     }
 
@@ -458,33 +450,9 @@ impl<'f> Resolver<'f> {
             .ok_or_else(|| unknown(location, "style", name))
     }
 
-    /// Parses a template used in `context` and checks its labels exist in
-    /// every language with fields valid in `context`.
-    fn template(
-        &self,
-        text: &str,
-        context: Context,
-        location: &str,
-    ) -> Result<Template, ThemeError> {
-        let template = Template::parse(text, Some(context), true)
-            .map_err(|error| template_error(error, location))?;
-        for key in template.labels() {
-            for language in self.labels.values() {
-                let label = language
-                    .get(key)
-                    .ok_or_else(|| unknown(location, "label", key))?;
-                for piece in &label.pieces {
-                    if let super::template::Piece::Field { fields, source } = piece {
-                        for field in fields {
-                            check_context(field, source, context).map_err(|error| {
-                                template_error(error, &format!("{location}, label `{key}`"))
-                            })?;
-                        }
-                    }
-                }
-            }
-        }
-        Ok(template)
+    /// Parses a template used in `context`.
+    fn template(text: &str, context: Context, location: &str) -> Result<Template, ThemeError> {
+        Template::parse(text, context).map_err(|error| template_error(error, location))
     }
 
     fn asset(&mut self, written: &str, location: &str) -> Result<usize, ThemeError> {
@@ -508,28 +476,25 @@ impl<'f> Resolver<'f> {
             }),
             Some(files) => {
                 let bytes = files.read(written)?;
-                if is_svg {
-                    Asset::Vector(VectorGraphic::from_svg(&bytes).map_err(|error| {
-                        ThemeError::Svg {
-                            path: written.to_owned(),
-                            error,
-                        }
-                    })?)
+                let decoded = if is_svg {
+                    Asset::svg(&bytes)
                 } else {
-                    let image_error = |error| ThemeError::Image {
-                        path: written.to_owned(),
-                        error,
-                    };
-                    let image = RasterImage::from_png(&bytes).map_err(image_error)?;
-                    let chunks = ignored_color_chunks(&bytes).map_err(image_error)?;
-                    if !chunks.is_empty() {
-                        self.warnings.push(ThemeWarning::ColorProfileIgnored {
-                            asset: written.to_owned(),
-                            chunks,
-                        });
+                    Asset::png(&bytes)
+                };
+                let (asset, chunks) = decoded.map_err(|error| {
+                    let path = written.to_owned();
+                    match error {
+                        PictureError::Png(error) => ThemeError::Image { path, error },
+                        PictureError::Svg(error) => ThemeError::Svg { path, error },
                     }
-                    Asset::Raster(image)
+                })?;
+                if !chunks.is_empty() {
+                    self.warnings.push(ThemeWarning::ColorProfileIgnored {
+                        asset: written.to_owned(),
+                        chunks,
+                    });
                 }
+                asset
             }
         };
         let index = self.assets.len();
@@ -569,13 +534,11 @@ impl<'f> Resolver<'f> {
             }
             page.flow_bottom = bottom;
         }
-        let formats = formats(file)?;
-        if formats.keys().ne(self.labels.keys()) {
-            return Err(invalid(
-                "formats",
-                "must have the same languages as `labels`",
-            ));
-        }
+        let document_number = file
+            .document_number
+            .as_ref()
+            .map(document_number)
+            .transpose()?;
         let mut elements: Vec<Element> = Vec::new();
         let mut ids = BTreeMap::new();
         let (mut tables, mut totals) = (0, 0);
@@ -586,7 +549,7 @@ impl<'f> Resolver<'f> {
                 return Err(invalid(&location, "the id is used twice"));
             }
             let mut element = self.element(&spec.id, &spec.kind, &location, &ids)?;
-            self.pages(&mut element, spec, &elements, &location)?;
+            Self::pages(&mut element, spec, &elements, &location)?;
             if element.pages == Pages::Last
                 && element.frame.y.um().saturating_add(element.frame.h.um()) > page.flow_bottom.um()
             {
@@ -629,8 +592,8 @@ impl<'f> Resolver<'f> {
             page,
             fonts: self.fonts,
             styles: self.style_list,
-            labels: self.labels,
-            formats,
+            labels: elements.iter().flat_map(labels).collect(),
+            document_number,
             assets: self.assets,
             elements,
             warnings: self.warnings,
@@ -703,12 +666,12 @@ impl<'f> Resolver<'f> {
                         if fallback_parts.is_some() {
                             return Err(invalid(location, "`fallback_parts` needs `parts`"));
                         }
-                        TextContent::Lines(self.template(text, doc, location)?.lines())
+                        TextContent::Lines(Self::template(text, doc, location)?.lines())
                     }
                     (None, Some(parts)) => TextContent::Parts {
                         parts: parts
                             .iter()
-                            .map(|part| self.template(part, doc, location))
+                            .map(|part| Self::template(part, doc, location))
                             .collect::<Result<_, _>>()?,
                         separator: separator.clone().unwrap_or_else(|| " ".into()),
                         fallback: fallback_parts
@@ -716,7 +679,7 @@ impl<'f> Resolver<'f> {
                             .map(|parts| {
                                 parts
                                     .iter()
-                                    .map(|part| self.template(part, doc, location))
+                                    .map(|part| Self::template(part, doc, location))
                                     .collect::<Result<_, _>>()
                             })
                             .transpose()?,
@@ -771,10 +734,11 @@ impl<'f> Resolver<'f> {
                 let role = match source.as_str() {
                     "issuer" => PartyRole::Issuer,
                     "recipient" => PartyRole::Recipient,
+                    "delivery" => PartyRole::Delivery,
                     other => {
                         return Err(invalid(
                             format!("{location}, `source`"),
-                            format!("`{other}` is not `issuer` or `recipient`"),
+                            format!("`{other}` is not `issuer`, `recipient` or `delivery`"),
                         ));
                     }
                 };
@@ -809,8 +773,8 @@ impl<'f> Resolver<'f> {
                     .iter()
                     .map(|row| {
                         Ok((
-                            self.template(&row.label, doc, location)?,
-                            self.template(&row.value, doc, location)?,
+                            Self::template(&row.label, doc, location)?,
+                            Self::template(&row.value, doc, location)?,
                         ))
                     })
                     .collect::<Result<_, ThemeError>>()?;
@@ -861,21 +825,31 @@ impl<'f> Resolver<'f> {
                 y,
                 w,
                 h,
+                source,
                 asset,
                 fit,
+                align: a,
                 anchor: an,
             } => {
                 let frame = frame(*x, *y, *w, *h)?;
-                let asset = self.asset(asset, location)?;
+                let picture = match (source, asset) {
+                    (Some(schema::ImageSourceSpec::Logo), None) => Picture::Logo,
+                    (Some(schema::ImageSourceSpec::SideImage), None) => Picture::SideImage,
+                    (None, Some(asset)) => Picture::Asset(self.asset(asset, location)?),
+                    _ => {
+                        return Err(invalid(location, "needs either `source` or `asset`"));
+                    }
+                };
                 (
                     frame,
                     anchor(an)?,
                     ElementKind::Image {
-                        asset,
+                        picture,
                         fit: match fit {
                             schema::FitSpec::Contain => Fit::Contain,
                             schema::FitSpec::Fill => Fit::Fill,
                         },
+                        align: align(a.unwrap_or(AlignSpec::Center)),
                     },
                 )
             }
@@ -977,12 +951,12 @@ impl<'f> Resolver<'f> {
                         };
                         entries.push(match (&entry.label, &entry.value, &entry.text) {
                             (Some(label), Some(value), None) if !entry.wrap => Entry::Labeled {
-                                label: self.template(label, doc, &at)?,
-                                value: self.template(value, doc, &at)?,
+                                label: Self::template(label, doc, &at)?,
+                                value: Self::template(value, doc, &at)?,
                                 style: entry_style,
                             },
                             (None, None, Some(text)) => Entry::Text {
-                                text: self.template(text, doc, &at)?,
+                                text: Self::template(text, doc, &at)?,
                                 style: entry_style,
                                 wrap: entry.wrap,
                             },
@@ -1001,7 +975,7 @@ impl<'f> Resolver<'f> {
                         min_width_text: column
                             .min_width_text
                             .as_deref()
-                            .map(|text| self.template(text, doc, &at))
+                            .map(|text| Self::template(text, doc, &at))
                             .transpose()?,
                         entries,
                     });
@@ -1031,6 +1005,8 @@ impl<'f> Resolver<'f> {
                 header,
                 following,
                 columns,
+                subtotal,
+                carried_forward,
                 anchor: an,
             } => {
                 let frame = frame(*x, *y, *w, *h)?;
@@ -1093,7 +1069,7 @@ impl<'f> Resolver<'f> {
                         .iter()
                         .map(|block| {
                             Ok(Block {
-                                text: self.template(&block.text, Context::Position, &at)?,
+                                text: Self::template(&block.text, Context::Position, &at)?,
                                 style: match &block.style {
                                     Some(name) => self.style(name, &at)?,
                                     None => column_style,
@@ -1129,7 +1105,7 @@ impl<'f> Resolver<'f> {
                                 .map(|c| {
                                     spec.cells
                                         .get(&c.id)
-                                        .map(|text| self.template(text, doc, &at))
+                                        .map(|text| Self::template(text, doc, &at))
                                         .transpose()
                                 })
                                 .collect::<Result<_, _>>()?,
@@ -1143,6 +1119,15 @@ impl<'f> Resolver<'f> {
                         })
                     }
                 };
+                let page_total = |spec: &Option<schema::PageTotalSpec>, name: &str| {
+                    spec.as_ref()
+                        .map(|spec| {
+                            self.page_total(spec, &resolved, &format!("{location}, `{name}`"))
+                        })
+                        .transpose()
+                };
+                let subtotal = page_total(subtotal, "subtotal")?;
+                let carried_forward = page_total(carried_forward, "carried_forward")?;
                 (
                     frame,
                     anchor(an)?,
@@ -1155,6 +1140,8 @@ impl<'f> Resolver<'f> {
                         header,
                         following,
                         columns: resolved,
+                        subtotal,
+                        carried_forward,
                     }),
                 )
             }
@@ -1171,8 +1158,7 @@ impl<'f> Resolver<'f> {
                 row_height,
                 separator,
                 rows,
-                labels,
-                vat_note,
+                note,
                 anchor: an,
             } => {
                 let frame = frame(*x, *y, *w, *h)?;
@@ -1180,8 +1166,8 @@ impl<'f> Resolver<'f> {
                 let row_named = |name: &str| {
                     TotalsRow::ALL
                         .iter()
-                        .find(|(n, _)| *n == name)
-                        .map(|&(_, row)| row)
+                        .copied()
+                        .find(|row| row.name() == name)
                 };
                 let mut order = Vec::new();
                 for name in rows {
@@ -1192,8 +1178,8 @@ impl<'f> Resolver<'f> {
                     }
                     order.push(row);
                 }
-                for required in [TotalsRow::NetTotal, TotalsRow::Vat, TotalsRow::GrossTotal] {
-                    if !order.contains(&required) {
+                for required in [TotalRole::Net, TotalRole::Vat, TotalRole::Gross] {
+                    if !order.contains(&TotalsRow::Lines(required)) {
                         return Err(invalid(
                             format!("{location}, `rows`"),
                             format!("must contain `{}`", required.name()),
@@ -1221,38 +1207,6 @@ impl<'f> Resolver<'f> {
                         row_named(name).ok_or_else(|| unknown(location, "totals row", name))?;
                     row_styles.insert(row, self.style(style_name, location)?);
                 }
-                let mut resolved_labels = BTreeMap::new();
-                for (name, text) in labels {
-                    let row = row_named(name)
-                        .filter(|row| *row != TotalsRow::Separator)
-                        .ok_or_else(|| unknown(location, "totals row", name))?;
-                    let context = match row {
-                        TotalsRow::Vat => Context::VatRow,
-                        TotalsRow::Adjustments => Context::AdjustmentRow,
-                        _ => Context::Document,
-                    };
-                    resolved_labels.insert(
-                        row,
-                        self.template(text, context, &format!("{location}, label `{name}`"))?,
-                    );
-                }
-                for row in &order {
-                    if *row == TotalsRow::Adjustments && !resolved_labels.contains_key(row) {
-                        resolved_labels.insert(
-                            *row,
-                            Template::field(
-                                Field::Adjustment(super::template::AdjustmentField::Label),
-                                "adjustment.label",
-                            ),
-                        );
-                    }
-                    if *row != TotalsRow::Separator && !resolved_labels.contains_key(row) {
-                        return Err(invalid(
-                            format!("{location}, `labels`"),
-                            format!("row `{}` needs a label", row.name()),
-                        ));
-                    }
-                }
                 let padding = [
                     mm(padding.top, location, "padding.top", false)?,
                     mm(padding.right, location, "padding.right", false)?,
@@ -1262,15 +1216,10 @@ impl<'f> Resolver<'f> {
                 if padding[1].um() + padding[3].um() >= frame.w.um() {
                     return Err(invalid(location, "the padding leaves no width"));
                 }
-                let vat_note = match vat_note {
-                    Some(spec) => Some(VatNote {
-                        text: self.template(
-                            &spec.text,
-                            Context::VatRow,
-                            &format!("{location}, `vat_note`"),
-                        )?,
+                let note = match note {
+                    Some(spec) => Some(Note {
                         style: self.style(&spec.style, location)?,
-                        gap_before: mm(spec.gap_before, location, "vat_note.gap_before", false)?,
+                        gap_before: mm(spec.gap_before, location, "note.gap_before", false)?,
                     }),
                     None => None,
                 };
@@ -1289,8 +1238,7 @@ impl<'f> Resolver<'f> {
                         row_height: mm(*row_height, location, "row_height", false)?,
                         separator,
                         rows: order,
-                        labels: resolved_labels,
-                        vat_note,
+                        note,
                     }),
                 )
             }
@@ -1305,12 +1253,53 @@ impl<'f> Resolver<'f> {
         })
     }
 
+    /// The line with the running total, between two columns of the table.
+    fn page_total(
+        &self,
+        spec: &schema::PageTotalSpec,
+        columns: &[TableColumn],
+        location: &str,
+    ) -> Result<PageTotal, ThemeError> {
+        let column = |id: &str| {
+            columns
+                .iter()
+                .find(|column| column.id == id)
+                .ok_or_else(|| unknown(location, "column", id))
+        };
+        let label = column(&spec.label_column)?;
+        let amount = column(&spec.amount_column)?;
+        let left = label.x.um() + label.padding_left.um();
+        let right = amount.x.um() + amount.w.um() - amount.padding_right.um();
+        if left >= right {
+            return Err(invalid(
+                location,
+                "`label_column` must be left of `amount_column`, or the same",
+            ));
+        }
+        Ok(PageTotal {
+            style: self.style(&spec.style, location)?,
+            height: mm(spec.height, location, "height", false)?,
+            gap: mm(spec.gap, location, "gap", false)?,
+            left: Length::from_um(left),
+            right: Length::from_um(right),
+            rule: spec
+                .rule
+                .as_ref()
+                .map(|rule| {
+                    Ok::<_, ThemeError>((
+                        self.color(&rule.color, location)?,
+                        pt_width(rule.width_pt, location, "rule.width_pt")?,
+                    ))
+                })
+                .transpose()?,
+        })
+    }
+
     /// Sets the pages of an element and checks what depends on them: the
     /// table is on the pages it has rows on, the totals on the last page;
     /// anchors stay inside the flow or outside it; the flow (laid out
     /// before the page count is known) uses no page numbers.
     fn pages(
-        &self,
         element: &mut Element,
         spec: &schema::ElementSpec,
         earlier: &[Element],
@@ -1369,7 +1358,7 @@ impl<'f> Resolver<'f> {
         }
         if in_flow(element.pages) {
             for template in templates(&element.kind) {
-                if let Some(binding) = self.page_binding(template) {
+                if let Some(binding) = page_binding(template) {
                     return Err(ThemeError::UnknownBinding {
                         location: location.to_owned(),
                         binding,
@@ -1382,28 +1371,37 @@ impl<'f> Resolver<'f> {
         }
         Ok(())
     }
+}
 
-    /// The first `page.*` binding a template uses, directly or in a label.
-    fn page_binding(&self, template: &Template) -> Option<String> {
-        for piece in &template.pieces {
-            match piece {
-                Piece::Field { fields, source } if fields.iter().any(Field::is_page) => {
-                    return Some(source.clone());
-                }
-                Piece::Label(key) => {
-                    for labels in self.labels.values() {
-                        if let Some(label) = labels.get(key)
-                            && let Some(binding) = self.page_binding(label)
-                        {
-                            return Some(format!("label.{key}: {binding}"));
-                        }
-                    }
-                }
-                _ => {}
-            }
+/// The first page number a template uses.
+fn page_binding(template: &Template) -> Option<String> {
+    template.pieces.iter().find_map(|piece| match piece {
+        Piece::Field { fields, source } if fields.iter().any(Field::is_page) => {
+            Some(source.clone())
         }
-        None
+        Piece::Label {
+            label: Label::Page, ..
+        } => Some("label.page".to_owned()),
+        _ => None,
+    })
+}
+
+/// The labels an element prints.
+fn labels(element: &Element) -> Vec<Label> {
+    let mut list: Vec<Label> = templates(&element.kind)
+        .into_iter()
+        .flat_map(Template::labels)
+        .collect();
+    if let ElementKind::PositionsTable(table) = &element.kind {
+        list.extend(table.subtotal.as_ref().map(|_| Label::Subtotal));
+        list.extend(
+            table
+                .carried_forward
+                .as_ref()
+                .map(|_| Label::CarriedForward),
+        );
     }
+    list
 }
 
 /// Every template of an element.
@@ -1447,13 +1445,8 @@ fn templates(kind: &ElementKind) -> Vec<&Template> {
                 list.extend(column.blocks.iter().map(|block| &block.text));
             }
         }
-        ElementKind::Totals(totals) => {
-            list.extend(totals.labels.values());
-            if let Some(note) = &totals.vat_note {
-                list.push(&note.text);
-            }
-        }
-        ElementKind::Address { .. }
+        ElementKind::Totals(_)
+        | ElementKind::Address { .. }
         | ElementKind::RichText { .. }
         | ElementKind::Image { .. }
         | ElementKind::Rect { .. }
@@ -1475,277 +1468,29 @@ fn template_error(error: TemplateError, location: &str) -> ThemeError {
             binding,
             reason: format!("cannot be used in {context}"),
         },
-        TemplateError::NestedLabel(binding) => ThemeError::UnknownBinding {
-            location: location.to_owned(),
-            binding,
-            reason: "is a label inside a label".into(),
-        },
+        TemplateError::UnknownLabel(name) => unknown(location, "label", &name),
     }
 }
 
-fn labels(file: &ThemeFile) -> Result<BTreeMap<String, BTreeMap<String, Template>>, ThemeError> {
-    if file.labels.is_empty() {
-        return Err(invalid("labels", "need at least one language"));
-    }
-    let mut result = BTreeMap::new();
-    let mut keys: Option<BTreeSet<&String>> = None;
-    for (language, entries) in &file.labels {
-        let location = format!("labels `{language}`");
-        LanguageTag::parse(language)
-            .map_err(|_| invalid(&location, "is not a language tag such as `de` or `en`"))?;
-        let set: BTreeSet<&String> = entries.keys().collect();
-        if let Some(first) = &keys {
-            if let Some(missing) = first.symmetric_difference(&set).next() {
-                return Err(ThemeError::UnknownReference {
-                    location,
-                    kind: "label (every language needs the same labels)",
-                    name: (*missing).clone(),
-                });
-            }
-        } else {
-            keys = Some(set);
-        }
-        let mut parsed = BTreeMap::new();
-        for (key, text) in entries {
-            check_key(key, &location, "label key")?;
-            let template = Template::parse(text, None, false)
-                .map_err(|error| template_error(error, &format!("{location}, label `{key}`")))?;
-            parsed.insert(key.clone(), template);
-        }
-        result.insert(language.clone(), parsed);
-    }
-    Ok(result)
-}
-
-fn formats(file: &ThemeFile) -> Result<BTreeMap<String, Formats>, ThemeError> {
-    let mut result = BTreeMap::new();
-    for (language, spec) in &file.formats {
-        let location = format!("formats `{language}`");
-        let check_text = |text: &str, field: &str| -> Result<(), ThemeError> {
-            if text.chars().any(|c| c.is_control()) || text.len() > 64 {
-                return Err(invalid(
-                    format!("{location}, `{field}`"),
-                    "must be at most 64 characters without control characters",
-                ));
-            }
-            Ok(())
-        };
-        check_text(&spec.decimal_separator, "decimal_separator")?;
-        check_text(&spec.group_separator, "group_separator")?;
-        if spec.decimal_separator.is_empty() {
-            return Err(invalid(
-                format!("{location}, `decimal_separator`"),
-                "must not be empty",
-            ));
-        }
-        let max = spec.amount.max_fraction_digits;
-        for (value, field) in [
-            (
-                spec.amount.min_fraction_digits,
-                "amount.min_fraction_digits",
-            ),
-            (
-                spec.quantity.min_fraction_digits,
-                "quantity.min_fraction_digits",
-            ),
-            (spec.rate.min_fraction_digits, "rate.min_fraction_digits"),
-            (max.unwrap_or(0), "amount.max_fraction_digits"),
-        ] {
-            if value > 10 {
-                return Err(invalid(format!("{location}, `{field}`"), "at most 10"));
-            }
-        }
-        if max.is_some_and(|max| max < spec.amount.min_fraction_digits) {
-            return Err(invalid(
-                format!("{location}, `amount`"),
-                "`max_fraction_digits` is below `min_fraction_digits`",
-            ));
-        }
-        let amount_pattern = placeholders(
-            &spec.amount.pattern,
-            &[
-                ("number", AmountPiece::Number),
-                ("symbol", AmountPiece::Symbol),
-                ("code", AmountPiece::Code),
-            ],
-            AmountPiece::Text,
-            &format!("{location}, `amount.pattern`"),
-        )?;
-        if !amount_pattern.contains(&AmountPiece::Number) {
-            return Err(invalid(
-                format!("{location}, `amount.pattern`"),
-                "must contain `{number}`",
-            ));
-        }
-        let period = placeholders(
-            spec.period.as_deref().unwrap_or("{start} – {end}"),
-            &[("start", PeriodPiece::Start), ("end", PeriodPiece::End)],
-            PeriodPiece::Text,
-            &format!("{location}, `period`"),
-        )?;
-        let document_number = match &spec.document_number {
-            None => None,
-            Some(number) => {
-                check_text(&number.separator, "document_number.separator")?;
-                if number.groups.is_empty()
-                    || number.groups.len() > 8
-                    || number.groups.iter().any(|&group| group == 0 || group > 16)
-                {
-                    return Err(invalid(
-                        format!("{location}, `document_number.groups`"),
-                        "must be 1 to 8 group lengths of 1 to 16 digits",
-                    ));
-                }
-                Some(DocumentNumberFormat {
-                    groups: number
-                        .groups
-                        .iter()
-                        .map(|&group| usize::from(group))
-                        .collect(),
-                    separator: number.separator.clone(),
-                })
-            }
-        };
-        let mut units = BTreeMap::new();
-        for (from, to) in &spec.units {
-            check_text(from, "units")?;
-            check_text(to, "units")?;
-            units.insert(from.trim().to_lowercase(), to.clone());
-        }
-        for (code, symbol) in &spec.currencies {
-            check_text(symbol, "currencies")?;
-            if code.len() != 3 || !code.bytes().all(|b| b.is_ascii_uppercase()) {
-                return Err(invalid(
-                    format!("{location}, `currencies`"),
-                    format!("`{code}` is not an ISO 4217 code"),
-                ));
-            }
-        }
-        result.insert(
-            language.clone(),
-            Formats {
-                date: date_pattern(&spec.date, &location)?,
-                decimal_separator: spec.decimal_separator.clone(),
-                group_separator: spec.group_separator.clone(),
-                amount: AmountFormat {
-                    pattern: amount_pattern,
-                    number: NumberFormat {
-                        group: spec.amount.group,
-                        min_fraction_digits: spec.amount.min_fraction_digits,
-                    },
-                    max_fraction_digits: max,
-                },
-                quantity: NumberFormat {
-                    group: spec.quantity.group,
-                    min_fraction_digits: spec.quantity.min_fraction_digits,
-                },
-                rate: NumberFormat {
-                    group: spec.rate.group,
-                    min_fraction_digits: spec.rate.min_fraction_digits,
-                },
-                currencies: spec.currencies.clone(),
-                units,
-                period,
-                document_number,
-            },
-        );
-    }
-    Ok(result)
-}
-
-/// Splits a pattern with `{name}` placeholders into pieces.
-fn placeholders<T: Clone>(
-    pattern: &str,
-    names: &[(&str, T)],
-    text: impl Fn(String) -> T,
-    location: &str,
-) -> Result<Vec<T>, ThemeError> {
-    let mut pieces = Vec::new();
-    let mut rest = pattern;
-    while let Some(start) = rest.find('{') {
-        if start > 0 {
-            pieces.push(text(rest[..start].to_owned()));
-        }
-        let after = &rest[start + 1..];
-        let end = after
-            .find('}')
-            .ok_or_else(|| invalid(location, "`{` is not closed"))?;
-        let name = &after[..end];
-        let piece = names
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map(|(_, piece)| piece.clone())
-            .ok_or_else(|| unknown(location, "placeholder", name))?;
-        pieces.push(piece);
-        rest = &after[end + 1..];
-    }
-    if !rest.is_empty() {
-        pieces.push(text(rest.to_owned()));
-    }
-    if pattern.chars().any(char::is_control) || pattern.len() > 64 {
+fn document_number(spec: &schema::DocumentNumberSpec) -> Result<DocumentNumberFormat, ThemeError> {
+    if spec.separator.len() > 64 || spec.separator.chars().any(char::is_control) {
         return Err(invalid(
-            location,
+            "document_number, `separator`",
             "must be at most 64 characters without control characters",
         ));
     }
-    Ok(pieces)
-}
-
-/// `DD`, `D`, `MM`, `M`, `YYYY`, `YY`; everything else is literal.
-fn date_pattern(pattern: &str, location: &str) -> Result<Vec<DatePiece>, ThemeError> {
-    let at = format!("{location}, `date`");
-    if pattern.chars().any(char::is_control) || pattern.len() > 64 {
+    if !(1..=8).contains(&spec.groups.len())
+        || spec.groups.iter().any(|group| !(1..=16).contains(group))
+    {
         return Err(invalid(
-            &at,
-            "must be at most 64 characters without control characters",
+            "document_number, `groups`",
+            "must be 1 to 8 group lengths of 1 to 16 digits",
         ));
     }
-    let mut pieces = Vec::new();
-    let mut literal = String::new();
-    let chars: Vec<char> = pattern.chars().collect();
-    let mut index = 0;
-    while index < chars.len() {
-        let c = chars[index];
-        let run = chars[index..].iter().take_while(|&&n| n == c).count();
-        let piece = match (c, run) {
-            ('D', 2) => Some(DatePiece::Day2),
-            ('D', 1) => Some(DatePiece::Day),
-            ('M', 2) => Some(DatePiece::Month2),
-            ('M', 1) => Some(DatePiece::Month),
-            ('Y', 4) => Some(DatePiece::Year4),
-            ('Y', 2) => Some(DatePiece::Year2),
-            ('D' | 'M' | 'Y', _) => {
-                return Err(invalid(
-                    &at,
-                    format!(
-                        "`{}` is not one of DD, D, MM, M, YYYY, YY",
-                        c.to_string().repeat(run)
-                    ),
-                ));
-            }
-            _ => None,
-        };
-        match piece {
-            Some(piece) => {
-                if !literal.is_empty() {
-                    pieces.push(DatePiece::Text(std::mem::take(&mut literal)));
-                }
-                pieces.push(piece);
-                index += run;
-            }
-            None => {
-                literal.push(c);
-                index += 1;
-            }
-        }
-    }
-    if !literal.is_empty() {
-        pieces.push(DatePiece::Text(literal));
-    }
-    if !pieces.iter().any(|p| !matches!(p, DatePiece::Text(_))) {
-        return Err(invalid(&at, "contains no date field"));
-    }
-    Ok(pieces)
+    Ok(DocumentNumberFormat {
+        groups: spec.groups.iter().map(|&n| usize::from(n)).collect(),
+        separator: spec.separator.clone(),
+    })
 }
 
 #[cfg(test)]
@@ -1783,21 +1528,5 @@ mod tests {
                 "{bad}"
             );
         }
-    }
-
-    #[test]
-    fn date_patterns() {
-        assert_eq!(
-            date_pattern("DD.MM.YYYY", "f").unwrap(),
-            vec![
-                DatePiece::Day2,
-                DatePiece::Text(".".into()),
-                DatePiece::Month2,
-                DatePiece::Text(".".into()),
-                DatePiece::Year4
-            ]
-        );
-        assert!(date_pattern("DDD", "f").is_err());
-        assert!(date_pattern("abc", "f").is_err());
     }
 }

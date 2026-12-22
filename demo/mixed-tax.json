@@ -1,9 +1,41 @@
 {
-  "model": "invoicecomposer-invoice",
+  "model": "invoicecomposer-print",
   "model_version": 1,
-  "kind": "invoice",
   "language": "de",
   "title": "Rechnung",
+  "labels": {
+    "invoice_number": "Rechnungsnr.",
+    "invoice_number_short": "Nr.",
+    "date": "Datum",
+    "service": "Leistung",
+    "due_date": "Fällig am",
+    "buyer_reference": "Ihre Referenz",
+    "order_reference": "Bestellung",
+    "customer_vat_id": "Ihre USt-IdNr.",
+    "delivery_address": "Lieferadresse",
+    "col_number": "Pos.",
+    "col_description": "Beschreibung",
+    "col_quantity": "Menge",
+    "col_unit": "Einheit",
+    "col_unit_price": "Einzelpreis",
+    "col_vat": "USt.",
+    "col_amount": "Betrag",
+    "unit_price_prefix": "à",
+    "subtotal": "Zwischensumme",
+    "carried_forward": "Übertrag",
+    "payment_terms": "Zahlungsbedingungen",
+    "payment_instructions": "Zahlungshinweis",
+    "account_holder": "Kontoinhaber",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "phone": "Tel.",
+    "fax": "Fax",
+    "email": "E-Mail",
+    "website": "Web",
+    "tax_number": "St.-Nr.",
+    "vat_id": "USt-IdNr.",
+    "page": "Seite {page} von {pages}"
+  },
   "issuer": {
     "name": "Musterfirma Design GmbH",
     "contact_person": "Erika Mustermann",
@@ -12,32 +44,21 @@
         "Hauptstraße 12"
       ],
       "postal_code": "12345",
-      "city": "Musterstadt",
-      "country_code": "DE"
+      "city": "Musterstadt"
     },
     "contacts": {
       "phone": "+49 123 456789-0",
       "email": "info@musterfirma.example",
       "website": "www.musterfirma.example"
     },
-    "tax_ids": [
-      {
-        "kind": "tax_number",
-        "value": "12/345/67890"
-      },
-      {
-        "kind": "vat_id",
-        "value": "DE123456789"
-      }
-    ],
-    "bank_accounts": [
-      {
-        "bank_name": "Musterbank Musterstadt",
-        "account_holder": "Musterfirma Design GmbH",
-        "iban": "DE02 1203 0000 0000 2020 51",
-        "bic": "BYLADEM1001"
-      }
-    ]
+    "tax_number": "12/345/67890",
+    "vat_id": "DE123456789",
+    "bank": {
+      "bank_name": "Musterbank Musterstadt",
+      "account_holder": "Musterfirma Design GmbH",
+      "iban": "DE02 1203 0000 0000 2020 51",
+      "bic": "BYLADEM1001"
+    }
   },
   "recipient": {
     "name": "Beispiel Handels-AG",
@@ -48,14 +69,22 @@
         "Gebäude B"
       ],
       "postal_code": "54321",
-      "city": "Beispielstadt",
-      "country_code": "DE"
+      "city": "Beispielstadt"
+    }
+  },
+  "delivery": {
+    "name": "Beispiel Handels-AG",
+    "address": {
+      "lines": [
+        "Messeplatz 1, Halle 4"
+      ],
+      "postal_code": "54321",
+      "city": "Beispielstadt"
     }
   },
   "info": {
     "number": "26120009",
-    "date": "2026-12-18",
-    "currency": "EUR",
+    "date": "18.12.2026",
     "place": "Musterstadt"
   },
   "positions": [
@@ -67,11 +96,11 @@
         }
       ],
       "quantity": "4",
-      "unit": "Stunden",
-      "unit_price": "95.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "380.00"
+      "unit": "Std.",
+      "unit_price": "95,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "380,00 €",
+      "running_total": "380,00 €"
     },
     {
       "number": "2",
@@ -81,11 +110,11 @@
         }
       ],
       "quantity": "3",
-      "unit": "Stück",
-      "unit_price": "29.80",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "89.40"
+      "unit": "Stk.",
+      "unit_price": "29,80 €",
+      "vat_rate": "7 %",
+      "net_amount": "89,40 €",
+      "running_total": "469,40 €"
     },
     {
       "number": "3",
@@ -96,11 +125,10 @@
       ],
       "quantity": "1",
       "unit": "Tag",
-      "unit_price": "780.00",
-      "vat_rate": "0",
-      "tax_category": "E",
-      "tax_exemption_reason": "Steuerfrei nach § 4 Nr. 21 UStG",
-      "net_amount": "780.00"
+      "unit_price": "780,00 €",
+      "vat_rate": "0 %",
+      "net_amount": "780,00 €",
+      "running_total": "1.249,40 €"
     },
     {
       "number": "4",
@@ -110,12 +138,11 @@
         }
       ],
       "quantity": "200",
-      "unit": "Stück",
-      "unit_price": "1.25",
-      "vat_rate": "0",
-      "tax_category": "K",
-      "tax_exemption_reason": "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)",
-      "net_amount": "250.00"
+      "unit": "Stk.",
+      "unit_price": "1,25 €",
+      "vat_rate": "0 %",
+      "net_amount": "250,00 €",
+      "running_total": "1.499,40 €"
     },
     {
       "number": "5",
@@ -126,11 +153,10 @@
       ],
       "quantity": "1",
       "unit": "Pauschal",
-      "unit_price": "300.00",
-      "vat_rate": "0",
-      "tax_category": "O",
-      "tax_exemption_reason": "Nicht im Inland steuerbare Leistung",
-      "net_amount": "300.00"
+      "unit_price": "300,00 €",
+      "vat_rate": "0 %",
+      "net_amount": "300,00 €",
+      "running_total": "1.799,40 €"
     },
     {
       "number": "6",
@@ -140,11 +166,11 @@
         }
       ],
       "quantity": "2",
-      "unit": "Stück",
-      "unit_price": "4.50",
-      "vat_rate": "0",
-      "tax_category": "Z",
-      "net_amount": "9.00"
+      "unit": "Stk.",
+      "unit_price": "4,50 €",
+      "vat_rate": "0 %",
+      "net_amount": "9,00 €",
+      "running_total": "1.808,40 €"
     },
     {
       "number": "7",
@@ -153,63 +179,71 @@
           "text": "Nachbearbeitung Bildmaterial"
         }
       ],
-      "quantity": "1.25",
-      "unit": "Stunden",
-      "unit_price": "85.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "106.25"
+      "quantity": "1,25",
+      "unit": "Std.",
+      "unit_price": "85,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "106,25 €",
+      "running_total": "1.914,65 €"
     }
   ],
-  "totals": {
-    "net_total": "1914.65",
-    "vat": [
-      {
-        "tax_category": "S",
-        "rate": "19",
-        "taxable_amount": "486.25",
-        "vat_amount": "92.39"
-      },
-      {
-        "tax_category": "S",
-        "rate": "7",
-        "taxable_amount": "89.40",
-        "vat_amount": "6.26"
-      },
-      {
-        "tax_category": "E",
-        "rate": "0",
-        "taxable_amount": "780.00",
-        "vat_amount": "0.00",
-        "exemption_reason": "Steuerfrei nach § 4 Nr. 21 UStG"
-      },
-      {
-        "tax_category": "K",
-        "rate": "0",
-        "taxable_amount": "250.00",
-        "vat_amount": "0.00",
-        "exemption_reason": "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)"
-      },
-      {
-        "tax_category": "O",
-        "rate": "0",
-        "taxable_amount": "300.00",
-        "vat_amount": "0.00",
-        "exemption_reason": "Nicht im Inland steuerbare Leistung"
-      },
-      {
-        "tax_category": "Z",
-        "rate": "0",
-        "taxable_amount": "9.00",
-        "vat_amount": "0.00"
-      }
-    ],
-    "gross_total": "2013.30",
-    "amount_due": "2013.30"
-  },
+  "totals": [
+    {
+      "role": "net",
+      "label": "Summe netto",
+      "amount": "1.914,65 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 19 % USt. auf 486,25 €",
+      "amount": "92,39 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 7 % USt. auf 89,40 €",
+      "amount": "6,26 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 0 % USt. auf 780,00 €",
+      "amount": "0,00 €",
+      "note": "Steuerfrei nach § 4 Nr. 21 UStG"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 0 % USt. auf 250,00 €",
+      "amount": "0,00 €",
+      "note": "Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b UStG)"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 0 % USt. auf 300,00 €",
+      "amount": "0,00 €",
+      "note": "Nicht im Inland steuerbare Leistung"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 0 % USt. auf 9,00 €",
+      "amount": "0,00 €"
+    },
+    {
+      "role": "gross",
+      "label": "Rechnungsbetrag",
+      "amount": "2.013,30 €"
+    },
+    {
+      "role": "due",
+      "label": "Zu zahlen",
+      "amount": "2.013,30 €"
+    }
+  ],
   "payment": {
     "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
-    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an.",
-    "means_code": "58"
+    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an."
+  },
+  "images": {
+    "logo": {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 160\" width=\"400\" height=\"160\">\n  <title>Sample logo</title>\n  <rect x=\"3\" y=\"3\" width=\"394\" height=\"154\" rx=\"14\" fill=\"none\" stroke=\"#B0B6BE\" stroke-width=\"4\" stroke-dasharray=\"16 10\"/>\n  <circle cx=\"84\" cy=\"80\" r=\"44\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"54\" width=\"206\" height=\"18\" rx=\"9\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"90\" width=\"146\" height=\"18\" rx=\"9\" fill=\"#B0B6BE\"/>\n</svg>\n"
+    }
   }
 }

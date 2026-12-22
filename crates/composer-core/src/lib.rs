@@ -8,11 +8,9 @@
 //! sibling module except `geometry`; `display` uses `model`, `text` and
 //! `geometry` types only. This is checked by `tools/layer-check`.
 //!
-//! M1 contains the integration model with its JSON form and validation, and
-//! the display-list data types. M2 adds `text` and the `GlyphRun` primitive.
-//! M3 adds `image` (PNG decoding) and the `Path` and `Image` primitives.
-//! M5 adds `theme` (theme folders: JSON, fonts, PNG and SVG assets) and
-//! `layout` (document + theme → display list).
+//! `model` is the print document with its JSON form and validation, `theme`
+//! the theme folders (JSON, fonts, PNG and SVG), `layout` turns both into the
+//! display list of `display`.
 
 pub mod display;
 pub mod geometry;

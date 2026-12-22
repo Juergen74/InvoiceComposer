@@ -1,5 +1,5 @@
 //! The inspector: forms for the selected element, text styles, colours,
-//! labels, fonts and the theme itself. Every change becomes an [`Edit`],
+//! fonts and the theme itself. Every change becomes an [`Edit`],
 //! which the project checks before it takes effect.
 
 use std::path::{Path, PathBuf};
@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use composer_studio::project::snap;
 use composer_studio::{Block, Edit, Face, FontSource};
 use eframe::egui;
-use invoicecomposer::theme_spec::{AlignSpec, ElementSpec, KindSpec, TextStyleSpec, ThemeSpec};
+use invoicecomposer::theme_spec::{
+    AlignSpec, ElementSpec, ImageSourceSpec, KindSpec, PageTotalSpec, TableColumnSpec,
+    TextStyleSpec, ThemeSpec,
+};
 
 use crate::app::Studio;
 
@@ -17,16 +20,14 @@ pub(crate) enum Tab {
     Element,
     Styles,
     Colors,
-    Labels,
     Fonts,
     Theme,
 }
 
-const TABS: [(Tab, &str); 6] = [
+const TABS: [(Tab, &str); 5] = [
     (Tab::Element, "Element"),
     (Tab::Styles, "Text styles"),
     (Tab::Colors, "Colours"),
-    (Tab::Labels, "Labels"),
     (Tab::Fonts, "Fonts"),
     (Tab::Theme, "Theme"),
 ];
@@ -49,7 +50,6 @@ pub(crate) fn show(studio: &mut Studio, ui: &mut egui::Ui) {
         Tab::Element => element_tab(studio, ui, &spec, &mut edits),
         Tab::Styles => styles_tab(studio, ui, &spec, &mut edits),
         Tab::Colors => colors_tab(studio, ui, &spec, &mut edits),
-        Tab::Labels => labels_tab(studio, ui, &spec, &mut edits),
         Tab::Fonts => fonts_tab(studio, ui, &spec, &mut edits),
         Tab::Theme => theme_tab(studio, ui, &spec, &mut edits),
     }
@@ -237,7 +237,9 @@ fn block_list(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec) {
             for block in Block::ALL {
                 let label = match block {
                     Block::Text => "Text",
-                    Block::Image => "Image (PNG or SVG)…",
+                    Block::Logo => "Logo",
+                    Block::SideImage => "Side image",
+                    Block::Image => "Decoration (PNG or SVG)…",
                     Block::Rect => "Box",
                     Block::Line => "Line",
                 };
@@ -456,8 +458,32 @@ fn kind_fields(
                 row(ui, "label–value gap", gap, " mm");
             });
         }
+        KindSpec::Image {
+            source: Some(source),
+            align: a,
+            ..
+        } => {
+            ui.label(match source {
+                ImageSourceSpec::Logo => "The logo set in InvoiceTool",
+                ImageSourceSpec::SideImage => "The side image set in InvoiceTool",
+            });
+            ui.horizontal(|ui| {
+                ui.label("Alignment");
+                let mut value = a.unwrap_or(AlignSpec::Center);
+                align(ui, "align", &mut value);
+                *a = (value != AlignSpec::Center).then_some(value);
+            });
+            ui.label(
+                egui::RichText::new(
+                    "The picture keeps its proportions inside this frame. An invoice without \
+                     it leaves the frame empty.",
+                )
+                .small()
+                .weak(),
+            );
+        }
         KindSpec::Image { asset, .. } => {
-            ui.label(format!("Image: {asset}"));
+            ui.label(format!("Image: {}", asset.as_deref().unwrap_or_default()));
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Replace image (PNG or SVG)…").clicked() {
                     let result = pick_file("Choose the image", "Image", &["svg", "png"]);
@@ -532,6 +558,10 @@ fn kind_fields(
             row_gap_max,
             header,
             following,
+            style,
+            columns,
+            subtotal,
+            carried_forward,
             ..
         } => {
             ui.label(egui::RichText::new("Spacing").strong());
@@ -550,6 +580,17 @@ fn kind_fields(
                     row(ui, "height on following pages", &mut following.h, " mm");
                 }
             });
+            let styles: Vec<String> = spec.text_styles.keys().cloned().collect();
+            for (id, title, total) in [
+                ("subtotal", "Subtotal at the foot of a page", subtotal),
+                (
+                    "carried_forward",
+                    "Carried forward at the top of the next page",
+                    carried_forward,
+                ),
+            ] {
+                page_total(ui, id, title, total, (style, columns), &styles);
+            }
         }
         KindSpec::Totals {
             row_spacing,
@@ -568,6 +609,47 @@ fn kind_fields(
             });
         }
     }
+}
+
+/// Whether and how the table shows the running net total where it
+/// continues on another page.
+fn page_total(
+    ui: &mut egui::Ui,
+    id: &str,
+    title: &str,
+    total: &mut Option<PageTotalSpec>,
+    (table_style, columns): (&str, &[TableColumnSpec]),
+    styles: &[String],
+) {
+    let mut shown = total.is_some();
+    if ui.checkbox(&mut shown, title).changed() {
+        *total = shown
+            .then(|| new_page_total(table_style, columns))
+            .flatten();
+    }
+    if let Some(total) = total {
+        egui::Grid::new(id).num_columns(2).show(ui, |ui| {
+            ui.label("text style");
+            choice(ui, &format!("{id}_style"), &mut total.style, styles);
+            ui.end_row();
+            row(ui, "height", &mut total.height, " mm");
+            row(ui, "gap to the rows", &mut total.gap, " mm");
+        });
+    }
+}
+
+/// The label in the widest column, the amount in the last one.
+fn new_page_total(style: &str, columns: &[TableColumnSpec]) -> Option<PageTotalSpec> {
+    let label = columns.iter().max_by(|a, b| a.w.total_cmp(&b.w))?;
+    let amount = columns.last()?;
+    Some(PageTotalSpec {
+        style: style.to_owned(),
+        height: 6.0,
+        gap: 1.5,
+        label_column: label.id.clone(),
+        amount_column: amount.id.clone(),
+        rule: None,
+    })
 }
 
 fn styles_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &mut Vec<Edit>) {
@@ -673,53 +755,6 @@ fn colors_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &
             });
         }
     });
-}
-
-fn labels_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &mut Vec<Edit>) {
-    let languages: Vec<String> = spec.labels.keys().cloned().collect();
-    if !languages.contains(&studio.language) {
-        studio.language = languages.first().cloned().unwrap_or_default();
-    }
-    ui.horizontal(|ui| {
-        ui.label("Language");
-        let mut language = studio.language.clone();
-        choice(ui, "language", &mut language, &languages);
-        studio.language = language;
-    });
-    ui.label(
-        egui::RichText::new(
-            "Texts may use fields, e.g. {vat.rate} or {page.number}; the document's \
-             language chooses the labels.",
-        )
-        .small()
-        .weak(),
-    );
-    let Some(labels) = spec.labels.get(&studio.language) else {
-        return;
-    };
-    let language = studio.language.clone();
-    egui::Grid::new("labels")
-        .num_columns(2)
-        .striped(true)
-        .show(ui, |ui| {
-            for (key, text) in labels {
-                ui.label(key);
-                if let Some(new) = text_field(
-                    studio,
-                    ui,
-                    &format!("label:{language}:{key}"),
-                    text,
-                    text.contains('\n'),
-                ) {
-                    edits.push(Edit::SetLabel {
-                        language: language.clone(),
-                        key: key.clone(),
-                        text: new,
-                    });
-                }
-                ui.end_row();
-            }
-        });
 }
 
 fn fonts_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &mut Vec<Edit>) {
@@ -853,8 +888,5 @@ fn theme_tab(studio: &mut Studio, ui: &mut egui::Ui, spec: &ThemeSpec, edits: &m
         if flow_bottom != spec.page.flow_bottom {
             edits.push(Edit::SetFlowBottom { flow_bottom });
         }
-        ui.label("Languages");
-        ui.label(spec.labels.keys().cloned().collect::<Vec<_>>().join(", "));
-        ui.end_row();
     });
 }
