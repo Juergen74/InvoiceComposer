@@ -569,6 +569,22 @@ pdfium-render; macOS bundle no longer contains `libpdfium.dylib`; all tests pass
 
 ---
 
+## Data and design split again (2026-12-22)
+
+Decided in `M0_REVIEW_DECISIONS.md` §5, contract in `INTEGRATION.md`. The
+milestone notes above describe the state of their time: the model
+`InvoiceDocument`, the `Decimal` type, and `labels` and `formats` in themes no
+longer exist.
+
+- `PrintDocument` version 1 replaces `InvoiceDocument`; the demo invoices were
+  converted.
+- Themes: no `labels`, no `formats`; images of the document (`source`); page
+  subtotals; `document_number` at the top level.
+- One-page invoices with Classic and Modern look exactly as before. Longer
+  ones have page subtotals and therefore break differently.
+
+---
+
 ## Tracked limitations
 
 Accepted simplifications that stay visible until they are resolved. L1 and L2
@@ -598,7 +614,7 @@ embedded XML, and a pixel preview of the same layout — without GUI. M7 (design
 and M8 (InvoiceTool behind a setting) can then proceed in parallel.
 
 Deliberately not in the initial scope: drag-and-drop editing, gradients,
-JPEG, RTL/complex scripts, carried-forward subtotals, QR codes, multiple
+JPEG, RTL/complex scripts, QR codes, multiple
 paper sizes, CMYK, tagged PDF.
 
 ## Review status

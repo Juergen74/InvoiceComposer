@@ -7,7 +7,8 @@ position.
 
 - **Fonts**: Lato, SIL Open Font License 1.1 (`fonts/OFL-Lato.txt`), included,
   so the theme can be shared and exported as it is.
-- **Logo**: `assets/logo-placeholder.svg` is a placeholder. Replace the file
-  (PNG or SVG, see the SVG subset in `docs/M5_LAYOUT_ENGINE.md` §2.4) or
-  point the `logo` element at your own asset.
-- **Languages**: `de` and `en` labels and formats.
+- **Logo and side image**: come from InvoiceTool; the theme only gives them
+  their place. An invoice without them leaves the place empty.
+- **Page subtotals**: "Zwischensumme" at the foot of a page and "Übertrag" at
+  the top of the next, when the positions continue.
+- **Language**: none. Every word comes from InvoiceTool.

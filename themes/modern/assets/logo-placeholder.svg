@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120" width="300" height="120">
-  <title>Logo placeholder: replace assets/logo-placeholder.svg with your own logo</title>
-  <rect x="3" y="3" width="294" height="114" rx="10" fill="none" stroke="#D1D5DB" stroke-width="4" stroke-dasharray="14 9"/>
-  <rect x="34" y="30" width="60" height="60" rx="8" fill="#0F766E"/>
-  <rect x="112" y="40" width="150" height="14" rx="7" fill="#0F766E"/>
-  <rect x="112" y="68" width="104" height="14" rx="7" fill="#D1D5DB"/>
-</svg>

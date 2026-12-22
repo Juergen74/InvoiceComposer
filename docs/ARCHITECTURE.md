@@ -7,7 +7,7 @@ the InvoiceTool side is in `INTEGRATION.md`.
 ## 1. Overview
 
 ```
- InvoiceTool ──► InvoiceDocument (integration model v1, plain data, no logic)
+ InvoiceTool ──► PrintDocument (finished text and images, no logic)
                         │
  Theme folder ──► Theme (theme.json + fonts/ + assets/, validated, resolved)
                         │
@@ -44,14 +44,10 @@ second layout engine.
 
 Plain data describing *what* is to be shown. No layout, no GUI, no PDF.
 
-- `InvoiceDocument` (integration model v1, see `INTEGRATION.md` §4): issuer,
-  recipient, invoice metadata, positions, totals, payment, footer data, custom
-  fields, optional attachment.
-- `DocumentKind` so other simple business documents can be added later as
-  additional variants (`Invoice`, `CreditNote`, `PaymentReminder`, …) that share
-  the same parties/positions/totals blocks. No generic "any document" model.
-- Value types: `Decimal` (exact, string-backed, **no arithmetic**), `Date`
-  (ISO calendar date), `CurrencyCode`, `LanguageTag`, `Rate`.
+- `PrintDocument` (version 1, see `INTEGRATION.md` §4): labels, issuer,
+  recipient, invoice information, positions, totals, payment, texts, images.
+- Every value is finished text. There is no decimal, date or currency type, so
+  nothing can be calculated or reformatted here.
 - Rich text is limited to what InvoiceTool has: a sequence of runs with a
   `bold` flag, plus explicit line breaks.
 
@@ -63,17 +59,15 @@ Defines *how* a document looks. Fully described in §5.
 - Resolved into a `ResolvedTheme`: fonts loaded and checked (embedding
   permission, required glyphs), images and SVGs decoded/normalised,
   measurements validated against the page.
-- Contains no business data; contains labels (e.g. "Zwischensumme") per language.
+- Contains no business data and no words: it is free of language.
 
 ### 2.3 Layout engine (`layout`)
 
-Pure function: `layout(&InvoiceDocument, &ResolvedTheme, &LayoutOptions) -> Result<LaidOutDocument, LayoutError>`.
+Pure function: `layout(&PrintDocument, &ResolvedTheme, &LayoutOptions) -> Result<LaidOutDocument, LayoutError>`.
 
 Responsibilities:
 
 - Resolve every theme element against the document's data (field bindings).
-- Format values for presentation (dates, amounts, quantities, VAT rates) with
-  the locale chosen by the document language and the theme.
 - Shape text (font, size, kerning), wrap it at the element width, align it.
 - Lay out the positions table and paginate it across pages.
 - Place fixed regions (header, address window, totals, footer) per page type.
@@ -161,7 +155,7 @@ InvoiceTool                                   InvoiceComposer
 4 cii_export → XML bytes
 5 StrictInvoice validates XML (stop on fail)
 6 adapter: Invoice + snapshots + totals
-  ─► InvoiceDocument v1 (+ XML attachment)  ─► 7  validate document (structure only)
+  ─► PrintDocument (+ XML attachment)  ─► 7  validate document (structure only)
                                                8  load + resolve theme
                                                9  layout → display list (or LayoutError)
                                               10  PDF writer → PDF/A-3b bytes with
@@ -185,8 +179,8 @@ the user asks for one.
 Public facade (sketch, not final):
 
 ```rust
-pub fn compose_pdf(doc: &InvoiceDocument, theme: &Theme, opts: &PdfOptions) -> Result<Vec<u8>, ComposeError>;
-pub fn layout(doc: &InvoiceDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError>;
+pub fn compose_pdf(doc: &PrintDocument, theme: &Theme, opts: &PdfOptions) -> Result<Vec<u8>, ComposeError>;
+pub fn layout(doc: &PrintDocument, theme: &Theme) -> Result<LaidOutDocument, ComposeError>;
 pub fn render_page(laid_out: &LaidOutDocument, page: usize, px_per_mm: f32) -> RgbaImage;
 pub fn hit_test(laid_out: &LaidOutDocument, page: usize, x_mm: f32, y_mm: f32) -> Vec<SourceTag>;
 pub fn write_pdf(laid_out: &LaidOutDocument, opts: &PdfOptions) -> Result<Vec<u8>, PdfError>;
@@ -239,8 +233,7 @@ Themes/
 | `fonts` | named font roles, e.g. `body` = {regular: `fonts/X-Regular.otf`, bold: `fonts/X-Bold.otf`}; optional `heading`, `small` roles |
 | `colors` | named palette (`primary`, `text`, `muted`, `rule`, `table_header_bg`, …) as sRGB hex |
 | `text_styles` | named styles: font role, size (pt), weight, colour, line height, letter spacing (later) |
-| `labels` | text per language: table headers, "Zwischensumme", "zzgl. {rate} % USt.", "Rechnungsbetrag", "IBAN", "Seite {page} von {pages}", … |
-| `formats` | per language: date pattern, decimal/thousands separators, currency display (`symbol_after`, `code`), quantity format, VAT-rate format |
+| `document_number` | digit groups of the invoice number (optional) |
 | `pages` | page templates: `first`, `following` (and `last` if needed) — which regions appear on which page |
 | `elements` | the positioned elements (below) |
 | `positions_table` | table geometry, columns, row styles, header, rules, page-break rules |
@@ -255,11 +248,11 @@ general scripting system:
 | Kind | Purpose |
 |---|---|
 | `text` | Static or templated text: `"{issuer.name} · {issuer.address.street_line} · {issuer.address.locality_line}"` |
-| `address` | Address block bound to `recipient` or `issuer`, handles empty lines, country line rules |
+| `address` | Address block bound to `recipient`, `issuer` or `delivery`, handles empty lines, country line rules |
 | `fields` | Label/value list (e.g. invoice number, date, service date, due date, customer number) with a shared tab stop |
 | `heading` | Document title from the data (`document.title`) with its own style |
 | `rich_text` | Bound to a rich-text field (intro text, closing text, additional text) |
-| `image` | PNG or SVG asset (logo), with fit mode (`contain`, `width`, `height`) |
+| `image` | The logo or side image of the document, or a PNG or SVG asset of the theme, with fit mode (`contain`, `fill`) |
 | `rect`, `line` | Decorative shapes with fill/stroke colour and width |
 | `columns` | Footer-style N equal or fixed-width columns, each a list of templated lines |
 | `page_number` | "Seite {page} von {pages}" |
@@ -267,8 +260,7 @@ general scripting system:
 | `totals` | The totals block, anchored after the table or at a fixed position |
 
 Templates reference a **fixed, documented field catalogue** of the integration
-model (`issuer.*`, `recipient.*`, `invoice.*`, `payment.*`, `custom.<key>`,
-`page.*`). The template language only substitutes values and supports one rule:
+model (`M5_LAYOUT_ENGINE.md` §2.2). The template language only substitutes values and supports one rule:
 a line (or element) whose referenced fields are all empty is omitted
 (`hide_if_empty`). There are no expressions, conditionals beyond that, loops or
 arithmetic. Unknown field names are a theme validation error.
@@ -301,10 +293,7 @@ is printed.
                      "text": "{issuer.name} · {issuer.address.street_line} · {issuer.address.locality_line}" },
     "recipient": { "kind": "address", "source": "recipient", "x": 26, "y": 57.6, "w": 90, "h": 32, "style": "body" },
     "heading": { "kind": "heading", "x": 20, "y": 104, "w": 100, "h": 8, "style": "heading" }
-  },
-  "labels": { "de": { "subtotal": "Zwischensumme", "gross_total": "Rechnungsbetrag", "vat_row": "+ {rate} % MwSt." },
-              "en": { "subtotal": "Subtotal", "gross_total": "Total", "vat_row": "+ {rate} % VAT" } },
-  "formats": { "de": { "date": "DD.MM.YYYY", "decimal": ",", "group": ".", "currency": "{amount} {symbol}" } }
+  }
 }
 ```
 
@@ -406,23 +395,15 @@ supports multi-page invoices from the start, but in a deliberately narrow way:
 - The totals block is placed after the last position, moving to a new page if
   it does not fit; closing text follows totals.
 - Page numbers "Seite x von n" are resolved after pagination (two-pass layout).
-- **No carried-forward subtotals** ("Übertrag"): they would require summing
-  amounts inside InvoiceComposer. Not in v1 (decided, Q4); if introduced
-  later, InvoiceTool supplies the values.
+- **Page subtotals**: the running total InvoiceTool supplies with the last
+  position of a page, at its foot and/or at the top of the next page (theme
+  option). Nothing is summed here (`M6_PAGINATION.md` §3).
 
 ### 6.5 Formatting
 
-Formatting is presentation and belongs here; calculation does not.
-
-- Amounts are printed with exactly the scale InvoiceTool sends (InvoiceTool sends
-  rounded currency amounts). The formatter inserts separators and currency
-  symbol; it never rounds. A value with more decimals than the format allows is
-  an error, not a rounding.
-- Quantities and unit prices print their significant digits (as today:
-  `display_quantity` normalises trailing zeros).
-- Dates: pattern from the theme's `formats.<lang>`.
-- Unit display (InvoiceTool's `display_unit`: "Stunden" → "Std.") is a
-  presentation mapping and moves to the theme's `formats.<lang>.units` table.
+None. InvoiceTool sends every value in its final form, and it is printed as it
+is. The only exceptions concern the look: digit groups of the invoice number,
+and labels in capitals.
 
 ### 6.6 Determinism guarantees
 
@@ -649,9 +630,9 @@ All questions were decided in the M0 review; the full record with rationale is
 | # | Topic | Decision |
 |---|---|---|
 | Q1 | PDF back end | `pdf-writer` initial candidate, `krilla` alternative; decided by the M3 feasibility spike, no custom back end committed before it proves the difficult requirements (`TECHNOLOGY_ASSESSMENT.md` §5.2). **M3 result:** all nine items shown with pdf-writer, which is kept (`M3_PDF_BACKEND_DECISION.md`, in review) |
-| Q2 | Labels and table headings | Theme language resources; InvoiceTool supplies the language |
+| Q2 | Labels and table headings | Supplied by InvoiceTool as finished text; themes are free of language (revised 2026-12-22) |
 | Q3 | Document title | Data (`title`, supplied by InvoiceTool); the theme controls appearance only |
-| Q4 | Carried-forward subtotals | Not in v1; if added later, InvoiceTool supplies the values |
+| Q4 | Carried-forward subtotals | Running totals supplied by InvoiceTool, shown if the theme asks for it (revised 2026-12-22) |
 | Q5 | Theme format | JSON |
 | Q6 | Transparent PNG logos | Allowed; output must pass StrictPDF |
 | Q7 | Fonts in themes | Themes describe fonts and may contain only distributable files; export without fonts by default; embedding rights checked at PDF export (§5.1) |

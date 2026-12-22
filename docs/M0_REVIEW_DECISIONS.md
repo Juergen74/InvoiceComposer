@@ -46,9 +46,9 @@ left to evidence from the M3 spike.
 | # | Topic | Decision | Applies in |
 |---|---|---|---|
 | Q1 | PDF back end | `pdf-writer` initial candidate, reconsidered at M3. No custom PDF back end is committed to until the feasibility spike proves it handles the difficult requirements | M3 |
-| Q2 / Q-I2 | Labels and table headings | Theme language resources ("Zwischensumme", "Rechnungsnummer", table headings); InvoiceTool supplies the language | M5 |
+| Q2 / Q-I2 | Labels and table headings | **Revised, see §5.** Theme language resources ("Zwischensumme", "Rechnungsnummer", table headings); InvoiceTool supplies the language | M5 |
 | Q3 | Document title | InvoiceTool supplies `title` ("Rechnung", "Invoice", "Mahnung", …); the theme controls appearance, not business meaning | M1, M5 |
-| Q4 | Carried-forward subtotals | Not in v1; if introduced later, InvoiceTool supplies the values | M6 |
+| Q4 | Carried-forward subtotals | **Revised, see §5.** Not in v1; if introduced later, InvoiceTool supplies the values | M6 |
 | Q5 | Theme format | JSON: easy to inspect, edit, version and exchange; XML offers no advantage here | M5 |
 | Q6 | Transparent PNG logos | Allowed; the generated PDF must pass StrictPDF | M3, M5 |
 | Q7 | Fonts in themes | **Clarified** — see §4.2 | M5, M7 |
@@ -88,3 +88,28 @@ Documented in `INTEGRATION.md` §4.3, §5.5, §8, §9 and `PROJECT_OVERVIEW.md` 
 
 Documented in `ARCHITECTURE.md` §5.1, §8.2, `TECHNOLOGY_ASSESSMENT.md` §4.3 and
 roadmap M7.
+
+## 5. Data and design split again (Jonny, 2026-12-22)
+
+With InvoiceTool in daily use it became clear that themes held too much:
+labels in two languages, number and date formats, unit names. A theme has to be
+free of language. Decided:
+
+- **InvoiceTool sends finished text.** Every value is text in its final form,
+  every label comes with the document (revises Q2 / Q-I2 and the `Decimal`
+  type of C3). Themes have no `labels` and no `formats`. The user edits the
+  label texts in InvoiceTool.
+- **Page subtotals** (revises Q4): InvoiceTool sends a running total with
+  every position; InvoiceComposer prints that of the last position on a page.
+  The theme decides whether it appears at the foot of the page
+  ("Zwischensumme"), at the top of the next ("Übertrag"), or both.
+- **Logo and side image** are data of the seller and come from InvoiceTool.
+  Decoration stays in the theme.
+- **What nobody printed is gone** from the model: document kind and status,
+  currency and tax category codes, payment means, footer entries, custom
+  fields. The CII XML keeps the codes; it is made by InvoiceTool.
+- **No backwards compatibility.** Print document and theme format are both
+  version 1 and change together with InvoiceTool.
+
+The calculation contract is unchanged in substance: InvoiceComposer never
+calculates or rounds. It now holds because there are no numbers at all.

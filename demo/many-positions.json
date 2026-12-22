@@ -1,9 +1,41 @@
 {
-  "model": "invoicecomposer-invoice",
+  "model": "invoicecomposer-print",
   "model_version": 1,
-  "kind": "invoice",
   "language": "de",
   "title": "Rechnung",
+  "labels": {
+    "invoice_number": "Rechnungsnr.",
+    "invoice_number_short": "Nr.",
+    "date": "Datum",
+    "service": "Leistung",
+    "due_date": "Fällig am",
+    "buyer_reference": "Ihre Referenz",
+    "order_reference": "Bestellung",
+    "customer_vat_id": "Ihre USt-IdNr.",
+    "delivery_address": "Lieferadresse",
+    "col_number": "Pos.",
+    "col_description": "Beschreibung",
+    "col_quantity": "Menge",
+    "col_unit": "Einheit",
+    "col_unit_price": "Einzelpreis",
+    "col_vat": "USt.",
+    "col_amount": "Betrag",
+    "unit_price_prefix": "à",
+    "subtotal": "Zwischensumme",
+    "carried_forward": "Übertrag",
+    "payment_terms": "Zahlungsbedingungen",
+    "payment_instructions": "Zahlungshinweis",
+    "account_holder": "Kontoinhaber",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "phone": "Tel.",
+    "fax": "Fax",
+    "email": "E-Mail",
+    "website": "Web",
+    "tax_number": "St.-Nr.",
+    "vat_id": "USt-IdNr.",
+    "page": "Seite {page} von {pages}"
+  },
   "issuer": {
     "name": "Musterfirma Design GmbH",
     "contact_person": "Erika Mustermann",
@@ -12,32 +44,21 @@
         "Hauptstraße 12"
       ],
       "postal_code": "12345",
-      "city": "Musterstadt",
-      "country_code": "DE"
+      "city": "Musterstadt"
     },
     "contacts": {
       "phone": "+49 123 456789-0",
       "email": "info@musterfirma.example",
       "website": "www.musterfirma.example"
     },
-    "tax_ids": [
-      {
-        "kind": "tax_number",
-        "value": "12/345/67890"
-      },
-      {
-        "kind": "vat_id",
-        "value": "DE123456789"
-      }
-    ],
-    "bank_accounts": [
-      {
-        "bank_name": "Musterbank Musterstadt",
-        "account_holder": "Musterfirma Design GmbH",
-        "iban": "DE02 1203 0000 0000 2020 51",
-        "bic": "BYLADEM1001"
-      }
-    ]
+    "tax_number": "12/345/67890",
+    "vat_id": "DE123456789",
+    "bank": {
+      "bank_name": "Musterbank Musterstadt",
+      "account_holder": "Musterfirma Design GmbH",
+      "iban": "DE02 1203 0000 0000 2020 51",
+      "bic": "BYLADEM1001"
+    }
   },
   "recipient": {
     "name": "Beispiel Handels-AG",
@@ -48,21 +69,14 @@
         "Gebäude B"
       ],
       "postal_code": "54321",
-      "city": "Beispielstadt",
-      "country_code": "DE"
+      "city": "Beispielstadt"
     }
   },
   "info": {
     "number": "26120010",
-    "date": "2026-12-18",
-    "service": {
-      "period": {
-        "start": "2026-11-01",
-        "end": "2026-11-28"
-      }
-    },
-    "due_date": "2027-01-01",
-    "currency": "EUR"
+    "date": "18.12.2026",
+    "service": "01.11.2026 – 28.11.2026",
+    "due_date": "01.01.2027"
   },
   "positions": [
     {
@@ -72,15 +86,13 @@
           "text": "Fotografie Produktbild #01"
         }
       ],
-      "service": {
-        "date": "2026-11-01"
-      },
+      "service": "01.11.2026",
       "quantity": "1",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "45.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "45,00 €",
+      "running_total": "45,00 €"
     },
     {
       "number": "2",
@@ -89,15 +101,13 @@
           "text": "Bildbearbeitung #02"
         }
       ],
-      "service": {
-        "date": "2026-11-02"
-      },
-      "quantity": "1.25",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "93.75"
+      "service": "02.11.2026",
+      "quantity": "1,25",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "93,75 €",
+      "running_total": "138,75 €"
     },
     {
       "number": "3",
@@ -106,15 +116,13 @@
           "text": "Katalogseite Satz #03"
         }
       ],
-      "service": {
-        "date": "2026-11-03"
-      },
+      "service": "03.11.2026",
       "quantity": "4",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "152.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "152,00 €",
+      "running_total": "290,75 €"
     },
     {
       "number": "4",
@@ -123,15 +131,13 @@
           "text": "Lizenz Stockfoto #04"
         }
       ],
-      "service": {
-        "date": "2026-11-04"
-      },
+      "service": "04.11.2026",
       "quantity": "11",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "218.90"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "218,90 €",
+      "running_total": "509,65 €"
     },
     {
       "number": "5",
@@ -140,15 +146,13 @@
           "text": "Fachzeitschrift Abo #05"
         }
       ],
-      "service": {
-        "date": "2026-11-05"
-      },
+      "service": "05.11.2026",
       "quantity": "7",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "62.30"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "62,30 €",
+      "running_total": "571,95 €"
     },
     {
       "number": "6",
@@ -157,15 +161,13 @@
           "text": "Fotografie Produktbild #06"
         }
       ],
-      "service": {
-        "date": "2026-11-06"
-      },
+      "service": "06.11.2026",
       "quantity": "3",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "135.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "135,00 €",
+      "running_total": "706,95 €"
     },
     {
       "number": "7",
@@ -174,15 +176,13 @@
           "text": "Bildbearbeitung #07"
         }
       ],
-      "service": {
-        "date": "2026-11-07"
-      },
-      "quantity": "3.75",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "281.25"
+      "service": "07.11.2026",
+      "quantity": "3,75",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "281,25 €",
+      "running_total": "988,20 €"
     },
     {
       "number": "8",
@@ -191,15 +191,13 @@
           "text": "Katalogseite Satz #08"
         }
       ],
-      "service": {
-        "date": "2026-11-08"
-      },
+      "service": "08.11.2026",
       "quantity": "6",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "228.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "228,00 €",
+      "running_total": "1.216,20 €"
     },
     {
       "number": "9",
@@ -208,15 +206,13 @@
           "text": "Lizenz Stockfoto #09"
         }
       ],
-      "service": {
-        "date": "2026-11-09"
-      },
+      "service": "09.11.2026",
       "quantity": "2",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "39.80"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "39,80 €",
+      "running_total": "1.256,00 €"
     },
     {
       "number": "10",
@@ -225,15 +221,13 @@
           "text": "Fachzeitschrift Abo #10"
         }
       ],
-      "service": {
-        "date": "2026-11-10"
-      },
+      "service": "10.11.2026",
       "quantity": "9",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "80.10"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "80,10 €",
+      "running_total": "1.336,10 €"
     },
     {
       "number": "11",
@@ -242,15 +236,13 @@
           "text": "Fotografie Produktbild #11"
         }
       ],
-      "service": {
-        "date": "2026-11-11"
-      },
+      "service": "11.11.2026",
       "quantity": "5",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "225.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "225,00 €",
+      "running_total": "1.561,10 €"
     },
     {
       "number": "12",
@@ -259,15 +251,13 @@
           "text": "Bildbearbeitung #12"
         }
       ],
-      "service": {
-        "date": "2026-11-12"
-      },
-      "quantity": "2.25",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "168.75"
+      "service": "12.11.2026",
+      "quantity": "2,25",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "168,75 €",
+      "running_total": "1.729,85 €"
     },
     {
       "number": "13",
@@ -276,15 +266,13 @@
           "text": "Katalogseite Satz #13"
         }
       ],
-      "service": {
-        "date": "2026-11-13"
-      },
+      "service": "13.11.2026",
       "quantity": "8",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "304.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "304,00 €",
+      "running_total": "2.033,85 €"
     },
     {
       "number": "14",
@@ -293,15 +281,13 @@
           "text": "Lizenz Stockfoto #14"
         }
       ],
-      "service": {
-        "date": "2026-11-14"
-      },
+      "service": "14.11.2026",
       "quantity": "4",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "79.60"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "79,60 €",
+      "running_total": "2.113,45 €"
     },
     {
       "number": "15",
@@ -310,15 +296,13 @@
           "text": "Fachzeitschrift Abo #15"
         }
       ],
-      "service": {
-        "date": "2026-11-15"
-      },
+      "service": "15.11.2026",
       "quantity": "11",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "97.90"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "97,90 €",
+      "running_total": "2.211,35 €"
     },
     {
       "number": "16",
@@ -327,15 +311,13 @@
           "text": "Fotografie Produktbild #16"
         }
       ],
-      "service": {
-        "date": "2026-11-16"
-      },
+      "service": "16.11.2026",
       "quantity": "7",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "315.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "315,00 €",
+      "running_total": "2.526,35 €"
     },
     {
       "number": "17",
@@ -344,15 +326,13 @@
           "text": "Bildbearbeitung #17"
         }
       ],
-      "service": {
-        "date": "2026-11-17"
-      },
-      "quantity": "0.75",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "56.25"
+      "service": "17.11.2026",
+      "quantity": "0,75",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "56,25 €",
+      "running_total": "2.582,60 €"
     },
     {
       "number": "18",
@@ -361,15 +341,13 @@
           "text": "Katalogseite Satz #18"
         }
       ],
-      "service": {
-        "date": "2026-11-18"
-      },
+      "service": "18.11.2026",
       "quantity": "10",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "380.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "380,00 €",
+      "running_total": "2.962,60 €"
     },
     {
       "number": "19",
@@ -378,15 +356,13 @@
           "text": "Lizenz Stockfoto #19"
         }
       ],
-      "service": {
-        "date": "2026-11-19"
-      },
+      "service": "19.11.2026",
       "quantity": "6",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "119.40"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "119,40 €",
+      "running_total": "3.082,00 €"
     },
     {
       "number": "20",
@@ -395,15 +371,13 @@
           "text": "Fachzeitschrift Abo #20"
         }
       ],
-      "service": {
-        "date": "2026-11-20"
-      },
+      "service": "20.11.2026",
       "quantity": "2",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "17.80"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "17,80 €",
+      "running_total": "3.099,80 €"
     },
     {
       "number": "21",
@@ -412,15 +386,13 @@
           "text": "Fotografie Produktbild #21"
         }
       ],
-      "service": {
-        "date": "2026-11-21"
-      },
+      "service": "21.11.2026",
       "quantity": "9",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "405.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "405,00 €",
+      "running_total": "3.504,80 €"
     },
     {
       "number": "22",
@@ -429,15 +401,13 @@
           "text": "Bildbearbeitung #22"
         }
       ],
-      "service": {
-        "date": "2026-11-22"
-      },
-      "quantity": "3.25",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "243.75"
+      "service": "22.11.2026",
+      "quantity": "3,25",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "243,75 €",
+      "running_total": "3.748,55 €"
     },
     {
       "number": "23",
@@ -446,15 +416,13 @@
           "text": "Katalogseite Satz #23"
         }
       ],
-      "service": {
-        "date": "2026-11-23"
-      },
+      "service": "23.11.2026",
       "quantity": "1",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "38.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "38,00 €",
+      "running_total": "3.786,55 €"
     },
     {
       "number": "24",
@@ -463,15 +431,13 @@
           "text": "Lizenz Stockfoto #24"
         }
       ],
-      "service": {
-        "date": "2026-11-24"
-      },
+      "service": "24.11.2026",
       "quantity": "8",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "159.20"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "159,20 €",
+      "running_total": "3.945,75 €"
     },
     {
       "number": "25",
@@ -480,15 +446,13 @@
           "text": "Fachzeitschrift Abo #25"
         }
       ],
-      "service": {
-        "date": "2026-11-25"
-      },
+      "service": "25.11.2026",
       "quantity": "4",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "35.60"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "35,60 €",
+      "running_total": "3.981,35 €"
     },
     {
       "number": "26",
@@ -497,15 +461,13 @@
           "text": "Fotografie Produktbild #26"
         }
       ],
-      "service": {
-        "date": "2026-11-26"
-      },
+      "service": "26.11.2026",
       "quantity": "11",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "495.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "495,00 €",
+      "running_total": "4.476,35 €"
     },
     {
       "number": "27",
@@ -514,15 +476,13 @@
           "text": "Bildbearbeitung #27"
         }
       ],
-      "service": {
-        "date": "2026-11-27"
-      },
-      "quantity": "1.75",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "131.25"
+      "service": "27.11.2026",
+      "quantity": "1,75",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "131,25 €",
+      "running_total": "4.607,60 €"
     },
     {
       "number": "28",
@@ -531,15 +491,13 @@
           "text": "Katalogseite Satz #28"
         }
       ],
-      "service": {
-        "date": "2026-11-28"
-      },
+      "service": "28.11.2026",
       "quantity": "3",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "114.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "114,00 €",
+      "running_total": "4.721,60 €"
     },
     {
       "number": "29",
@@ -548,15 +506,13 @@
           "text": "Lizenz Stockfoto #29"
         }
       ],
-      "service": {
-        "date": "2026-11-01"
-      },
+      "service": "01.11.2026",
       "quantity": "10",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "199.00"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "199,00 €",
+      "running_total": "4.920,60 €"
     },
     {
       "number": "30",
@@ -565,15 +521,13 @@
           "text": "Fachzeitschrift Abo #30"
         }
       ],
-      "service": {
-        "date": "2026-11-02"
-      },
+      "service": "02.11.2026",
       "quantity": "6",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "53.40"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "53,40 €",
+      "running_total": "4.974,00 €"
     },
     {
       "number": "31",
@@ -582,15 +536,13 @@
           "text": "Fotografie Produktbild #31"
         }
       ],
-      "service": {
-        "date": "2026-11-03"
-      },
+      "service": "03.11.2026",
       "quantity": "2",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "90.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "90,00 €",
+      "running_total": "5.064,00 €"
     },
     {
       "number": "32",
@@ -599,15 +551,13 @@
           "text": "Bildbearbeitung #32"
         }
       ],
-      "service": {
-        "date": "2026-11-04"
-      },
-      "quantity": "4.25",
-      "unit": "Stunden",
-      "unit_price": "75.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "318.75"
+      "service": "04.11.2026",
+      "quantity": "4,25",
+      "unit": "Std.",
+      "unit_price": "75,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "318,75 €",
+      "running_total": "5.382,75 €"
     },
     {
       "number": "33",
@@ -616,15 +566,13 @@
           "text": "Katalogseite Satz #33"
         }
       ],
-      "service": {
-        "date": "2026-11-05"
-      },
+      "service": "05.11.2026",
       "quantity": "5",
       "unit": "Seiten",
-      "unit_price": "38.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "190.00"
+      "unit_price": "38,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "190,00 €",
+      "running_total": "5.572,75 €"
     },
     {
       "number": "34",
@@ -633,15 +581,13 @@
           "text": "Lizenz Stockfoto #34"
         }
       ],
-      "service": {
-        "date": "2026-11-06"
-      },
+      "service": "06.11.2026",
       "quantity": "1",
-      "unit": "Stück",
-      "unit_price": "19.90",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "19.90"
+      "unit": "Stk.",
+      "unit_price": "19,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "19,90 €",
+      "running_total": "5.592,65 €"
     },
     {
       "number": "35",
@@ -650,15 +596,13 @@
           "text": "Fachzeitschrift Abo #35"
         }
       ],
-      "service": {
-        "date": "2026-11-07"
-      },
+      "service": "07.11.2026",
       "quantity": "8",
-      "unit": "Monate",
-      "unit_price": "8.90",
-      "vat_rate": "7",
-      "tax_category": "S",
-      "net_amount": "71.20"
+      "unit": "Mon.",
+      "unit_price": "8,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "71,20 €",
+      "running_total": "5.663,85 €"
     },
     {
       "number": "36",
@@ -667,39 +611,49 @@
           "text": "Fotografie Produktbild #36"
         }
       ],
-      "service": {
-        "date": "2026-11-08"
-      },
+      "service": "08.11.2026",
       "quantity": "4",
-      "unit": "Stück",
-      "unit_price": "45.00",
-      "vat_rate": "19",
-      "tax_category": "S",
-      "net_amount": "180.00"
+      "unit": "Stk.",
+      "unit_price": "45,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "180,00 €",
+      "running_total": "5.843,85 €"
     }
   ],
-  "totals": {
-    "net_total": "5843.85",
-    "vat": [
-      {
-        "tax_category": "S",
-        "rate": "19",
-        "taxable_amount": "5425.55",
-        "vat_amount": "1030.85"
-      },
-      {
-        "tax_category": "S",
-        "rate": "7",
-        "taxable_amount": "418.30",
-        "vat_amount": "29.28"
-      }
-    ],
-    "gross_total": "6903.98",
-    "amount_due": "6903.98"
-  },
+  "totals": [
+    {
+      "role": "net",
+      "label": "Summe netto",
+      "amount": "5.843,85 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 19 % USt. auf 5.425,55 €",
+      "amount": "1.030,85 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 7 % USt. auf 418,30 €",
+      "amount": "29,28 €"
+    },
+    {
+      "role": "gross",
+      "label": "Rechnungsbetrag",
+      "amount": "6.903,98 €"
+    },
+    {
+      "role": "due",
+      "label": "Zu zahlen",
+      "amount": "6.903,98 €"
+    }
+  ],
   "payment": {
     "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
-    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an.",
-    "means_code": "58"
+    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an."
+  },
+  "images": {
+    "logo": {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 160\" width=\"400\" height=\"160\">\n  <title>Sample logo</title>\n  <rect x=\"3\" y=\"3\" width=\"394\" height=\"154\" rx=\"14\" fill=\"none\" stroke=\"#B0B6BE\" stroke-width=\"4\" stroke-dasharray=\"16 10\"/>\n  <circle cx=\"84\" cy=\"80\" r=\"44\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"54\" width=\"206\" height=\"18\" rx=\"9\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"90\" width=\"146\" height=\"18\" rx=\"9\" fill=\"#B0B6BE\"/>\n</svg>\n"
+    }
   }
 }

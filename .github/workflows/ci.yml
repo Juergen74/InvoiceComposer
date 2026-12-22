@@ -46,7 +46,6 @@ jobs:
         run: cargo +${{ matrix.toolchain }} clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo +${{ matrix.toolchain }} test --workspace --all-targets --locked
-      # Includes the compile-fail tests proving that Decimal has no arithmetic.
       - name: Doc tests
         run: cargo +${{ matrix.toolchain }} test --workspace --doc --locked
       # Record of guarantee G3 per platform (docs/M4_RASTER_PREVIEW.md): the
@@ -101,7 +100,7 @@ jobs:
           - target: theme_json
             seeds: themes/*/theme.json
           - target: svg
-            seeds: themes/*/assets/*.svg
+            seeds: apps/composer-studio/tests/data/*.svg
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly

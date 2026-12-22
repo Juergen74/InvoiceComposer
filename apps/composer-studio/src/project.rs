@@ -4,9 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use invoicecomposer::display::LaidOutDocument;
-use invoicecomposer::theme_spec::{AlignSpec, ElementSpec, FitSpec, KindSpec, TextStyleSpec};
+use invoicecomposer::theme_spec::{
+    AlignSpec, ElementSpec, FitSpec, ImageSourceSpec, KindSpec, TextStyleSpec,
+};
 use invoicecomposer::{
-    InvoiceDocument, LayoutWarning, PdfOptions, Theme, ThemeError, ThemeFiles, ThemeOptions,
+    LayoutWarning, PdfOptions, PrintDocument, Theme, ThemeError, ThemeFiles, ThemeOptions,
     ThemeSpec,
 };
 
@@ -79,22 +81,15 @@ pub enum Edit {
         /// The style.
         style: TextStyleSpec,
     },
-    /// Changes a label of one language.
-    SetLabel {
-        /// Language, e.g. `de`.
-        language: String,
-        /// Label key.
-        key: String,
-        /// Text (a template).
-        text: String,
-    },
     /// The lowest edge of the end of the document (`page.flow_bottom`).
     SetFlowBottom {
         /// mm from the top; `None` = the page height.
         flow_bottom: Option<f64>,
     },
-    /// Replaces the PNG or SVG of an image element (the logo): the file is
-    /// copied into the theme's `assets/` folder.
+    /// Replaces the PNG or SVG of a decoration (an image element with a
+    /// file of the theme): the file is copied into the theme's `assets/`
+    /// folder. The logo and the side image come from the document, so there
+    /// is nothing to replace in the theme.
     ReplaceImage {
         /// Element id (an image element).
         element: String,
@@ -148,7 +143,11 @@ pub enum Edit {
 pub enum Block {
     /// A text (template with `{…}` placeholders).
     Text,
-    /// A PNG or SVG image.
+    /// The seller's logo, from the document.
+    Logo,
+    /// The seller's side image, from the document.
+    SideImage,
+    /// Decoration: a PNG or SVG file of the theme.
     Image,
     /// A rectangle (box or filled area).
     Rect,
@@ -158,12 +157,21 @@ pub enum Block {
 
 impl Block {
     /// All blocks, in menu order.
-    pub const ALL: [Self; 4] = [Self::Text, Self::Image, Self::Rect, Self::Line];
+    pub const ALL: [Self; 6] = [
+        Self::Text,
+        Self::Logo,
+        Self::SideImage,
+        Self::Image,
+        Self::Rect,
+        Self::Line,
+    ];
 
     /// The name in the menu and the base of new ids.
     pub fn name(self) -> &'static str {
         match self {
             Self::Text => "text",
+            Self::Logo => "logo",
+            Self::SideImage => "side_image",
             Self::Image => "image",
             Self::Rect => "box",
             Self::Line => "line",
@@ -182,7 +190,6 @@ impl Edit {
             Self::SetElement { element } => Some(format!("element:{}", element.id)),
             Self::SetColor { name, .. } => Some(format!("color:{name}")),
             Self::SetTextStyle { name, .. } => Some(format!("style:{name}")),
-            Self::SetLabel { language, key, .. } => Some(format!("label:{language}:{key}")),
             Self::SetFlowBottom { .. } => Some("flow_bottom".into()),
             Self::ReplaceImage { .. }
             | Self::SetFontFile { .. }
@@ -485,6 +492,24 @@ impl Project {
                 min_size: None,
                 anchor: None,
             },
+            Block::Logo | Block::SideImage => {
+                let (source, w, h) = if block == Block::Logo {
+                    (ImageSourceSpec::Logo, 50.0, 20.0)
+                } else {
+                    (ImageSourceSpec::SideImage, 12.0, 100.0)
+                };
+                KindSpec::Image {
+                    x,
+                    y,
+                    w,
+                    h,
+                    source: Some(source),
+                    asset: None,
+                    fit: FitSpec::Contain,
+                    align: None,
+                    anchor: None,
+                }
+            }
             Block::Image => {
                 let w = 40.0;
                 let h = proportions
@@ -495,8 +520,11 @@ impl Project {
                     y,
                     w,
                     h,
-                    asset: String::new(),
+                    source: None,
+                    // Set to the added file by the edit.
+                    asset: None,
                     fit: FitSpec::Contain,
+                    align: None,
                     anchor: None,
                 }
             }
@@ -540,9 +568,13 @@ impl Project {
     }
 
     /// Width / height of an image element's picture, to keep its
-    /// proportions; `None` for other elements or an unreadable file.
+    /// proportions; `None` for other elements, images of the document or an
+    /// unreadable file.
     pub fn image_proportions(&self, id: &str) -> Option<f64> {
-        let KindSpec::Image { asset, .. } = &self.state.spec.element(id)?.kind else {
+        let KindSpec::Image {
+            asset: Some(asset), ..
+        } = &self.state.spec.element(id)?.kind
+        else {
             return None;
         };
         proportions(asset, self.state.files.get(asset)?)
@@ -688,7 +720,7 @@ impl Project {
     /// layout the PDF is written from.
     pub fn layout(
         &self,
-        document: &InvoiceDocument,
+        document: &PrintDocument,
     ) -> Result<(LaidOutDocument, Vec<LayoutWarning>), StudioError> {
         let theme = self
             .theme
@@ -699,7 +731,7 @@ impl Project {
 
     /// A sample PDF/A-3b of a document with the theme. The PDF writer
     /// checks the fonts' embedding rights again.
-    pub fn sample_pdf(&self, document: &InvoiceDocument) -> Result<Vec<u8>, StudioError> {
+    pub fn sample_pdf(&self, document: &PrintDocument) -> Result<Vec<u8>, StudioError> {
         let theme = self
             .theme
             .as_ref()
@@ -824,16 +856,6 @@ fn apply_to(state: &mut State, edit: Edit) -> Result<(), StudioError> {
             style.baseline = style.baseline.map(snap);
             spec.text_styles.insert(name, style);
         }
-        Edit::SetLabel {
-            language,
-            key,
-            text,
-        } => {
-            let labels = spec.labels.get_mut(&language).ok_or_else(|| {
-                StudioError::Refused(format!("the theme has no language `{language}`"))
-            })?;
-            labels.insert(key, text);
-        }
         Edit::SetFlowBottom { flow_bottom } => spec.page.flow_bottom = flow_bottom.map(snap),
         Edit::ReplaceImage {
             element,
@@ -844,9 +866,12 @@ fn apply_to(state: &mut State, edit: Edit) -> Result<(), StudioError> {
             let target = spec
                 .element_mut(&element)
                 .ok_or_else(|| no_element(&element))?;
-            let KindSpec::Image { asset, .. } = &mut target.kind else {
+            let KindSpec::Image {
+                asset: Some(asset), ..
+            } = &mut target.kind
+            else {
                 return Err(StudioError::Refused(format!(
-                    "element `{element}` is not an image"
+                    "element `{element}` does not show an image of the theme"
                 )));
             };
             let old = std::mem::replace(asset, path.clone());
@@ -887,15 +912,20 @@ fn apply_to(state: &mut State, edit: Edit) -> Result<(), StudioError> {
                 )));
             }
             if let Some((file_name, bytes)) = image {
-                let KindSpec::Image { asset, .. } = &mut element.kind else {
+                let KindSpec::Image {
+                    source: None,
+                    asset,
+                    ..
+                } = &mut element.kind
+                else {
                     return Err(StudioError::Refused(format!(
-                        "element `{}` is not an image",
+                        "element `{}` does not show an image of the theme",
                         element.id
                     )));
                 };
                 let path = unique_path("assets", &file_name, &bytes, &state.files);
                 state.files.insert(&path, bytes)?;
-                *asset = path;
+                *asset = Some(path);
             }
             let index = index
                 .unwrap_or(spec.elements.len())
@@ -919,7 +949,9 @@ fn apply_to(state: &mut State, edit: Edit) -> Result<(), StudioError> {
                 )));
             }
             let removed = spec.elements.remove(position);
-            if let KindSpec::Image { asset, .. } = &removed.kind
+            if let KindSpec::Image {
+                asset: Some(asset), ..
+            } = &removed.kind
                 && !spec.referenced_files().contains(asset)
             {
                 state.files.remove(asset);

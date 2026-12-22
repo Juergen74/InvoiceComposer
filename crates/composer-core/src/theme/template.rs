@@ -1,19 +1,23 @@
 //! Templates: text with `{…}` placeholders, and the field catalogue they
 //! may name (`docs/ARCHITECTURE.md` §5.3).
 //!
-//! A placeholder names a field of the document (`{info.number}`), a label
-//! of the theme (`{label.subtotal}`), or alternatives (`{a|b}`: the first
-//! that is not empty). `{{` and `}}` are literal braces. There are no
-//! expressions, conditions, loops or arithmetic. One rule hides text: a line
-//! whose placeholders all name empty fields is left out (`hide_if_empty`);
-//! labels do not count as fields for that rule.
+//! A placeholder names a field of the print document (`{info.number}`), a
+//! label it supplies (`{label.iban}`, from the fixed list
+//! [`crate::model::v1::Label`]), or alternatives (`{a|b}`: the first that is
+//! not empty). `{label.phone:upper}` sets a label in capitals. `{{` and `}}`
+//! are literal braces. There are no expressions, conditions, loops or
+//! arithmetic. One rule hides text: a line whose placeholders all name empty
+//! fields is left out (`hide_if_empty`); labels do not count as fields for
+//! that rule.
 //!
 //! Every placeholder is checked when the theme is loaded: an unknown field
-//! is a [`super::ThemeError::UnknownBinding`]. Some fields exist only where
-//! a row is being set: `position.*` in the positions table, `vat.*` in a
-//! VAT row of the totals, `adjustment.*` in an adjustment row.
+//! is a [`super::ThemeError::UnknownBinding`], an unknown label a
+//! [`super::ThemeError::UnknownReference`]. The `position.*` fields exist only
+//! in the positions table.
 
 use std::fmt;
+
+use crate::model::v1::{Label, TotalRole};
 
 /// Where a template is evaluated, which decides the fields it may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -22,10 +26,6 @@ pub(crate) enum Context {
     Document,
     /// A cell of the positions table: also `position.*`.
     Position,
-    /// A VAT row of the totals: also `vat.*`.
-    VatRow,
-    /// An adjustment row of the totals: also `adjustment.*`.
-    AdjustmentRow,
 }
 
 impl fmt::Display for Context {
@@ -33,17 +33,16 @@ impl fmt::Display for Context {
         f.write_str(match self {
             Self::Document => "the page",
             Self::Position => "a positions table cell",
-            Self::VatRow => "a VAT row",
-            Self::AdjustmentRow => "an adjustment row",
         })
     }
 }
 
-/// Issuer or recipient.
+/// Issuer, recipient or delivery address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum PartyRole {
     Issuer,
     Recipient,
+    Delivery,
 }
 
 impl PartyRole {
@@ -51,6 +50,7 @@ impl PartyRole {
         match self {
             Self::Issuer => "issuer",
             Self::Recipient => "recipient",
+            Self::Delivery => "delivery",
         }
     }
 }
@@ -68,8 +68,9 @@ pub(crate) enum PartyField {
     City,
     /// Postal code and city.
     LocalityLine,
-    CountryCode,
-    CountryName,
+    Country,
+    /// The whole postal address, name first, one line each.
+    AddressBlock,
     Phone,
     Fax,
     Email,
@@ -92,8 +93,8 @@ const PARTY_FIELDS: &[(&str, PartyField)] = &[
     ("address.postal_code", PartyField::PostalCode),
     ("address.city", PartyField::City),
     ("address.locality_line", PartyField::LocalityLine),
-    ("address.country_code", PartyField::CountryCode),
-    ("address.country_name", PartyField::CountryName),
+    ("address.country", PartyField::Country),
+    ("address_block", PartyField::AddressBlock),
     ("contacts.phone", PartyField::Phone),
     ("contacts.fax", PartyField::Fax),
     ("contacts.email", PartyField::Email),
@@ -114,7 +115,6 @@ pub(crate) enum InfoField {
     Date,
     DueDate,
     Service,
-    Currency,
     Place,
     BuyerReference,
     OrderReference,
@@ -125,7 +125,6 @@ const INFO_FIELDS: &[(&str, InfoField)] = &[
     ("date", InfoField::Date),
     ("due_date", InfoField::DueDate),
     ("service", InfoField::Service),
-    ("currency", InfoField::Currency),
     ("place", InfoField::Place),
     ("buyer_reference", InfoField::BuyerReference),
     ("order_reference", InfoField::OrderReference),
@@ -140,13 +139,11 @@ pub(crate) enum PositionField {
     Details,
     Service,
     Quantity,
-    /// The unit, through the format's unit table.
     Unit,
     UnitPrice,
     VatRate,
-    TaxCategory,
-    TaxExemptionReason,
     NetAmount,
+    RunningTotal,
 }
 
 const POSITION_FIELDS: &[(&str, PositionField)] = &[
@@ -158,57 +155,16 @@ const POSITION_FIELDS: &[(&str, PositionField)] = &[
     ("unit", PositionField::Unit),
     ("unit_price", PositionField::UnitPrice),
     ("vat_rate", PositionField::VatRate),
-    ("tax_category", PositionField::TaxCategory),
-    ("tax_exemption_reason", PositionField::TaxExemptionReason),
     ("net_amount", PositionField::NetAmount),
+    ("running_total", PositionField::RunningTotal),
 ];
 
-/// A field of one VAT row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum VatField {
-    Rate,
-    TaxableAmount,
-    VatAmount,
-    TaxCategory,
-    ExemptionReason,
-}
-
-const VAT_FIELDS: &[(&str, VatField)] = &[
-    ("rate", VatField::Rate),
-    ("taxable_amount", VatField::TaxableAmount),
-    ("vat_amount", VatField::VatAmount),
-    ("tax_category", VatField::TaxCategory),
-    ("exemption_reason", VatField::ExemptionReason),
-];
-
-/// A field of one adjustment row.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum AdjustmentField {
-    Label,
-    Amount,
-    VatRate,
-}
-
-const ADJUSTMENT_FIELDS: &[(&str, AdjustmentField)] = &[
-    ("label", AdjustmentField::Label),
-    ("amount", AdjustmentField::Amount),
-    ("vat_rate", AdjustmentField::VatRate),
-];
-
-/// A totals amount.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum TotalsField {
-    NetTotal,
-    GrossTotal,
-    PaidAmount,
-    AmountDue,
-}
-
-const TOTALS_FIELDS: &[(&str, TotalsField)] = &[
-    ("net_total", TotalsField::NetTotal),
-    ("gross_total", TotalsField::GrossTotal),
-    ("paid_amount", TotalsField::PaidAmount),
-    ("amount_due", TotalsField::AmountDue),
+/// The amounts of the totals block there is one of.
+const TOTALS_FIELDS: &[(&str, TotalRole)] = &[
+    ("net", TotalRole::Net),
+    ("gross", TotalRole::Gross),
+    ("paid", TotalRole::Paid),
+    ("due", TotalRole::Due),
 ];
 
 /// A field of the catalogue.
@@ -219,15 +175,12 @@ pub(crate) enum Field {
     Info(InfoField),
     PaymentTerms,
     PaymentInstructions,
-    Totals(TotalsField),
-    Custom(String),
+    Totals(TotalRole),
     /// The number of the page being laid out, from 1.
     PageNumber,
     /// The number of pages of the document.
     PageCount,
     Position(PositionField),
-    Vat(VatField),
-    Adjustment(AdjustmentField),
 }
 
 impl Field {
@@ -244,6 +197,7 @@ impl Field {
             "document" => (rest == "title").then_some(Self::DocumentTitle),
             "issuer" => find(PARTY_FIELDS, rest).map(|f| Self::Party(PartyRole::Issuer, f)),
             "recipient" => find(PARTY_FIELDS, rest).map(|f| Self::Party(PartyRole::Recipient, f)),
+            "delivery" => find(PARTY_FIELDS, rest).map(|f| Self::Party(PartyRole::Delivery, f)),
             "info" => find(INFO_FIELDS, rest).map(Self::Info),
             "payment" => match rest {
                 "terms" => Some(Self::PaymentTerms),
@@ -256,15 +210,7 @@ impl Field {
                 "count" => Some(Self::PageCount),
                 _ => None,
             },
-            "custom" => (!rest.is_empty()
-                && rest.len() <= 64
-                && rest
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
-            .then(|| Self::Custom(rest.to_owned())),
             "position" => find(POSITION_FIELDS, rest).map(Self::Position),
-            "vat" => find(VAT_FIELDS, rest).map(Self::Vat),
-            "adjustment" => find(ADJUSTMENT_FIELDS, rest).map(Self::Adjustment),
             _ => None,
         }
     }
@@ -280,8 +226,6 @@ impl Field {
     pub(crate) fn context(&self) -> Option<Context> {
         match self {
             Self::Position(_) => Some(Context::Position),
-            Self::Vat(_) => Some(Context::VatRow),
-            Self::Adjustment(_) => Some(Context::AdjustmentRow),
             _ => None,
         }
     }
@@ -299,8 +243,13 @@ pub(crate) enum Piece {
         /// The placeholder as written, for messages and data paths.
         source: String,
     },
-    /// A label of the theme, looked up in the document's language.
-    Label(String),
+    /// A label the document supplies.
+    Label {
+        /// Which one.
+        label: Label,
+        /// Set in capitals.
+        upper: bool,
+    },
 }
 
 /// A parsed template.
@@ -318,20 +267,13 @@ pub(crate) enum TemplateError {
     UnknownBinding(String),
     /// A field that does not exist where the template is used.
     WrongContext { binding: String, context: Context },
-    /// A label placeholder inside a label.
-    NestedLabel(String),
+    /// A label that is not in the fixed list.
+    UnknownLabel(String),
 }
 
 impl Template {
-    /// Parses `text`, checking every field against `context` (`None`: any
-    /// context, for labels, whose fields are checked where they are used).
-    /// Labels are allowed if `allow_labels`; their own fields are checked by
-    /// the caller.
-    pub(crate) fn parse(
-        text: &str,
-        context: Option<Context>,
-        allow_labels: bool,
-    ) -> Result<Self, TemplateError> {
+    /// Parses `text`, checking every field against `context`.
+    pub(crate) fn parse(text: &str, context: Context) -> Result<Self, TemplateError> {
         let mut pieces = Vec::new();
         let mut literal = String::new();
         let mut chars = text.char_indices().peekable();
@@ -374,7 +316,7 @@ impl Template {
                     if !literal.is_empty() {
                         pieces.push(Piece::Text(std::mem::take(&mut literal)));
                     }
-                    pieces.push(placeholder(inner, context, allow_labels)?);
+                    pieces.push(placeholder(inner, context)?);
                 }
                 c => literal.push(c),
             }
@@ -396,9 +338,9 @@ impl Template {
     }
 
     /// The labels the template names.
-    pub(crate) fn labels(&self) -> impl Iterator<Item = &str> {
+    pub(crate) fn labels(&self) -> impl Iterator<Item = Label> {
         self.pieces.iter().filter_map(|piece| match piece {
-            Piece::Label(key) => Some(key.as_str()),
+            Piece::Label { label, .. } => Some(*label),
             _ => None,
         })
     }
@@ -444,28 +386,22 @@ impl Template {
     }
 }
 
-fn placeholder(
-    inner: &str,
-    context: Option<Context>,
-    allow_labels: bool,
-) -> Result<Piece, TemplateError> {
-    if let Some(key) = inner.strip_prefix("label.") {
-        if !allow_labels {
-            return Err(TemplateError::NestedLabel(inner.to_owned()));
-        }
-        if key.is_empty() || !key.bytes().all(is_key_byte) {
-            return Err(TemplateError::UnknownBinding(inner.to_owned()));
-        }
-        return Ok(Piece::Label(key.to_owned()));
+fn placeholder(inner: &str, context: Context) -> Result<Piece, TemplateError> {
+    if let Some(written) = inner.strip_prefix("label.") {
+        let (name, upper) = match written.strip_suffix(":upper") {
+            Some(name) => (name, true),
+            None => (written, false),
+        };
+        let label =
+            Label::from_name(name).ok_or_else(|| TemplateError::UnknownLabel(name.to_owned()))?;
+        return Ok(Piece::Label { label, upper });
     }
     let mut fields = Vec::new();
     for alternative in inner.split('|') {
         let alternative = alternative.trim();
         let field = Field::parse(alternative)
             .ok_or_else(|| TemplateError::UnknownBinding(alternative.to_owned()))?;
-        if let Some(context) = context {
-            check_context(&field, alternative, context)?;
-        }
+        check_context(&field, alternative, context)?;
         fields.push(field);
     }
     Ok(Piece::Field {
@@ -475,11 +411,7 @@ fn placeholder(
 }
 
 /// Checks that `field` may be used in `context`.
-pub(crate) fn check_context(
-    field: &Field,
-    binding: &str,
-    context: Context,
-) -> Result<(), TemplateError> {
+fn check_context(field: &Field, binding: &str, context: Context) -> Result<(), TemplateError> {
     match field.context() {
         Some(needed) if needed != context => Err(TemplateError::WrongContext {
             binding: binding.to_owned(),
@@ -489,7 +421,7 @@ pub(crate) fn check_context(
     }
 }
 
-/// Keys of labels, colours, styles, fonts and element ids: `a-z`, `0-9`,
+/// Keys of colours, styles, fonts and element ids: `a-z`, `0-9`,
 /// `_` and `-`.
 pub(crate) fn is_key_byte(b: u8) -> bool {
     b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-'
@@ -499,58 +431,69 @@ pub(crate) fn is_key_byte(b: u8) -> bool {
 mod tests {
     use super::*;
 
+    fn document(text: &str) -> Result<Template, TemplateError> {
+        Template::parse(text, Context::Document)
+    }
+
     #[test]
     fn parses_fields_labels_alternatives_and_braces() {
-        let template = Template::parse(
-            "{label.number} {info.number} {{x}} {issuer.bank.account_holder|issuer.name}",
-            Some(Context::Document),
-            true,
+        let template = document(
+            "{label.invoice_number} {info.number} {{x}} {issuer.bank.account_holder|issuer.name}",
         )
         .unwrap();
         assert_eq!(template.pieces.len(), 5);
-        assert_eq!(template.pieces[0], Piece::Label("number".into()));
+        assert_eq!(
+            template.pieces[0],
+            Piece::Label {
+                label: Label::InvoiceNumber,
+                upper: false
+            }
+        );
         assert_eq!(template.pieces[3], Piece::Text(" {x} ".into()));
         assert_eq!(template.fields().count(), 3);
+        assert_eq!(
+            document("{label.phone:upper}").unwrap().pieces,
+            [Piece::Label {
+                label: Label::Phone,
+                upper: true
+            }]
+        );
     }
 
     #[test]
     fn rejects_unknown_and_misplaced_bindings() {
         assert_eq!(
-            Template::parse("{info.numbr}", Some(Context::Document), true),
+            document("{info.numbr}"),
             Err(TemplateError::UnknownBinding("info.numbr".into()))
         );
         assert_eq!(
-            Template::parse("{position.quantity}", Some(Context::Document), true),
+            document("{position.quantity}"),
             Err(TemplateError::WrongContext {
                 binding: "position.quantity".into(),
                 context: Context::Document
             })
         );
-        assert!(Template::parse("{position.quantity}", Some(Context::Position), true).is_ok());
+        assert!(Template::parse("{position.quantity}", Context::Position).is_ok());
         assert!(matches!(
-            Template::parse("{info.number", Some(Context::Document), true),
+            document("{info.number"),
             Err(TemplateError::Syntax(_))
         ));
-        assert!(matches!(
-            Template::parse("a } b", Some(Context::Document), true),
-            Err(TemplateError::Syntax(_))
-        ));
-        assert_eq!(
-            Template::parse("{label.x}", Some(Context::Document), false),
-            Err(TemplateError::NestedLabel("label.x".into()))
-        );
-        assert!(Template::parse("{custom.po_box}", Some(Context::Document), true).is_ok());
-        assert!(Template::parse("{custom.PO}", Some(Context::Document), true).is_err());
+        assert!(matches!(document("a } b"), Err(TemplateError::Syntax(_))));
+        for (text, name) in [
+            ("{label.x}", "x"),
+            ("{label.phone:lower}", "phone:lower"),
+            ("{label.}", ""),
+        ] {
+            assert_eq!(
+                document(text),
+                Err(TemplateError::UnknownLabel(name.into()))
+            );
+        }
     }
 
     #[test]
     fn splits_lines_at_literal_newlines() {
-        let template = Template::parse(
-            "a {info.number}\nb\n\n{info.date}",
-            Some(Context::Document),
-            true,
-        )
-        .unwrap();
+        let template = document("a {info.number}\nb\n\n{info.date}").unwrap();
         let lines = template.lines();
         assert_eq!(lines.len(), 4);
         assert_eq!(lines[0].pieces.len(), 2);

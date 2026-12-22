@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use composer_core::model::v1::InvoiceDocument;
+use composer_core::model::v1::PrintDocument;
 use composer_core::theme::{Theme, ThemeOptions};
 
 /// The bundled themes, by folder name.
@@ -41,7 +41,7 @@ pub fn theme(name: &str) -> Theme {
 }
 
 /// A demo document from `demo/`.
-pub fn demo(name: &str) -> InvoiceDocument {
+pub fn demo(name: &str) -> PrintDocument {
     let path = workspace_dir().join("demo").join(format!("{name}.json"));
     let json = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     composer_core::model::from_json(&json).unwrap_or_else(|e| panic!("{name}: {e}"))

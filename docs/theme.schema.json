@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Juergen74/InvoiceComposer/docs/theme.schema.json",
   "title": "InvoiceComposer theme, format version 1",
-  "description": "theme.json of a theme folder. Unknown fields are errors. Lengths are millimetres from the top-left corner of the page; line widths are points. Checks this schema cannot express (references between sections, bindings, files, page bounds) are made when the theme is loaded (docs/M5_LAYOUT_ENGINE.md).",
+  "description": "theme.json of a theme folder. A theme is free of language: every word and value comes from the print document (docs/INTEGRATION.md). Unknown fields are errors. Lengths are millimetres from the top-left corner of the page; line widths are points. Checks this schema cannot express (references between sections, bindings, files, page bounds) are made when the theme is loaded (docs/M5_LAYOUT_ENGINE.md).",
   "type": "object",
   "properties": {
     "format": {
@@ -124,26 +124,31 @@
         "additionalProperties": false
       }
     },
-    "labels": {
+    "document_number": {
       "type": "object",
-      "description": "Language (BCP 47, e.g. de, en) → label key → template. Every language has the same keys; labels may use document fields but no other labels.",
-      "minProperties": 1,
-      "additionalProperties": {
-        "type": "object",
-        "propertyNames": {
-          "$ref": "#/$defs/key"
+      "description": "Prints a document number of digits in groups, e.g. groups [2, 2] prints 26121042 as 26 12 1042; other numbers are printed as supplied. Print only: the data and the e-invoice XML keep the number.",
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "Lengths of the leading groups; the remaining digits are the last group"
         },
-        "additionalProperties": {
-          "type": "string"
+        "separator": {
+          "type": "string",
+          "default": " ",
+          "description": "Between the groups"
         }
-      }
-    },
-    "formats": {
-      "type": "object",
-      "description": "Language → formats; the same languages as labels. Formatting never rounds: a value with more fraction digits than max_fraction_digits is a layout error.",
-      "additionalProperties": {
-        "$ref": "#/$defs/formats"
-      }
+      },
+      "required": [
+        "groups"
+      ]
     },
     "elements": {
       "type": "array",
@@ -161,8 +166,6 @@
     "page",
     "fonts",
     "text_styles",
-    "labels",
-    "formats",
     "elements"
   ],
   "additionalProperties": false,
@@ -215,119 +218,12 @@
       ],
       "additionalProperties": false
     },
-    "number_format": {
-      "type": "object",
-      "properties": {
-        "group": {
-          "type": "boolean",
-          "default": false
-        },
-        "min_fraction_digits": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9,
-          "default": 0
-        }
-      },
-      "additionalProperties": false
-    },
-    "formats": {
-      "type": "object",
-      "properties": {
-        "date": {
-          "type": "string",
-          "description": "Date pattern with DD, D, MM, M, YYYY, YY"
-        },
-        "decimal_separator": {
-          "type": "string"
-        },
-        "group_separator": {
-          "type": "string",
-          "default": ""
-        },
-        "amount": {
-          "type": "object",
-          "properties": {
-            "pattern": {
-              "type": "string",
-              "description": "Must contain {number}; may contain {symbol} (from `currencies`, else the ISO code) and {code}"
-            },
-            "group": {
-              "type": "boolean",
-              "default": false
-            },
-            "min_fraction_digits": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9,
-              "default": 0
-            },
-            "max_fraction_digits": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 9,
-              "description": "More digits in a supplied amount are an error, never rounded"
-            }
-          },
-          "required": [
-            "pattern"
-          ],
-          "additionalProperties": false
-        },
-        "quantity": {
-          "$ref": "#/$defs/number_format"
-        },
-        "rate": {
-          "$ref": "#/$defs/number_format"
-        },
-        "currencies": {
-          "type": "object",
-          "description": "ISO 4217 code → symbol",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "units": {
-          "type": "object",
-          "description": "Unit as supplied (matched in lower case) → printed unit; other units are printed as supplied",
-          "additionalProperties": {
-            "type": "string"
-          }
-        },
-        "period": {
-          "type": "string",
-          "description": "Service period pattern with {start} and {end}"
-        },
-        "document_number": {
-          "type": "object",
-          "description": "Prints a document number of digits in groups, e.g. groups [2, 2] prints 26121042 as 26 12 1042; other numbers are printed as supplied. Print only: the data and the e-invoice XML keep the number.",
-          "additionalProperties": false,
-          "properties": {
-            "groups": {
-              "type": "array",
-              "items": { "type": "integer", "minimum": 1, "maximum": 16 },
-              "minItems": 1,
-              "maxItems": 8,
-              "description": "Lengths of the leading groups; the remaining digits are the last group"
-            },
-            "separator": { "type": "string", "default": " ", "description": "Between the groups" }
-          },
-          "required": ["groups"]
-        }
-      },
-      "required": [
-        "date",
-        "decimal_separator",
-        "amount"
-      ],
-      "additionalProperties": false
-    },
     "block": {
       "type": "object",
       "properties": {
         "text": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+          "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "style": {
           "type": "string",
@@ -349,15 +245,15 @@
       "properties": {
         "label": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+          "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "value": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+          "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "text": {
           "type": "string",
-          "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+          "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
         },
         "style": {
           "type": "string",
@@ -419,13 +315,13 @@
             },
             "text": {
               "type": "string",
-              "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+              "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
             },
             "parts": {
               "type": "array",
               "items": {
                 "type": "string",
-                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+                "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
               }
             },
             "separator": {
@@ -555,7 +451,8 @@
             "source": {
               "enum": [
                 "issuer",
-                "recipient"
+                "recipient",
+                "delivery"
               ]
             },
             "align": {
@@ -634,11 +531,11 @@
                 "properties": {
                   "label": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+                    "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   },
                   "value": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+                    "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   }
                 },
                 "required": [
@@ -727,7 +624,7 @@
         },
         {
           "type": "object",
-          "description": "A PNG (RGB/RGBA/grey, 8 bit) or an SVG of the supported subset",
+          "description": "The logo or side image of the document (`source`), or decoration of the theme (`asset`): exactly one of the two. PNG (RGB/RGBA/grey, 8 bit) or SVG of the supported subset",
           "properties": {
             "id": {
               "$ref": "#/$defs/id"
@@ -762,6 +659,13 @@
               "default": false,
               "description": "Only when the document has more than one page (e.g. \"Seite x von n\"); not for `last` elements"
             },
+            "source": {
+              "enum": [
+                "logo",
+                "side_image"
+              ],
+              "description": "An image of the print document; nothing is printed if it has none"
+            },
             "asset": {
               "$ref": "#/$defs/path"
             },
@@ -771,6 +675,15 @@
                 "fill"
               ],
               "default": "contain"
+            },
+            "align": {
+              "enum": [
+                "left",
+                "center",
+                "right"
+              ],
+              "default": "center",
+              "description": "Where a picture narrower than the frame goes (`contain`)"
             }
           },
           "required": [
@@ -779,10 +692,21 @@
             "x",
             "y",
             "w",
-            "h",
-            "asset"
+            "h"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "source"
+              ]
+            },
+            {
+              "required": [
+                "asset"
+              ]
+            }
+          ]
         },
         {
           "type": "object",
@@ -977,7 +901,7 @@
                   },
                   "min_width_text": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+                    "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   },
                   "entries": {
                     "type": "array",
@@ -1070,7 +994,7 @@
                   "description": "Column id → template",
                   "additionalProperties": {
                     "type": "string",
-                    "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
+                    "description": "Text with bindings: {info.number}, {label.iban}, {label.iban:upper}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §2.2; outside the flow also {label.page}, {page.number} and {page.count} (docs/M6_PAGINATION.md)."
                   }
                 },
                 "repeat": {
@@ -1160,6 +1084,14 @@
                 ],
                 "additionalProperties": false
               }
+            },
+            "subtotal": {
+              "$ref": "#/$defs/page_total",
+              "description": "Under the last row of a page the table continues from: the running total of that row, with the label `subtotal`"
+            },
+            "carried_forward": {
+              "$ref": "#/$defs/page_total",
+              "description": "Above the first row of a following page: the same amount, with the label `carried_forward`"
             }
           },
           "required": [
@@ -1176,7 +1108,7 @@
         },
         {
           "type": "object",
-          "description": "The totals block: rows as supplied, labels right-aligned at a shared tab stop, amounts right-aligned. Every VAT row supplied is printed, in order.",
+          "description": "The totals block: the rows the document supplies, with their own labels right-aligned at a shared tab stop, amounts right-aligned. Every row of a role is printed, in order.",
           "properties": {
             "id": {
               "$ref": "#/$defs/id"
@@ -1212,7 +1144,17 @@
             },
             "styles": {
               "type": "object",
-              "description": "Row → text style",
+              "description": "Role → text style",
+              "propertyNames": {
+                "enum": [
+                  "net",
+                  "adjustment",
+                  "vat",
+                  "gross",
+                  "paid",
+                  "due"
+                ]
+              },
               "additionalProperties": {
                 "type": "string"
               }
@@ -1277,35 +1219,23 @@
             },
             "rows": {
               "type": "array",
-              "description": "Must contain net_total, vat and gross_total",
+              "description": "The order of the roles. Must contain net, vat and gross; a supplied row whose role is missing here is a layout error",
               "items": {
                 "enum": [
-                  "net_total",
-                  "adjustments",
+                  "net",
+                  "adjustment",
                   "vat",
                   "separator",
-                  "gross_total",
-                  "paid_amount",
-                  "amount_due"
+                  "gross",
+                  "paid",
+                  "due"
                 ]
               }
             },
-            "labels": {
+            "note": {
               "type": "object",
-              "description": "Row → template; vat labels may use vat.*, adjustment labels adjustment.*",
-              "additionalProperties": {
-                "type": "string",
-                "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
-              }
-            },
-            "vat_note": {
-              "type": "object",
-              "description": "A line under each VAT row whose fields are not all empty, e.g. {vat.exemption_reason}",
+              "description": "The note under a totals row that has one, e.g. the reason for a VAT exemption",
               "properties": {
-                "text": {
-                  "type": "string",
-                  "description": "Text with bindings: {info.number}, {label.key}, alternatives {a|b}; {{ and }} for braces. See docs/M5_LAYOUT_ENGINE.md §3; outside the flow also {page.number} and {page.count} (docs/M6_PAGINATION.md)."
-                },
                 "style": {
                   "type": "string",
                   "description": "Text style"
@@ -1316,7 +1246,6 @@
                 }
               },
               "required": [
-                "text",
                 "style"
               ],
               "additionalProperties": false
@@ -1332,8 +1261,7 @@
             "style",
             "row_spacing",
             "row_height",
-            "rows",
-            "labels"
+            "rows"
           ],
           "additionalProperties": false
         }
@@ -1348,6 +1276,56 @@
       ],
       "default": "first",
       "description": "The pages the element is on: first page (default), every following page, every page, or the end of the document (`last`: laid out after the last row of the positions table, may grow beyond its h, moves as one group). The positions table is on every page it has rows on and takes no `pages`; the totals are always `last`. See docs/M6_PAGINATION.md."
+    },
+    "page_total": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "string",
+          "description": "Text style"
+        },
+        "height": {
+          "type": "number",
+          "description": "Height of the line (mm, at most 3 decimals)"
+        },
+        "gap": {
+          "type": "number",
+          "description": "Space between the line and the rows (mm, at most 3 decimals)"
+        },
+        "label_column": {
+          "type": "string",
+          "description": "Id of the column the label starts in; it may run over the columns after it"
+        },
+        "amount_column": {
+          "type": "string",
+          "description": "Id of the column at whose right edge the amount ends"
+        },
+        "rule": {
+          "type": "object",
+          "description": "A rule across the table on the side of the rows",
+          "properties": {
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "width_pt": {
+              "type": "number",
+              "description": "Width in points"
+            }
+          },
+          "required": [
+            "color",
+            "width_pt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "style",
+        "height",
+        "label_column",
+        "amount_column"
+      ],
+      "additionalProperties": false
     }
   }
 }

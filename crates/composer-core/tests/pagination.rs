@@ -25,7 +25,7 @@ use std::path::Path;
 use bundled::{DEMOS, THEMES, demo, theme, workspace_dir};
 use composer_core::display::{LaidOutDocument, Primitive};
 use composer_core::layout::{LayoutError, layout};
-use composer_core::model::v1::{InvoiceDocument, RichText};
+use composer_core::model::v1::{Label, PrintDocument, RichText};
 use composer_core::theme::{Theme, ThemeError};
 
 fn lay_out(theme_name: &str, document: &str) -> LaidOutDocument {
@@ -35,7 +35,12 @@ fn lay_out(theme_name: &str, document: &str) -> LaidOutDocument {
 }
 
 /// The index of the position a data path belongs to (`positions[3].…`).
+/// Page totals show a position's running total without being part of its
+/// row.
 fn position_of(path: &str) -> Option<usize> {
+    if path.ends_with(".running_total") {
+        return None;
+    }
     path.strip_prefix("positions[")?
         .split(']')
         .next()?
@@ -122,6 +127,94 @@ fn every_demo_paginates_with_every_theme() {
                 }
             }
         }
+    }
+}
+
+/// The texts and data paths of the page totals on a page, top to bottom.
+fn page_totals(document: &LaidOutDocument, page: usize) -> Vec<(String, String)> {
+    document.pages[page]
+        .items
+        .iter()
+        .filter_map(|item| {
+            let path = item.source.data_path.as_deref()?;
+            match &item.primitive {
+                Primitive::GlyphRun { glyphs, .. } if path.ends_with(".running_total") => Some((
+                    glyphs.iter().map(|g| g.text.as_str()).collect(),
+                    path.to_owned(),
+                )),
+                _ => None,
+            }
+        })
+        .collect()
+}
+
+/// A page the table continues from ends with the subtotal of everything up
+/// to its last row, and the next page starts with the same amount carried
+/// forward. Both show the running total of that row as supplied.
+#[test]
+fn pages_the_table_continues_on_show_the_subtotal() {
+    for theme_name in THEMES {
+        for name in DEMOS {
+            let source = demo(name);
+            let document = lay_out(theme_name, name);
+            let at = format!("{theme_name} × {name}");
+            // The last position on each page, for pages with rows.
+            let last: Vec<Option<usize>> = document
+                .pages
+                .iter()
+                .map(|page| {
+                    page.items
+                        .iter()
+                        .filter_map(|item| position_of(item.source.data_path.as_deref()?))
+                        .max()
+                })
+                .collect();
+            for page in 0..document.pages.len() {
+                let mut expected = Vec::new();
+                let mut show = |label: Label, position: usize| {
+                    let path = format!("positions[{position}].running_total");
+                    expected.push((source.labels[&label].clone(), path.clone()));
+                    expected.push((source.positions[position].running_total.clone(), path));
+                };
+                if let (Some(before), Some(_)) =
+                    (page.checked_sub(1).and_then(|p| last[p]), last[page])
+                {
+                    show(Label::CarriedForward, before);
+                }
+                if let (Some(here), Some(Some(_))) = (last[page], last.get(page + 1)) {
+                    show(Label::Subtotal, here);
+                }
+                assert_eq!(page_totals(&document, page), expected, "{at} p{page}");
+            }
+        }
+    }
+}
+
+/// A theme prints either, both or none of the two lines.
+#[test]
+fn page_totals_are_the_theme_s_choice() {
+    let labels = |theme: &Theme| -> BTreeSet<String> {
+        let document = layout(&demo("sixty-positions"), theme).unwrap().document;
+        (0..document.pages.len())
+            .flat_map(|page| page_totals(&document, page))
+            .map(|(text, _)| text)
+            .filter(|text| !text.contains('€'))
+            .collect()
+    };
+    for theme_name in THEMES {
+        let remove = |label: &str, fields: &[&str]| {
+            theme_variant(theme_name, label, |table| {
+                for field in fields {
+                    table.as_object_mut().unwrap().remove(*field);
+                }
+            })
+        };
+        let only_foot = remove("only-subtotal", &["carried_forward"]);
+        assert_eq!(labels(&only_foot), ["Zwischensumme".to_owned()].into());
+        let only_top = remove("only-carried", &["subtotal"]);
+        assert_eq!(labels(&only_top), ["Übertrag".to_owned()].into());
+        let none = remove("no-totals", &["subtotal", "carried_forward"]);
+        assert!(labels(&none).is_empty());
     }
 }
 
@@ -263,7 +356,7 @@ fn long_text(paragraph: &str, times: usize) -> RichText {
 /// with the element and both sizes, as in M5.
 #[test]
 fn fixed_elements_still_overflow_with_their_name() {
-    let mut document: InvoiceDocument = demo("domestic");
+    let mut document: PrintDocument = demo("domestic");
     document.recipient.address.lines = (1..=12).map(|n| format!("Zeile {n}")).collect();
     for theme_name in THEMES {
         let (element, required, available) = overflow(layout(&document, &theme(theme_name)));
@@ -358,7 +451,7 @@ fn page_rules_are_checked_when_the_theme_is_loaded() {
     element(&mut json, "payment")["rows"][0]["value"] = "{page.number}".into();
     assert!(message(&json).contains("page number"), "{}", message(&json));
     let mut json = classic_json();
-    element(&mut json, "totals")["labels"]["net_total"] = "{label.page}".into();
+    element(&mut json, "payment")["rows"][0]["value"] = "{label.page}".into();
     assert!(message(&json).contains("page number"), "{}", message(&json));
 
     // Anchors stay inside or outside the flow.
@@ -434,7 +527,7 @@ fn copy_dir(from: &Path, to: &Path) {
 
 /// The first `count` positions of `sixty-positions` (the totals stay as
 /// they are: the layout never checks them).
-fn first_positions(count: usize) -> InvoiceDocument {
+fn first_positions(count: usize) -> PrintDocument {
     let mut document = demo("sixty-positions");
     document.positions.truncate(count);
     document

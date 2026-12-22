@@ -17,8 +17,9 @@
 //!
 //! Lengths are millimetres with at most three decimals (the display list's
 //! micrometre grid), font sizes points with at most three decimals, line
-//! widths points. A theme contains no business data and no business rules:
-//! labels per language, formats per language, and where things go.
+//! widths points. A theme contains no business data, no business
+//! rules and no words: it says where the values and labels of the print
+//! document go and what they look like, whatever language they are in.
 
 mod files;
 mod resolve;
@@ -26,17 +27,19 @@ pub mod spec;
 pub mod svg;
 pub(crate) mod template;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::geometry::Length;
-use crate::image::{ImageError, RasterImage};
+use crate::image::{ImageError, RasterImage, ignored_color_chunks};
 use crate::text::{FontError, FontFace, FontSize};
 pub use files::{MAX_FOLDER_BYTES, MAX_FOLDER_FILES, ThemeFiles};
 pub use spec::ThemeSpec;
 pub use svg::{SvgError, VectorGraphic, VectorImage, VectorPart, VectorPath, VectorSegment};
 use template::{PartyRole, Template};
+
+use crate::model::v1::{Label, PrintImage, TotalRole};
 
 /// Value of the `"format"` header field.
 pub const THEME_FORMAT: &str = "invoicecomposer-theme";
@@ -59,8 +62,9 @@ pub struct Theme {
     pub(crate) page: PageSize,
     pub(crate) fonts: Vec<FontRole>,
     pub(crate) styles: Vec<TextStyle>,
-    pub(crate) labels: BTreeMap<String, BTreeMap<String, Template>>,
-    pub(crate) formats: BTreeMap<String, Formats>,
+    pub(crate) labels: BTreeSet<Label>,
+    /// Leading group lengths and separator of the printed document number.
+    pub(crate) document_number: Option<DocumentNumberFormat>,
     pub(crate) assets: Vec<Asset>,
     pub(crate) elements: Vec<Element>,
     pub(crate) warnings: Vec<ThemeWarning>,
@@ -137,9 +141,9 @@ impl Theme {
         self.description.as_deref()
     }
 
-    /// The languages the theme has labels and formats for.
-    pub fn languages(&self) -> impl Iterator<Item = &str> {
-        self.labels.keys().map(String::as_str)
+    /// The labels the theme prints: a document must supply every one.
+    pub fn labels(&self) -> impl Iterator<Item = Label> {
+        self.labels.iter().copied()
     }
 
     /// Problems that do not stop the theme from being used, such as a PNG
@@ -202,23 +206,6 @@ pub(crate) struct TextStyle {
     pub(crate) baseline_milli_em: Option<u32>,
 }
 
-/// Date, number and amount formats of one language.
-#[derive(Debug, Clone)]
-pub(crate) struct Formats {
-    pub(crate) date: Vec<DatePiece>,
-    pub(crate) decimal_separator: String,
-    pub(crate) group_separator: String,
-    pub(crate) amount: AmountFormat,
-    pub(crate) quantity: NumberFormat,
-    pub(crate) rate: NumberFormat,
-    pub(crate) currencies: BTreeMap<String, String>,
-    /// Unit as written (lower case) → printed unit.
-    pub(crate) units: BTreeMap<String, String>,
-    pub(crate) period: Vec<PeriodPiece>,
-    /// Leading group lengths and separator of the printed document number.
-    pub(crate) document_number: Option<DocumentNumberFormat>,
-}
-
 /// How a document number of digits is grouped for print.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DocumentNumberFormat {
@@ -226,57 +213,55 @@ pub(crate) struct DocumentNumberFormat {
     pub(crate) separator: String,
 }
 
-/// One piece of a date pattern.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum DatePiece {
-    Day2,
-    Day,
-    Month2,
-    Month,
-    Year4,
-    Year2,
-    Text(String),
-}
-
-/// One piece of a period pattern.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum PeriodPiece {
-    Start,
-    End,
-    Text(String),
-}
-
-/// How amounts are printed.
-#[derive(Debug, Clone)]
-pub(crate) struct AmountFormat {
-    pub(crate) pattern: Vec<AmountPiece>,
-    pub(crate) number: NumberFormat,
-    /// More fraction digits than this is an error, never a rounding.
-    pub(crate) max_fraction_digits: Option<u8>,
-}
-
-/// One piece of an amount pattern.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum AmountPiece {
-    Number,
-    Symbol,
-    Code,
-    Text(String),
-}
-
-/// Grouping and zero padding of a number. Padding a fraction with zeros
-/// changes no value; nothing is ever rounded.
-#[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct NumberFormat {
-    pub(crate) group: bool,
-    pub(crate) min_fraction_digits: u8,
-}
-
-/// A decoded asset.
+/// A decoded image: an asset of the theme or an image of the document.
 #[derive(Debug, Clone)]
 pub(crate) enum Asset {
     Raster(RasterImage),
     Vector(VectorGraphic),
+}
+
+/// Why an image cannot be used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PictureError {
+    /// The PNG cannot be decoded.
+    Png(ImageError),
+    /// The SVG is unreadable or uses an unsupported feature, e.g. text that
+    /// is not converted to outlines.
+    Svg(SvgError),
+}
+
+impl fmt::Display for PictureError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Png(error) => write!(f, "{error}"),
+            Self::Svg(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for PictureError {}
+
+impl Asset {
+    /// Decodes an image of a document; also returns the names of the PNG
+    /// chunks with colour information that is ignored.
+    pub(crate) fn decode(image: &PrintImage) -> Result<(Self, Vec<&'static str>), PictureError> {
+        match image {
+            PrintImage::Svg(text) => Self::svg(text.as_bytes()),
+            PrintImage::Png(bytes) => Self::png(bytes),
+        }
+    }
+
+    pub(crate) fn svg(bytes: &[u8]) -> Result<(Self, Vec<&'static str>), PictureError> {
+        let graphic = VectorGraphic::from_svg(bytes).map_err(PictureError::Svg)?;
+        Ok((Self::Vector(graphic), Vec::new()))
+    }
+
+    pub(crate) fn png(bytes: &[u8]) -> Result<(Self, Vec<&'static str>), PictureError> {
+        let image = RasterImage::from_png(bytes).map_err(PictureError::Png)?;
+        let chunks = ignored_color_chunks(bytes).map_err(PictureError::Png)?;
+        Ok((Self::Raster(image), chunks))
+    }
 }
 
 /// A rectangle in page coordinates (top-left origin).
@@ -355,8 +340,10 @@ pub(crate) enum ElementKind {
         source: RichSource,
     },
     Image {
-        asset: usize,
+        picture: Picture,
         fit: Fit,
+        /// Where a picture narrower than the box goes.
+        align: Align,
     },
     Rect {
         fill: Option<Color>,
@@ -393,10 +380,21 @@ pub(crate) enum RichSource {
     Additional,
 }
 
+/// What an image element shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Picture {
+    /// Decoration of the theme: index in [`Theme::assets`].
+    Asset(usize),
+    /// The document's logo, if it has one.
+    Logo,
+    /// The document's side image, if it has one.
+    SideImage,
+}
+
 /// How an image fills its box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Fit {
-    /// Scaled to fit, aspect ratio kept, centred.
+    /// Scaled to fit, aspect ratio kept, centred vertically.
     Contain,
     /// Stretched to the box.
     Fill,
@@ -456,6 +454,34 @@ pub(crate) struct Table {
     /// `y` and `h` of the table on following pages (same `x` and `w`).
     pub(crate) following: (Length, Length),
     pub(crate) columns: Vec<TableColumn>,
+    /// The running net total under the last row of a page the table
+    /// continues from.
+    pub(crate) subtotal: Option<PageTotal>,
+    /// The same amount above the first row of the next page.
+    pub(crate) carried_forward: Option<PageTotal>,
+}
+
+/// The line with the running net total at the foot or top of a page.
+#[derive(Debug, Clone)]
+pub(crate) struct PageTotal {
+    pub(crate) style: usize,
+    /// Height of the line.
+    pub(crate) height: Length,
+    /// Space between the line and the rows.
+    pub(crate) gap: Length,
+    /// Left edge of the label and right edge of the amount, from the
+    /// table's left edge.
+    pub(crate) left: Length,
+    pub(crate) right: Length,
+    /// A rule on the side of the rows.
+    pub(crate) rule: Option<(Color, Length)>,
+}
+
+impl PageTotal {
+    /// The room the line takes, with its gap.
+    pub(crate) fn room(&self) -> i32 {
+        self.height.um().saturating_add(self.gap.um())
+    }
 }
 
 /// The header row of the positions table.
@@ -503,47 +529,39 @@ pub(crate) struct Totals {
     pub(crate) row_height: Length,
     pub(crate) separator: Option<Separator>,
     pub(crate) rows: Vec<TotalsRow>,
-    pub(crate) labels: BTreeMap<TotalsRow, Template>,
-    pub(crate) vat_note: Option<VatNote>,
+    pub(crate) note: Option<Note>,
 }
 
-/// A note under VAT rows (e.g. the exemption reason), across the inner
-/// width, shown when its fields are not all empty.
+/// How the note under a totals row is set, across the inner width.
 #[derive(Debug, Clone)]
-pub(crate) struct VatNote {
-    pub(crate) text: Template,
+pub(crate) struct Note {
     pub(crate) style: usize,
     pub(crate) gap_before: Length,
 }
 
-/// A row kind of the totals block.
+/// A row of the totals block: every line of a role, or the separator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum TotalsRow {
-    NetTotal,
-    Adjustments,
-    Vat,
+    Lines(TotalRole),
     Separator,
-    GrossTotal,
-    PaidAmount,
-    AmountDue,
 }
 
 impl TotalsRow {
-    pub(crate) const ALL: [(&'static str, Self); 7] = [
-        ("net_total", Self::NetTotal),
-        ("adjustments", Self::Adjustments),
-        ("vat", Self::Vat),
-        ("separator", Self::Separator),
-        ("gross_total", Self::GrossTotal),
-        ("paid_amount", Self::PaidAmount),
-        ("amount_due", Self::AmountDue),
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Lines(TotalRole::Net),
+        Self::Lines(TotalRole::Adjustment),
+        Self::Lines(TotalRole::Vat),
+        Self::Separator,
+        Self::Lines(TotalRole::Gross),
+        Self::Lines(TotalRole::Paid),
+        Self::Lines(TotalRole::Due),
     ];
 
     pub(crate) fn name(self) -> &'static str {
-        Self::ALL
-            .iter()
-            .find(|(_, row)| *row == self)
-            .map_or("?", |(name, _)| name)
+        match self {
+            Self::Lines(role) => role.name(),
+            Self::Separator => "separator",
+        }
     }
 }
 

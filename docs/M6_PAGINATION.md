@@ -4,6 +4,10 @@ Date: 2026-12-18 · Status: **proposed**, for Jonny's review
 (`IMPLEMENTATION_ROADMAP.md` M6; `ARCHITECTURE.md` §6.4; guidance in
 `M5_LAYOUT_ENGINE.md` §8)
 
+> **Changed on 2026-12-22** (`M0_REVIEW_DECISIONS.md` §5): page subtotals were
+> added (§3), and themes no longer hold labels, formats or a logo. The contract is
+> `INTEGRATION.md`. This document otherwise records the milestone as it was.
+
 ## 1. What M6 delivers
 
 Invoices of any length, from the same engine and the same display list:
@@ -28,8 +32,8 @@ InvoiceDocument + theme
   and follow the last row, closing text and payment information follow the
   totals, page templates come from the theme, every page is part of one
   `LaidOutDocument`. "Seite x von n" from the theme.
-- **No carried-forward subtotals** ("Übertrag"): nothing is summed, as
-  decided in M0 (Q4). Totals are printed as supplied, once, at the end.
+- **No carried-forward subtotals** ("Übertrag") in M6: nothing is summed, as
+  decided in M0 (Q4); see §3 for what was added later. Totals are printed as supplied, once, at the end.
 - **LayArt** gets following pages; page 1 is unchanged (its golden dumps and
   PDFs are byte-identical to M5).
 - **Classic** (bundled generic theme, Source Sans 3) and **Modern**
@@ -57,8 +61,9 @@ them all.
 | `header.repeat` | `positions_table` | repeat the header on every page with rows (default `true`) |
 | `header.background`, `header.gap_after` | `positions_table` | fill behind the header row; space before the first row |
 | `row_gap_min`, `row_gap_max` | `positions_table` | the range the space between rows may shrink or grow to (default `row_gap`, i.e. fixed); see §3 |
+| `subtotal`, `carried_forward` | `positions_table` | the running total at the foot of a page the table continues from, and above the first row of the next (2026-12-22); see §3 |
 | `page.flow_bottom` | `page` | lowest edge of the end of the document (default the page height) |
-| `{page.number}`, `{page.count}` | templates, labels | page numbers; outside the flow only |
+| `{page.number}`, `{page.count}` | templates | page numbers, also as `{label.page}`; outside the flow only |
 
 **The flow** is the positions table (on every page it has rows on; it takes
 no `pages`) and the **end of the document**: every element with
@@ -119,6 +124,16 @@ a row or touching its content:
 The last page keeps `row_gap` (or the squeezed gap). LayArt uses 1.75 /
 3.5 / 5.25 mm (0.5×/1×/1.5×), Classic and Modern 1.1 / 2.2 / 3.3 mm.
 
+**Page subtotals** (2026-12-22). If the theme sets `subtotal`, a page the
+table continues from ends with the running total of its last position, and
+keeps room for it (`gap` + `height`) when rows are placed and spread. If it sets
+`carried_forward`, the first row of a following page has the same amount
+above it. The amounts are the `running_total` the document supplies with each
+position; nothing is summed. A page without a following page with rows has no
+subtotal: the totals block follows. When the last position moves to a new
+page with the end group and the subtotal does not fit under the rows that
+stay, more rows move along.
+
 **A single position** (or a first position) that fits page 1 but leaves no
 room for the end of the document stays on page 1; the end group continues
 on page 2 (following-page elements, no table header since no rows follow).
@@ -175,7 +190,7 @@ along to page 2); `many-positions` four pages, `sixty-positions` six.
 |---|---|---|---|---|---|---|---|---|
 | LayArt | 1 | 1 | 1 | 4 | 2 | 1 | 2 | 6 |
 | Classic | 1 | 1 | 2 | 3 | 1 | 1 | 2 | 4 |
-| Modern | 1 | 1 | 2 | 3 | 2 | 1 | 2 | 4 |
+| Modern | 1 | 1 | 2 | 3 | 2 | 1 | 2 | 4 (5 with page subtotals) |
 
 ### 4.2 Classic (bundled, generic)
 
@@ -191,7 +206,7 @@ its taxable amount and exemption reason, gross, paid, due); closing text,
 additional text and payment information (terms, instructions, account
 holder, IBAN, BIC) below; a four-column footer and "Seite x von n" on every
 page of multi-page invoices. Source Sans 3 (SIL OFL 1.1, files and licence
-in `fonts/`). Replace `assets/logo-placeholder.svg` with a logo.
+in `fonts/`).
 
 ### 4.3 Modern (bundled alternative)
 
@@ -199,8 +214,7 @@ in `fonts/`). Replace `assets/logo-placeholder.svg` with a logo.
 with the sender's name, a large title, the details in two columns, a
 tinted header row and totals panel. Lato (SIL OFL 1.1, in `fonts/`).
 
-Both bundled themes: `de` and `en` labels and formats, no warnings when
-loaded, every demo lays out.
+Both bundled themes: no warnings when loaded, every demo lays out.
 
 ## 5. Acceptance (roadmap M6)
 
@@ -250,7 +264,8 @@ seeds now include every bundled theme and SVG.
    overflow error (§3). Tests: `pagination.rs`
    `a_single_position_keeps_page_one_and_the_totals_continue`,
    `page_one_never_has_an_empty_table`.
-6. **Carried-forward subtotal ("Übertrag")**: not in M6. Possible later
+6. **Carried-forward subtotal ("Übertrag")**: not in M6 (built this way on
+   2026-12-22, §3). Possible later
    model: InvoiceTool supplies a pre-calculated carry-forward amount per
    position (a display string), and the composer only shows the one of the
    last position before each page break; the composer still never sums.

@@ -5,7 +5,7 @@ to PDF/A-3b (with the Factur-X XML attached) and to a pixel preview of the same
 layout. Its first client is InvoiceTool.
 
 **Status: milestone M7** — workspace, crate boundaries, public facade
-skeleton, the versioned integration model (`InvoiceDocument` v1) with JSON and
+skeleton, the versioned integration model with JSON and
 validation, display-list data types, demo fixtures, CI and dependency checks
 (M1); fonts and text: font loading with the embedding-rights check, shaping,
 line breaking and glyph runs in the display list (M2); the PDF/A-3b writer
@@ -35,12 +35,12 @@ out unless their distribution is confirmed (M7, see
 | Path | Contents |
 |---|---|
 | `crates/invoicecomposer` | Public facade, the only stable API |
-| `crates/composer-core` | Integration model, fonts and text, PNG decoding, themes (incl. SVG import), layout, display list |
+| `crates/composer-core` | Print document, fonts and text, PNG decoding, themes (incl. SVG import), layout, display list |
 | `crates/composer-pdf` | Display list → PDF/A-3b with the Factur-X attachment (pdf-writer) |
 | `crates/composer-raster` | Display list → RGBA pixels, overlays, hit testing (tiny-skia) |
 | `testdata/` | Display lists, the bundled themes' set-up and display-list dumps shared by the tests |
-| `themes/classic` | The bundled generic theme (Source Sans 3, OFL, included; placeholder logo) |
-| `themes/modern` | The bundled alternative theme (Lato, OFL, included; placeholder logo) |
+| `themes/classic` | The bundled generic theme (Source Sans 3, OFL, included) |
+| `themes/modern` | The bundled alternative theme (Lato, OFL, included) |
 | `apps/composer-studio` | The theme designer (egui/eframe): the only crate with GUI dependencies |
 | `fuzz/` | Fuzz targets for the theme parser and SVG import (cargo-fuzz, nightly) |
 | `tools/layer-check` | Asserts the allowed crate edges and module directions |
@@ -50,14 +50,14 @@ out unless their distribution is confirmed (M7, see
 `composer-pdf` and `composer-raster` never depend on each other, and no library
 crate depends on a GUI crate. `tools/layer-check` and `deny.toml` enforce this.
 
-## Calculation contract
+## Data here, design there
 
-InvoiceTool supplies final, already calculated and rounded display amounts.
-InvoiceComposer never performs monetary arithmetic and never rounds:
-`invoicecomposer::Decimal` is a validated decimal string with no arithmetic
-operations, which compile-fail tests guard. VAT rows are rendered exactly as
-supplied, one per (tax category, rate). See
-[`docs/INTEGRATION.md`](docs/INTEGRATION.md) §4.3.
+InvoiceTool supplies everything that can be read on an invoice as finished
+text: values already calculated, rounded and formatted, and every label in the
+invoice's language, together with the seller's logo and side image. A theme
+holds the design only and is free of language. InvoiceComposer places the text,
+breaks pages and numbers them; it never calculates, formats or translates. See
+[`docs/INTEGRATION.md`](docs/INTEGRATION.md).
 
 ## Development
 
@@ -67,7 +67,7 @@ Rust 1.95 or newer (edition 2024).
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --all-targets --locked
-cargo test --workspace --doc --locked     # includes the Decimal compile-fail tests
+cargo test --workspace --doc --locked
 cargo run -p layer-check --locked
 cargo deny --locked check                 # needs cargo-deny 0.22
 ```

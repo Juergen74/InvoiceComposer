@@ -9,15 +9,20 @@
 //! 1. Every row of the table is set once and measured ([`PreparedRow`]).
 //! 2. Rows go onto pages in order: a row that does not fit the rest of a
 //!    page starts the next one. A row is never split; a row taller than a
-//!    whole following page is an overflow error.
+//!    whole following page is an overflow error. If the theme prints page
+//!    subtotals, a page the table continues from keeps room for the subtotal
+//!    under its last row, and the next page for the amount carried forward
+//!    above its first. Both are the running total the document supplies with
+//!    the last position of the page.
 //! 3. The end of the document is laid out as one group under the last row.
 //!    It keeps its theme positions, moved down when the last row reaches
 //!    into it, or up (never above the last row) when it grows past
 //!    `page.flow_bottom`. If it does not fit, the rows of the last page move
 //!    closer together (down to `row_gap_min`); if that is not enough, the
 //!    last row moves with it to a new page (when its page keeps at least
-//!    one row), else it goes to a page of its own; if even that is too
-//!    small, it is an overflow error. Pages the table continues from then
+//!    one row; more rows move if the subtotal needs their room), else it
+//!    goes to a page of its own; if even that is too small, it is an
+//!    overflow error. Pages the table continues from then
 //!    spread their rows (up to `row_gap_max`).
 //! 4. Now that the page count is known, every page is painted in the
 //!    theme's element order: elements of that page (with page numbers),
@@ -29,9 +34,10 @@ use super::{
     Engine, LayoutError, LayoutWarning, SetText, TextPlacement, baseline_offset, line_count, rgb,
     text_items, um,
 };
-use crate::display::{FontSet, ImageSet, Item, Page, PathSegment, Point, Primitive, Size};
+use crate::display::{FontSet, ImageSet, Item, Page, PathSegment, Point, Primitive, Size, Stroke};
 use crate::geometry::Length;
-use crate::theme::{Element, ElementKind, Frame, Pages, Table};
+use crate::model::v1::Label;
+use crate::theme::{Align, Element, ElementKind, Frame, PageTotal, Pages, Table};
 
 use super::values::Row;
 
@@ -112,9 +118,13 @@ impl<'a> Engine<'a> {
                 }
                 _ => 0,
             };
+            let carried = match &table.carried_forward {
+                Some(line) if page > 0 => line.room(),
+                _ => 0,
+            };
             (
                 frame,
-                frame.y.um() + header,
+                frame.y.um() + header + carried,
                 frame.y.um().saturating_add(frame.h.um()),
             )
         };
@@ -123,13 +133,30 @@ impl<'a> Engine<'a> {
             content_bottom: region(page).0.y.um(),
         };
 
+        // The room for the subtotal on a page the table continues from.
+        let subtotal_room = table.subtotal.as_ref().map_or(0, |line| line.room());
+
         // 2. Rows onto pages.
+        // Per row: the height of it and every later row, gaps included.
+        let mut remaining = vec![0; rows.len()];
+        let mut below: Option<i32> = None;
+        for (height, row) in remaining.iter_mut().zip(&rows).rev() {
+            let rest = below.map_or(0, |rest: i32| rest.saturating_add(table.row_gap.um()));
+            *height = row.height.saturating_add(rest);
+            below = Some(*height);
+        }
         let mut plans = vec![empty_page(0)];
         let mut cursor = region(0).1;
         for (index, row) in rows.iter().enumerate() {
             loop {
                 let page = plans.len() - 1;
-                let (_, start, bottom) = region(page);
+                let (_, start, frame_bottom) = region(page);
+                // Without the subtotal's room if the table ends on this page.
+                let bottom = if cursor.saturating_add(remaining[index]) <= frame_bottom {
+                    frame_bottom
+                } else {
+                    frame_bottom - subtotal_room
+                };
                 if cursor.saturating_add(row.height) <= bottom {
                     let plan = &mut plans[page];
                     plan.rows.push((index, cursor));
@@ -208,22 +235,23 @@ impl<'a> Engine<'a> {
                 placed = Some((tail, delta));
             }
         }
-        // The last row goes along to a new page, if its page keeps a row.
+        // The last row goes along to a new page, if its page keeps a row;
+        // more rows if the page's subtotal needs their room.
         if placed.is_none() && plans[last].rows.len() >= 2 {
-            let mut moved = plans.clone();
-            if let Some((index, _)) = moved[last].rows.pop() {
-                let (previous, top) = moved[last].rows[moved[last].rows.len() - 1];
-                moved[last].content_bottom = top + rows[previous].height;
+            let (_, start, bottom) = region(last);
+            let indices: Vec<usize> = plans[last].rows.iter().map(|r| r.0).collect();
+            let stay = (1..indices.len())
+                .rev()
+                .map(|count| (count, stack(&indices[..count], start, gap)))
+                .find(|(_, plan)| plan.content_bottom + subtotal_room <= bottom);
+            if let Some((count, plan)) = stay {
                 let (_, start, bottom) = region(last + 1);
-                if start + rows[index].height <= bottom {
-                    moved.push(PagePlan {
-                        rows: vec![(index, start)],
-                        content_bottom: start + rows[index].height,
-                    });
-                    let table_bottom = start + rows[index].height;
-                    let tail = self.tail(table_index, table_bottom)?;
-                    if let Some(delta) = fits(&tail, table_bottom) {
-                        plans = moved;
+                let moved = stack(&indices[count..], start, gap);
+                if moved.content_bottom <= bottom {
+                    let tail = self.tail(table_index, moved.content_bottom)?;
+                    if let Some(delta) = fits(&tail, moved.content_bottom) {
+                        plans[last] = plan;
+                        plans.push(moved);
                         placed = Some((tail, delta));
                     }
                 }
@@ -257,12 +285,16 @@ impl<'a> Engine<'a> {
         let max_gap = table.row_gap_max.um();
         let count = plans.len();
         if max_gap > gap {
+            let with_rows = plans.iter().filter(|plan| !plan.rows.is_empty()).count();
             for (page, plan) in plans.iter_mut().enumerate().take(count - 1) {
                 let gaps = i32::try_from(plan.rows.len()).unwrap_or(1) - 1;
                 if gaps < 1 {
                     continue;
                 }
-                let (_, start, bottom) = region(page);
+                let (_, start, mut bottom) = region(page);
+                if page + 1 < with_rows {
+                    bottom -= subtotal_room;
+                }
                 let extra = ((bottom - plan.content_bottom) / gaps).clamp(0, max_gap - gap);
                 if extra > 0 {
                     let indices: Vec<usize> = plan.rows.iter().map(|r| r.0).collect();
@@ -296,8 +328,28 @@ impl<'a> Engine<'a> {
                         if show_header {
                             self.emit_header(element, frame, table, &header);
                         }
+                        // The last position of the page before, if the table
+                        // continues from it.
+                        let before = page_index
+                            .checked_sub(1)
+                            .and_then(|page| plans[page].rows.last());
+                        if let (Some(line), Some(&(position, _)), Some(&(_, top))) =
+                            (&table.carried_forward, before, plan.rows.first())
+                        {
+                            let top = top - line.room();
+                            self.page_total(element, frame, line, position, top, false)?;
+                        }
                         for &(row, top) in &plan.rows {
                             self.emit_row(element, frame, &rows[row], top);
+                        }
+                        let continues = plans
+                            .get(page_index + 1)
+                            .is_some_and(|next| !next.rows.is_empty());
+                        if let (Some(line), Some(&(position, _)), true) =
+                            (&table.subtotal, plan.rows.last(), continues)
+                        {
+                            let top = plan.content_bottom + line.gap.um();
+                            self.page_total(element, frame, line, position, top, true)?;
                         }
                     }
                     Pages::Last => {
@@ -504,8 +556,9 @@ impl<'a> Engine<'a> {
                 let x = column.x.um() + column.padding_left.um();
                 let mut previous_bottom: Option<i32> = None;
                 for block in &column.blocks {
-                    let expanded =
-                        self.expand(&block.text, Row::Position(index, position), &element.id)?;
+                    let expanded = self
+                        .values
+                        .expand(&block.text, Row::Position(index, position));
                     if expanded.is_hidden() {
                         continue;
                     }
@@ -555,7 +608,7 @@ impl<'a> Engine<'a> {
         let style = self.style(header.style);
         for (column, cell) in table.columns.iter().zip(&header.cells) {
             let Some(cell) = cell else { continue };
-            let expanded = self.expand(cell, Row::None, &element.id)?;
+            let expanded = self.values.expand(cell, Row::None);
             let inner = column.w.um() - column.padding_left.um() - column.padding_right.um();
             let set = self.set(&expanded.runs, style, inner, column.align, &element.id)?;
             cells.push((column.x.um() + column.padding_left.um(), set));
@@ -589,6 +642,66 @@ impl<'a> Engine<'a> {
         for (x, set) in cells {
             self.place(set, frame.x.um() + x, frame.y.um(), &source);
         }
+    }
+
+    /// Prints the running total of `position` with its label in a line whose
+    /// top is at `top`: the subtotal under the rows (`is_subtotal`), or the
+    /// amount carried forward above them.
+    fn page_total(
+        &mut self,
+        element: &Element,
+        frame: Frame,
+        line: &PageTotal,
+        position: usize,
+        top: i32,
+        is_subtotal: bool,
+    ) -> Result<(), LayoutError> {
+        let Some(running_total) = self
+            .values
+            .document
+            .positions
+            .get(position)
+            .map(|position| position.running_total.clone())
+        else {
+            return Ok(());
+        };
+        let label = self.values.label(if is_subtotal {
+            Label::Subtotal
+        } else {
+            Label::CarriedForward
+        });
+        let path = format!("positions[{position}].running_total");
+        let source = self.tag(element, frame, Some(path));
+        if let Some((color, width)) = line.rule {
+            let y = um(if is_subtotal {
+                top
+            } else {
+                top + line.height.um()
+            });
+            self.items.push(Item::new(
+                source.clone(),
+                Primitive::Line {
+                    from: Point::new(frame.x, y),
+                    to: Point::new(um(frame.x.um() + frame.w.um()), y),
+                    stroke: Stroke::new(rgb(color), width),
+                },
+            ));
+        }
+        let style = self.style(line.style);
+        let width = line.right.um() - line.left.um();
+        let label = vec![(label, false)];
+        let amount = vec![(running_total, false)];
+        let needed = self.natural_width(&label, style, &element.id)?
+            + self.natural_width(&amount, style, &element.id)?;
+        if needed > width {
+            return Err(Self::overflow(element, needed, width));
+        }
+        let x = frame.x.um() + line.left.um();
+        for (runs, align) in [(label, Align::Left), (amount, Align::Right)] {
+            let set = self.set(&runs, style, width, align, &element.id)?;
+            self.place(&set, x, top, &source);
+        }
+        Ok(())
     }
 
     fn emit_row(&mut self, element: &Element, frame: Frame, row: &PreparedRow<'a>, top: i32) {

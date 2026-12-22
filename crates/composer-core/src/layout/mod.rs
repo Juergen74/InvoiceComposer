@@ -2,7 +2,7 @@
 //! display list.
 //!
 //! [`layout`] is a pure function. It resolves every theme element against
-//! the document, formats values ([`format`]), shapes and wraps text exactly
+//! the print document, shapes and wraps text exactly
 //! once through [`crate::text`], places everything on the micrometre grid
 //! and emits one [`LaidOutDocument`] that the PDF writer and the preview
 //! both draw. Each item carries a [`SourceTag`]: the element id, the data
@@ -10,7 +10,7 @@
 //!
 //! What the layout never does: calculate, round, combine, split, omit or
 //! reorder anything in the data (amounts and VAT rows are printed exactly as
-//! supplied); fall back to another font; draw outside the page. Overflow is
+//! supplied); choose or format words; fall back to another font; draw outside the page. Overflow is
 //! an error that names the element and both heights.
 //!
 //! M6 paginates (module `pages`): the positions table continues over following
@@ -18,7 +18,6 @@
 //! information) follows its last row. Elements outside that flow are fixed
 //! and still overflow with an error.
 
-mod format;
 mod pages;
 pub mod text;
 mod values;
@@ -29,14 +28,13 @@ use crate::display::{
     DocumentMetadata, Fill, FillRule, FontSet, Item, LaidOutDocument, Length, PathSegment, Point,
     Primitive, Rect, Rgb, Size, SourceTag, Stroke,
 };
-use crate::model::v1::InvoiceDocument;
+use crate::model::v1::{Images, Label, PrintDocument, PrintImage};
 use crate::text::{Alignment, FontPair, FontSize, Span, TextBlock, TextError, TextWarning, wrap};
 use crate::theme::template::Template;
 use crate::theme::{
-    Align, Asset, Color, Columns, Element, ElementKind, Entry, Fit, Formats, Frame, RichSource,
-    TextContent, TextStyle, Theme, Totals, TotalsRow,
+    Align, Asset, Color, Columns, Element, ElementKind, Entry, Fit, Frame, Picture, PictureError,
+    RichSource, TextContent, TextStyle, Theme, Totals, TotalsRow,
 };
-use format::FormatError;
 use text::{TextPlacement, text_items};
 use values::{Expanded, Row, Runs, Values};
 
@@ -76,6 +74,14 @@ pub enum LayoutWarning {
         /// The element.
         element: String,
     },
+    /// A PNG image of the document carries colour information that is
+    /// ignored: it is printed as sRGB (tracked limitation L2).
+    ColorProfileIgnored {
+        /// The image, e.g. `images.logo`.
+        image: &'static str,
+        /// The chunks that are ignored: `iCCP`, `gAMA`, `cHRM`.
+        chunks: Vec<&'static str>,
+    },
 }
 
 impl fmt::Display for LayoutWarning {
@@ -95,6 +101,11 @@ impl fmt::Display for LayoutWarning {
             Self::Fallback { element } => write!(
                 f,
                 "element `{element}`: too long, its shorter fallback text is shown"
+            ),
+            Self::ColorProfileIgnored { image, chunks } => write!(
+                f,
+                "{image}: colour information ({}) is ignored, the image is printed as sRGB",
+                chunks.join(", ")
             ),
         }
     }
@@ -120,24 +131,20 @@ pub enum LayoutError {
         /// Why.
         error: TextError,
     },
-    /// The theme has no labels and formats for the document's language.
-    Language {
-        /// The document's language.
-        language: String,
-        /// The languages the theme has.
-        available: Vec<String>,
+    /// The theme prints labels the document does not supply.
+    MissingLabels {
+        /// The labels.
+        labels: Vec<Label>,
     },
-    /// A value cannot be printed with the theme's format (never rounded).
-    Format {
-        /// The element.
-        element: String,
-        /// The value as supplied.
-        value: String,
+    /// An image of the document cannot be used.
+    Image {
+        /// The image, e.g. `images.logo`.
+        image: &'static str,
         /// Why.
-        reason: String,
+        error: PictureError,
     },
     /// The document has data the theme has no place for, which must not be
-    /// left out silently (e.g. adjustments without an `adjustments` row).
+    /// left out silently (e.g. an adjustment without an `adjustment` row).
     NotShown {
         /// The element.
         element: String,
@@ -161,19 +168,16 @@ impl fmt::Display for LayoutError {
                 mm(available)
             ),
             Self::Text { element, error } => write!(f, "element `{element}`: {error}"),
-            Self::Language {
-                language,
-                available,
-            } => write!(
+            Self::MissingLabels { labels } => write!(
                 f,
-                "the theme has no labels for language `{language}` (it has: {})",
-                available.join(", ")
+                "the theme prints labels the document does not supply: {}",
+                labels
+                    .iter()
+                    .map(|label| label.name())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
-            Self::Format {
-                element,
-                value,
-                reason,
-            } => write!(f, "element `{element}`: value {value} {reason}"),
+            Self::Image { image, error } => write!(f, "{image}: {error}"),
             Self::NotShown { element, what } => write!(
                 f,
                 "element `{element}`: the document has {what}, which the theme does not show"
@@ -186,31 +190,28 @@ impl std::error::Error for LayoutError {}
 
 /// Lays out a document with a theme, on as many pages as it needs
 /// (`docs/M6_PAGINATION.md`).
-pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<Layout, LayoutError> {
-    let language = document.language.as_str();
-    let key = pick_language(theme, language).ok_or_else(|| LayoutError::Language {
-        language: language.to_owned(),
-        available: theme.labels.keys().cloned().collect(),
-    })?;
-    let (Some(labels), Some(formats)) = (theme.labels.get(key), theme.formats.get(key)) else {
-        return Err(LayoutError::Language {
-            language: language.to_owned(),
-            available: theme.labels.keys().cloned().collect(),
-        });
-    };
+pub fn layout(document: &PrintDocument, theme: &Theme) -> Result<Layout, LayoutError> {
+    let missing: Vec<Label> = theme
+        .labels()
+        .filter(|label| !document.labels.contains_key(label))
+        .collect();
+    if !missing.is_empty() {
+        return Err(LayoutError::MissingLabels { labels: missing });
+    }
+    let mut warnings = Vec::new();
+    let pictures = Pictures::decode(&document.images, &mut warnings)?;
     let mut engine = Engine {
         theme,
         values: Values {
             document,
-            formats,
-            labels,
+            document_number: theme.document_number.as_ref(),
             page: None,
         },
-        formats,
+        pictures: &pictures,
         fonts: FontSet::default(),
         images: crate::display::ImageSet::default(),
         items: Vec::new(),
-        warnings: Vec::new(),
+        warnings,
         grow: false,
     };
     let pages = engine.paginate()?;
@@ -220,7 +221,11 @@ pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<Layout, Layou
     laid_out.fonts = fonts;
     laid_out.images = images;
     laid_out.metadata = DocumentMetadata {
-        title: Some(format!("{} {}", document.title, document.info.number)),
+        title: Some(
+            format!("{} {}", document.title, document.info.number)
+                .trim()
+                .to_owned(),
+        ),
         author: Some(document.issuer.name.clone()).filter(|name| !name.trim().is_empty()),
         language: Some(document.language.clone()),
         ..DocumentMetadata::default()
@@ -231,28 +236,45 @@ pub fn layout(document: &InvoiceDocument, theme: &Theme) -> Result<Layout, Layou
     })
 }
 
-/// The theme language for a document language: exact, else the primary
-/// subtag (`de-AT` → `de`).
-fn pick_language<'t>(theme: &'t Theme, language: &str) -> Option<&'t str> {
-    let lower = language.to_ascii_lowercase();
-    let primary = lower.split('-').next().unwrap_or(&lower).to_owned();
-    theme
-        .labels
-        .keys()
-        .find(|key| key.to_ascii_lowercase() == lower)
-        .or_else(|| {
-            theme
-                .labels
-                .keys()
-                .find(|key| key.to_ascii_lowercase() == primary)
+/// Checks that an image can be printed, without laying anything out: for the
+/// moment the user picks the file. Returns the names of the PNG chunks with
+/// colour information that will be ignored (the image is printed as sRGB).
+pub fn check_image(image: &PrintImage) -> Result<Vec<&'static str>, PictureError> {
+    Asset::decode(image).map(|(_, chunks)| chunks)
+}
+
+/// The document's images, decoded.
+#[derive(Debug, Default)]
+struct Pictures {
+    logo: Option<Asset>,
+    side_image: Option<Asset>,
+}
+
+impl Pictures {
+    fn decode(images: &Images, warnings: &mut Vec<LayoutWarning>) -> Result<Self, LayoutError> {
+        let mut decode = |image: &Option<PrintImage>, name: &'static str| {
+            let Some(image) = image else { return Ok(None) };
+            let (asset, chunks) =
+                Asset::decode(image).map_err(|error| LayoutError::Image { image: name, error })?;
+            if !chunks.is_empty() {
+                warnings.push(LayoutWarning::ColorProfileIgnored {
+                    image: name,
+                    chunks,
+                });
+            }
+            Ok(Some(asset))
+        };
+        Ok(Self {
+            logo: decode(&images.logo, "images.logo")?,
+            side_image: decode(&images.side_image, "images.side_image")?,
         })
-        .map(String::as_str)
+    }
 }
 
 struct Engine<'a> {
     theme: &'a Theme,
     values: Values<'a>,
-    formats: &'a Formats,
+    pictures: &'a Pictures,
     fonts: FontSet,
     images: crate::display::ImageSet,
     items: Vec<Item>,
@@ -346,21 +368,6 @@ impl<'a> Engine<'a> {
     fn pair(&self, style: &TextStyle) -> FontPair<'a> {
         let role = &self.theme.fonts[style.font.min(self.theme.fonts.len().saturating_sub(1))];
         FontPair::new(&role.regular, &role.bold)
-    }
-
-    fn expand(
-        &self,
-        template: &Template,
-        row: Row<'_>,
-        element: &str,
-    ) -> Result<Expanded, LayoutError> {
-        self.values
-            .expand(template, row)
-            .map_err(|FormatError { value, reason }| LayoutError::Format {
-                element: element.to_owned(),
-                value,
-                reason,
-            })
     }
 
     /// Shapes and wraps runs in a style.
@@ -469,7 +476,7 @@ impl<'a> Engine<'a> {
                 content,
                 min_size,
             } => {
-                let (runs, path) = self.text_content(content, &element.id)?;
+                let (runs, path) = self.text_content(content);
                 let warnings = self.warnings.len();
                 let fitted =
                     self.fitting_text_box(element, frame, &runs, *style, *align, *min_size, path);
@@ -487,7 +494,7 @@ impl<'a> Engine<'a> {
                         self.warnings.push(LayoutWarning::Fallback {
                             element: element.id.clone(),
                         });
-                        let (runs, path) = self.part_runs(fallback, separator, &element.id)?;
+                        let (runs, path) = self.part_runs(fallback, separator);
                         self.fitting_text_box(
                             element, frame, &runs, *style, *align, *min_size, path,
                         )?
@@ -502,35 +509,11 @@ impl<'a> Engine<'a> {
                 role,
                 blank_line_before_locality,
             } => {
-                let document = self.values.document;
-                let party = match role {
-                    crate::theme::template::PartyRole::Issuer => &document.issuer,
-                    crate::theme::template::PartyRole::Recipient => &document.recipient,
+                let Some(party) = self.values.party(*role) else {
+                    return Ok(grown(0));
                 };
-                let mut lines: Vec<String> = Vec::new();
-                let push = |line: &str, lines: &mut Vec<String>| {
-                    if !line.trim().is_empty() {
-                        lines.push(line.trim().to_owned());
-                    }
-                };
-                push(&party.name, &mut lines);
-                push(party.contact_person.as_deref().unwrap_or(""), &mut lines);
-                for line in &party.extra_lines {
-                    push(line, &mut lines);
-                }
-                for line in &party.address.lines {
-                    push(line, &mut lines);
-                }
-                let locality = values::locality(party);
-                if *blank_line_before_locality && !lines.is_empty() && !locality.is_empty() {
-                    lines.push(String::new());
-                }
-                push(&locality, &mut lines);
-                push(
-                    party.address.country_name.as_deref().unwrap_or(""),
-                    &mut lines,
-                );
-                let runs = vec![(lines.join("\n"), false)];
+                let block = values::address_block(party, *blank_line_before_locality);
+                let runs = vec![(block, false)];
                 let path = Some(format!("{}.address", role.name()));
                 let used = self.text_box(element, frame, &runs, *style, *align, path)?;
                 Ok(grown(used))
@@ -557,11 +540,7 @@ impl<'a> Engine<'a> {
                 };
                 let mut used = 0;
                 if let Some(text) = text {
-                    let runs: Runs = text
-                        .runs
-                        .iter()
-                        .map(|run| (run.text.clone(), run.bold))
-                        .collect();
+                    let runs = values::runs(&text.runs);
                     used = self.text_box(
                         element,
                         frame,
@@ -573,8 +552,22 @@ impl<'a> Engine<'a> {
                 }
                 Ok(grown(used))
             }
-            ElementKind::Image { asset, fit } => {
-                self.image(element, frame, *asset, *fit);
+            ElementKind::Image {
+                picture,
+                fit,
+                align,
+            } => {
+                let (asset, path) = match picture {
+                    Picture::Asset(index) => (self.theme.assets.get(*index), None),
+                    Picture::Logo => (self.pictures.logo.as_ref(), Some("images.logo")),
+                    Picture::SideImage => {
+                        (self.pictures.side_image.as_ref(), Some("images.side_image"))
+                    }
+                };
+                if let Some(asset) = asset {
+                    let source = self.tag(element, frame, path.map(str::to_owned));
+                    self.image(asset, frame, *fit, *align, &source);
+                }
                 Ok(bottom)
             }
             ElementKind::Rect { fill, stroke } => {
@@ -616,15 +609,14 @@ impl<'a> Engine<'a> {
 
     /// Expands a multi-line template line by line; a line whose fields are
     /// all empty is left out.
-    fn expand_lines(&self, template: &Template, element: &str) -> Result<Expanded, LayoutError> {
-        let (runs, data_path) =
-            self.text_content(&TextContent::Lines(template.lines()), element)?;
-        Ok(Expanded {
+    fn expand_lines(&self, template: &Template) -> Expanded {
+        let (runs, data_path) = self.text_content(&TextContent::Lines(template.lines()));
+        Expanded {
             all_empty: runs.iter().all(|(text, _)| text.trim().is_empty()),
             has_field: true,
             runs,
             data_path,
-        })
+        }
     }
 
     /// A text box that shrinks down to `min_size`, if the theme allows it.
@@ -648,27 +640,18 @@ impl<'a> Engine<'a> {
     }
 
     /// The runs of a text element, with the data path of its first field.
-    fn text_content(
-        &self,
-        content: &TextContent,
-        element: &str,
-    ) -> Result<(Runs, Option<String>), LayoutError> {
+    fn text_content(&self, content: &TextContent) -> (Runs, Option<String>) {
         match content {
-            TextContent::Lines(lines) => self.joined_runs(lines, "\n", false, element),
+            TextContent::Lines(lines) => self.joined_runs(lines, "\n", false),
             TextContent::Parts {
                 parts, separator, ..
-            } => self.part_runs(parts, separator, element),
+            } => self.part_runs(parts, separator),
         }
     }
 
     /// The runs of parts joined with their separator.
-    fn part_runs(
-        &self,
-        parts: &[Template],
-        separator: &str,
-        element: &str,
-    ) -> Result<(Runs, Option<String>), LayoutError> {
-        self.joined_runs(parts, separator, true, element)
+    fn part_runs(&self, parts: &[Template], separator: &str) -> (Runs, Option<String>) {
+        self.joined_runs(parts, separator, true)
     }
 
     fn joined_runs(
@@ -676,13 +659,12 @@ impl<'a> Engine<'a> {
         templates: &[Template],
         separator: &str,
         is_part: bool,
-        element: &str,
-    ) -> Result<(Runs, Option<String>), LayoutError> {
+    ) -> (Runs, Option<String>) {
         let mut runs: Runs = Vec::new();
         let mut path = None;
         let mut first = true;
         for template in templates {
-            let expanded = self.expand(template, Row::None, element)?;
+            let expanded = self.values.expand(template, Row::None);
             // A literal empty line of a multi-line text is kept.
             let keep = if is_part {
                 !expanded.is_hidden()
@@ -701,7 +683,7 @@ impl<'a> Engine<'a> {
             }
             runs.extend(expanded.runs);
         }
-        Ok((runs, path))
+        (runs, path)
     }
 
     /// Wraps runs into the frame and places them; overflow is an error.
@@ -798,11 +780,11 @@ impl<'a> Engine<'a> {
         let label_style = self.style(label_style);
         let mut shown = Vec::new();
         for (label, value) in rows {
-            let value = self.expand(value, Row::None, &element.id)?;
+            let value = self.values.expand(value, Row::None);
             if value.is_hidden() {
                 continue;
             }
-            let label = self.expand(label, Row::None, &element.id)?;
+            let label = self.values.expand(label, Row::None);
             shown.push((label, value));
         }
         let mut label_width = 0;
@@ -851,10 +833,7 @@ impl<'a> Engine<'a> {
         Ok(used)
     }
 
-    fn image(&mut self, element: &Element, frame: Frame, asset: usize, fit: Fit) {
-        let Some(asset) = self.theme.assets.get(asset) else {
-            return;
-        };
+    fn image(&mut self, asset: &Asset, frame: Frame, fit: Fit, align: Align, source: &SourceTag) {
         let (fw, fh) = (frame.w.to_mm(), frame.h.to_mm());
         let (natural_w, natural_h) = match asset {
             Asset::Raster(image) => (f64::from(image.width()), f64::from(image.height())),
@@ -870,14 +849,17 @@ impl<'a> Engine<'a> {
                 (
                     scale,
                     scale,
-                    (fw - natural_w * scale) / 2.0,
+                    match align {
+                        Align::Left => 0.0,
+                        Align::Center => (fw - natural_w * scale) / 2.0,
+                        Align::Right => fw - natural_w * scale,
+                    },
                     (fh - natural_h * scale) / 2.0,
                 )
             }
         };
         let left = frame.x.to_mm() + ox;
         let top = frame.y.to_mm() + oy;
-        let source = self.tag(element, frame, None);
         match asset {
             Asset::Raster(image) => {
                 let id = self.images.insert(image);
@@ -886,7 +868,7 @@ impl<'a> Engine<'a> {
                 let w = to_um(left + natural_w * sx) - x;
                 let h = to_um(top + natural_h * sy) - y;
                 self.items.push(Item::new(
-                    source,
+                    source.clone(),
                     Primitive::Image {
                         image: id,
                         rect: rect(x, y, w, h),
@@ -981,12 +963,12 @@ impl<'a> Engine<'a> {
                         value,
                         style,
                     } => {
-                        let value = self.expand(value, Row::None, &element.id)?;
+                        let value = self.values.expand(value, Row::None);
                         if value.is_hidden() {
                             None
                         } else {
                             let style = self.style(*style);
-                            let label = self.expand(label, Row::None, &element.id)?;
+                            let label = self.values.expand(label, Row::None);
                             label_width = label_width.max(self.natural_width(
                                 &label.runs,
                                 style,
@@ -996,7 +978,7 @@ impl<'a> Engine<'a> {
                         }
                     }
                     Entry::Text { text, style, wrap } => {
-                        let text = self.expand_lines(text, &element.id)?;
+                        let text = self.expand_lines(text);
                         if text.is_hidden() {
                             None
                         } else {
@@ -1024,7 +1006,7 @@ impl<'a> Engine<'a> {
                 }
             }
             if let Some(template) = &column.min_width_text {
-                let sample = self.expand(template, Row::None, &element.id)?;
+                let sample = self.values.expand(template, Row::None);
                 width = width.max(self.natural_width(&sample.runs, column_style, &element.id)?);
             }
             prepared.push(Prepared {
@@ -1135,110 +1117,46 @@ impl<'a> Engine<'a> {
         totals: &Totals,
     ) -> Result<i32, LayoutError> {
         let document = self.values.document;
-        let currency = document.info.currency.as_str();
-        let formats = self.formats;
-        let amount = |value: &crate::model::Decimal| {
-            format::amount(value, currency, formats).map_err(|FormatError { value, reason }| {
-                LayoutError::Format {
-                    element: element.id.clone(),
-                    value,
-                    reason,
-                }
-            })
-        };
-        if !document.totals.adjustments.is_empty() && !totals.rows.contains(&TotalsRow::Adjustments)
-        {
+        // Nothing the document supplies is left out silently.
+        for line in &document.totals {
+            let what = if !totals.rows.contains(&TotalsRow::Lines(line.role)) {
+                format!("a `{}` row in its totals", line.role.name())
+            } else if line.note.is_some() && totals.note.is_none() {
+                format!("a note under the `{}` row of its totals", line.role.name())
+            } else {
+                continue;
+            };
             return Err(LayoutError::NotShown {
                 element: element.id.clone(),
-                what: "adjustments".into(),
+                what,
             });
         }
-        // The rows to print: label, amount, style, data path; `None` = rule.
+        // The rows to print; `None` = rule. Several rows of a role (VAT)
+        // keep the supplied order.
         struct Line<'s> {
-            label: Expanded,
-            amount: String,
+            label: Runs,
+            amount: Runs,
             style: &'s TextStyle,
             path: String,
-            /// A note under the row (VAT rows only).
-            note: Option<Expanded>,
+            note: Option<Runs>,
         }
+        let plain = |text: &str| -> Runs { vec![(text.to_owned(), false)] };
         let mut lines: Vec<Option<Line<'_>>> = Vec::new();
-        let empty = Template::default();
         for row in &totals.rows {
+            let TotalsRow::Lines(role) = row else {
+                lines.push(None);
+                continue;
+            };
             let style = self.style(totals.row_styles.get(row).copied().unwrap_or(totals.style));
-            let label = totals.labels.get(row).unwrap_or(&empty);
-            match row {
-                TotalsRow::Separator => lines.push(None),
-                TotalsRow::NetTotal => lines.push(Some(Line {
-                    label: self.expand(label, Row::None, &element.id)?,
-                    amount: amount(&document.totals.net_total)?,
-                    style,
-                    path: "totals.net_total".into(),
-                    note: None,
-                })),
-                TotalsRow::GrossTotal => lines.push(Some(Line {
-                    label: self.expand(label, Row::None, &element.id)?,
-                    amount: amount(&document.totals.gross_total)?,
-                    style,
-                    path: "totals.gross_total".into(),
-                    note: None,
-                })),
-                TotalsRow::PaidAmount => {
-                    if let Some(value) = &document.totals.paid_amount {
-                        lines.push(Some(Line {
-                            label: self.expand(label, Row::None, &element.id)?,
-                            amount: amount(value)?,
-                            style,
-                            path: "totals.paid_amount".into(),
-                            note: None,
-                        }));
-                    }
-                }
-                TotalsRow::AmountDue => {
-                    if let Some(value) = &document.totals.amount_due {
-                        lines.push(Some(Line {
-                            label: self.expand(label, Row::None, &element.id)?,
-                            amount: amount(value)?,
-                            style,
-                            path: "totals.amount_due".into(),
-                            note: None,
-                        }));
-                    }
-                }
-                TotalsRow::Adjustments => {
-                    for (index, adjustment) in document.totals.adjustments.iter().enumerate() {
-                        lines.push(Some(Line {
-                            label: self.expand(
-                                label,
-                                Row::Adjustment(index, adjustment),
-                                &element.id,
-                            )?,
-                            amount: amount(&adjustment.amount)?,
-                            style,
-                            path: format!("totals.adjustments[{index}]"),
-                            note: None,
-                        }));
-                    }
-                }
-                // Every supplied VAT row, in the supplied order, as supplied.
-                TotalsRow::Vat => {
-                    for (index, vat) in document.totals.vat.iter().enumerate() {
-                        let note = match &totals.vat_note {
-                            Some(note) => {
-                                let text =
-                                    self.expand(&note.text, Row::Vat(index, vat), &element.id)?;
-                                (!text.is_hidden()).then_some(text)
-                            }
-                            None => None,
-                        };
-                        lines.push(Some(Line {
-                            label: self.expand(label, Row::Vat(index, vat), &element.id)?,
-                            amount: amount(&vat.vat_amount)?,
-                            style,
-                            path: format!("totals.vat[{index}]"),
-                            note,
-                        }));
-                    }
+            for (index, line) in document.totals.iter().enumerate() {
+                if line.role == *role {
+                    lines.push(Some(Line {
+                        label: plain(&line.label),
+                        amount: plain(&line.amount),
+                        style,
+                        path: format!("totals[{index}]"),
+                        note: line.note.as_deref().map(plain),
+                    }));
                 }
             }
         }
@@ -1249,7 +1167,7 @@ impl<'a> Engine<'a> {
         let mut label_width = 0;
         for line in lines.iter().flatten() {
             label_width =
-                label_width.max(self.natural_width(&line.label.runs, line.style, &element.id)?);
+                label_width.max(self.natural_width(&line.label, line.style, &element.id)?);
         }
         // Rows: y of each text row (and of its note); the separator's y.
         // A row follows the previous one at `row_spacing`; a note under a
@@ -1271,11 +1189,11 @@ impl<'a> Engine<'a> {
                         Some(previous) => previous + row_gap,
                     };
                     let mut row_bottom = row_y + totals.row_height.um();
-                    let note = match (&line.note, &totals.vat_note) {
+                    let note = match (&line.note, &totals.note) {
                         (Some(text), Some(note)) => {
                             let style = self.style(note.style);
                             let set =
-                                self.set(&text.runs, style, inner_width, Align::Left, &element.id)?;
+                                self.set(text, style, inner_width, Align::Left, &element.id)?;
                             let note_y = row_bottom + note.gap_before.um();
                             row_bottom = note_y + line_count(&set.block) * style.line_height.um();
                             Some((note_y, set))
@@ -1331,16 +1249,15 @@ impl<'a> Engine<'a> {
             ));
         }
         for (row_y, line, note) in placed {
-            let amount_runs = vec![(line.amount.clone(), false)];
             let label_set = self.set(
-                &line.label.runs,
+                &line.label,
                 line.style,
                 label_width,
                 Align::Right,
                 &element.id,
             )?;
             let amount_set = self.set(
-                &amount_runs,
+                &line.amount,
                 line.style,
                 inner_width,
                 Align::Right,

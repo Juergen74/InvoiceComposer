@@ -4,6 +4,12 @@ Date: 2026-12-18 · Status: **implemented, for Jonny's review**
 (`IMPLEMENTATION_ROADMAP.md` M7; GUI framework decided in
 `M6_GUI_FRAMEWORK.md`: egui/eframe, pinned exactly)
 
+> **Changed on 2026-12-22** (`M0_REVIEW_DECISIONS.md` §5): the Labels tab is gone,
+> because labels come from the document. New blocks "Logo" and "Side image"
+> place the images of the document; "Replace image" is for decoration. The
+> positions table has switches for the page subtotals. The contract is
+> `INTEGRATION.md`. This document otherwise records the milestone as it was.
+
 ## 1. What M7 delivers
 
 `apps/composer-studio`, a desktop application that edits theme folders with
@@ -13,7 +19,7 @@ a live preview:
   theme folder, save (atomic), save as, duplicate (new id), import a zip
   archive, export as a folder or a zip archive, export a sample PDF.
 - **Documents**: the eight demo invoices, or an invoice exported by
-  InvoiceTool in the integration model's JSON form.
+  InvoiceTool as a print document (JSON).
 - **Preview**: every page, zoom 25–400 %, element bounds, click an element
   to select it (highlighted on the page), the selected element's whole
   extent highlighted, layout and render times shown.
@@ -24,7 +30,7 @@ a live preview:
   and column gaps, line colour and width), text templates of text elements;
   text styles (font role, size, bold, colour, line height, first baseline;
   the heading style first); the colour palette (picker or hex, new colours);
-  labels per language; logo and other images (PNG/SVG); font files of each
+  decoration images (PNG/SVG); font files of each
   role (regular/bold); theme name, description, `page.flow_bottom`.
 - **Block list** (added after Jonny's first try, §11): every element of
   the theme in painting order; add a text, image, box or line, duplicate

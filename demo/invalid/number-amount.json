@@ -1,0 +1,206 @@
+{
+  "model": "invoicecomposer-print",
+  "model_version": 1,
+  "language": "de",
+  "title": "Rechnung",
+  "labels": {
+    "invoice_number": "Rechnungsnr.",
+    "invoice_number_short": "Nr.",
+    "date": "Datum",
+    "service": "Leistung",
+    "due_date": "Fällig am",
+    "buyer_reference": "Ihre Referenz",
+    "order_reference": "Bestellung",
+    "customer_vat_id": "Ihre USt-IdNr.",
+    "delivery_address": "Lieferadresse",
+    "col_number": "Pos.",
+    "col_description": "Beschreibung",
+    "col_quantity": "Menge",
+    "col_unit": "Einheit",
+    "col_unit_price": "Einzelpreis",
+    "col_vat": "USt.",
+    "col_amount": "Betrag",
+    "unit_price_prefix": "à",
+    "subtotal": "Zwischensumme",
+    "carried_forward": "Übertrag",
+    "payment_terms": "Zahlungsbedingungen",
+    "payment_instructions": "Zahlungshinweis",
+    "account_holder": "Kontoinhaber",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "phone": "Tel.",
+    "fax": "Fax",
+    "email": "E-Mail",
+    "website": "Web",
+    "tax_number": "St.-Nr.",
+    "vat_id": "USt-IdNr.",
+    "page": "Seite {page} von {pages}"
+  },
+  "issuer": {
+    "name": "Musterfirma Design GmbH",
+    "contact_person": "Erika Mustermann",
+    "address": {
+      "lines": [
+        "Hauptstraße 12"
+      ],
+      "postal_code": "12345",
+      "city": "Musterstadt"
+    },
+    "contacts": {
+      "phone": "+49 123 456789-0",
+      "email": "info@musterfirma.example",
+      "website": "www.musterfirma.example"
+    },
+    "tax_number": "12/345/67890",
+    "vat_id": "DE123456789",
+    "bank": {
+      "bank_name": "Musterbank Musterstadt",
+      "account_holder": "Musterfirma Design GmbH",
+      "iban": "DE02 1203 0000 0000 2020 51",
+      "bic": "BYLADEM1001"
+    }
+  },
+  "recipient": {
+    "name": "Beispiel Handels-AG",
+    "contact_person": "Max Beispiel",
+    "address": {
+      "lines": [
+        "Industriestraße 5",
+        "Gebäude B"
+      ],
+      "postal_code": "54321",
+      "city": "Beispielstadt"
+    }
+  },
+  "info": {
+    "number": "26120007",
+    "date": "18.12.2026",
+    "service": "01.11.2026 – 30.11.2026",
+    "due_date": "01.01.2027",
+    "place": "Musterstadt",
+    "buyer_reference": "04011000-12345-67",
+    "order_reference": "PO-2026-0815"
+  },
+  "positions": [
+    {
+      "number": "1",
+      "description": [
+        {
+          "text": "Gestaltung Geschäftsausstattung",
+          "bold": true
+        }
+      ],
+      "details": "Briefbogen, Visitenkarten, Kurzmitteilung",
+      "quantity": "1",
+      "unit": "Pauschal",
+      "unit_price": "1.200,00 €",
+      "vat_rate": "19 %",
+      "net_amount": 1200.00,
+      "running_total": "1.200,00 €"
+    },
+    {
+      "number": "2",
+      "description": [
+        {
+          "text": "Reinzeichnung und Druckvorstufe"
+        }
+      ],
+      "quantity": "6,5",
+      "unit": "Std.",
+      "unit_price": "85,00 €",
+      "vat_rate": "19 %",
+      "net_amount": "552,50 €",
+      "running_total": "1.752,50 €"
+    },
+    {
+      "number": "3",
+      "description": [
+        {
+          "text": "Fachbuch „Typografie im Alltag“"
+        }
+      ],
+      "quantity": "2",
+      "unit": "Stk.",
+      "unit_price": "34,90 €",
+      "vat_rate": "7 %",
+      "net_amount": "69,80 €",
+      "running_total": "1.822,30 €"
+    },
+    {
+      "number": "4",
+      "description": [
+        {
+          "text": "Druck Visitenkarten, 4/4-farbig, 350 g/m²"
+        }
+      ],
+      "quantity": "500",
+      "unit": "Stk.",
+      "unit_price": "0,118 €",
+      "vat_rate": "19 %",
+      "net_amount": "59,00 €",
+      "running_total": "1.881,30 €"
+    },
+    {
+      "number": "5",
+      "description": [
+        {
+          "text": "Versandkosten"
+        }
+      ],
+      "quantity": "1",
+      "unit": "Pauschal",
+      "unit_price": "6,90 €",
+      "vat_rate": "19 %",
+      "net_amount": "6,90 €",
+      "running_total": "1.888,20 €"
+    }
+  ],
+  "totals": [
+    {
+      "role": "net",
+      "label": "Summe netto",
+      "amount": "1.888,20 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 19 % USt. auf 1.818,40 €",
+      "amount": "345,50 €"
+    },
+    {
+      "role": "vat",
+      "label": "zzgl. 7 % USt. auf 69,80 €",
+      "amount": "4,89 €"
+    },
+    {
+      "role": "gross",
+      "label": "Rechnungsbetrag",
+      "amount": "2.238,59 €"
+    },
+    {
+      "role": "due",
+      "label": "Zu zahlen",
+      "amount": "2.238,59 €"
+    }
+  ],
+  "payment": {
+    "terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+    "instructions": "Bitte geben Sie bei der Zahlung die Rechnungsnummer an."
+  },
+  "texts": {
+    "introduction": [
+      {
+        "text": "Sehr geehrter Herr Beispiel,\nfür unsere Leistungen erlauben wir uns zu berechnen:"
+      }
+    ],
+    "closing": [
+      {
+        "text": "Vielen Dank für Ihren Auftrag!"
+      }
+    ]
+  },
+  "images": {
+    "logo": {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 160\" width=\"400\" height=\"160\">\n  <title>Sample logo</title>\n  <rect x=\"3\" y=\"3\" width=\"394\" height=\"154\" rx=\"14\" fill=\"none\" stroke=\"#B0B6BE\" stroke-width=\"4\" stroke-dasharray=\"16 10\"/>\n  <circle cx=\"84\" cy=\"80\" r=\"44\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"54\" width=\"206\" height=\"18\" rx=\"9\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"90\" width=\"146\" height=\"18\" rx=\"9\" fill=\"#B0B6BE\"/>\n</svg>\n"
+    }
+  }
+}

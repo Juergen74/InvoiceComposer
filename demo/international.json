@@ -1,9 +1,41 @@
 {
-  "model": "invoicecomposer-invoice",
+  "model": "invoicecomposer-print",
   "model_version": 1,
-  "kind": "invoice",
   "language": "en",
   "title": "Invoice",
+  "labels": {
+    "invoice_number": "Invoice no.",
+    "invoice_number_short": "No.",
+    "date": "Date",
+    "service": "Service",
+    "due_date": "Due date",
+    "buyer_reference": "Your reference",
+    "order_reference": "Order",
+    "customer_vat_id": "Your VAT ID",
+    "delivery_address": "Delivery address",
+    "col_number": "No.",
+    "col_description": "Description",
+    "col_quantity": "Qty",
+    "col_unit": "Unit",
+    "col_unit_price": "Unit price",
+    "col_vat": "VAT",
+    "col_amount": "Amount",
+    "unit_price_prefix": "at",
+    "subtotal": "Subtotal",
+    "carried_forward": "Carried forward",
+    "payment_terms": "Payment terms",
+    "payment_instructions": "Payment note",
+    "account_holder": "Account holder",
+    "iban": "IBAN",
+    "bic": "BIC",
+    "phone": "Phone",
+    "fax": "Fax",
+    "email": "Email",
+    "website": "Web",
+    "tax_number": "Tax no.",
+    "vat_id": "VAT ID",
+    "page": "Page {page} of {pages}"
+  },
   "issuer": {
     "name": "Musterfirma Design GmbH",
     "contact_person": "Erika Mustermann",
@@ -12,32 +44,21 @@
         "Hauptstraße 12"
       ],
       "postal_code": "12345",
-      "city": "Musterstadt",
-      "country_code": "DE"
+      "city": "Musterstadt"
     },
     "contacts": {
       "phone": "+49 123 456789-0",
       "email": "info@musterfirma.example",
       "website": "www.musterfirma.example"
     },
-    "tax_ids": [
-      {
-        "kind": "tax_number",
-        "value": "12/345/67890"
-      },
-      {
-        "kind": "vat_id",
-        "value": "DE123456789"
-      }
-    ],
-    "bank_accounts": [
-      {
-        "bank_name": "Musterbank Musterstadt",
-        "account_holder": "Musterfirma Design GmbH",
-        "iban": "DE02 1203 0000 0000 2020 51",
-        "bic": "BYLADEM1001"
-      }
-    ]
+    "tax_number": "12/345/67890",
+    "vat_id": "DE123456789",
+    "bank": {
+      "bank_name": "Musterbank Musterstadt",
+      "account_holder": "Musterfirma Design GmbH",
+      "iban": "DE02 1203 0000 0000 2020 51",
+      "bic": "BYLADEM1001"
+    }
   },
   "recipient": {
     "name": "Alpine Media GmbH",
@@ -47,27 +68,18 @@
       ],
       "postal_code": "1060",
       "city": "Wien",
-      "country_code": "AT",
-      "country_name": "Austria"
+      "country": "Austria"
     },
     "contacts": {
       "email": "accounts@alpine-media.example"
     },
-    "tax_ids": [
-      {
-        "kind": "vat_id",
-        "value": "ATU12345678"
-      }
-    ]
+    "vat_id": "ATU12345678"
   },
   "info": {
     "number": "26120008",
-    "date": "2026-12-18",
-    "service": {
-      "date": "2026-12-10"
-    },
-    "due_date": "2027-01-17",
-    "currency": "EUR",
+    "date": "18/12/2026",
+    "service": "10/12/2026",
+    "due_date": "17/01/2027",
     "place": "Musterstadt"
   },
   "positions": [
@@ -80,11 +92,10 @@
       ],
       "quantity": "1",
       "unit": "lump sum",
-      "unit_price": "2400.00",
-      "vat_rate": "0",
-      "tax_category": "AE",
-      "tax_exemption_reason": "Reverse charge: VAT to be accounted for by the recipient (Art. 196 Council Directive 2006/112/EC).",
-      "net_amount": "2400.00"
+      "unit_price": "€2,400.00",
+      "vat_rate": "0 %",
+      "net_amount": "€2,400.00",
+      "running_total": "€2,400.00"
     },
     {
       "number": "2",
@@ -95,11 +106,10 @@
       ],
       "quantity": "12",
       "unit": "hours",
-      "unit_price": "90.00",
-      "vat_rate": "0",
-      "tax_category": "AE",
-      "tax_exemption_reason": "Reverse charge: VAT to be accounted for by the recipient (Art. 196 Council Directive 2006/112/EC).",
-      "net_amount": "1080.00"
+      "unit_price": "€90.00",
+      "vat_rate": "0 %",
+      "net_amount": "€1,080.00",
+      "running_total": "€3,480.00"
     },
     {
       "number": "3",
@@ -110,30 +120,37 @@
       ],
       "quantity": "1",
       "unit": "piece",
-      "unit_price": "850.00",
-      "vat_rate": "0",
-      "tax_category": "AE",
-      "tax_exemption_reason": "Reverse charge: VAT to be accounted for by the recipient (Art. 196 Council Directive 2006/112/EC).",
-      "net_amount": "850.00"
+      "unit_price": "€850.00",
+      "vat_rate": "0 %",
+      "net_amount": "€850.00",
+      "running_total": "€4,330.00"
     }
   ],
-  "totals": {
-    "net_total": "4330.00",
-    "vat": [
-      {
-        "tax_category": "AE",
-        "rate": "0",
-        "taxable_amount": "4330.00",
-        "vat_amount": "0.00",
-        "exemption_reason": "Reverse charge: VAT to be accounted for by the recipient (Art. 196 Council Directive 2006/112/EC)."
-      }
-    ],
-    "gross_total": "4330.00",
-    "amount_due": "4330.00"
-  },
+  "totals": [
+    {
+      "role": "net",
+      "label": "Net total",
+      "amount": "€4,330.00"
+    },
+    {
+      "role": "vat",
+      "label": "plus 0 % VAT on €4,330.00",
+      "amount": "€0.00",
+      "note": "Reverse charge: VAT to be accounted for by the recipient (Art. 196 Council Directive 2006/112/EC)."
+    },
+    {
+      "role": "gross",
+      "label": "Invoice total",
+      "amount": "€4,330.00"
+    },
+    {
+      "role": "due",
+      "label": "Amount due",
+      "amount": "€4,330.00"
+    }
+  ],
   "payment": {
-    "terms": "Payable within 30 days without deduction.",
-    "means_code": "58"
+    "terms": "Payable within 30 days without deduction."
   },
   "texts": {
     "closing": [
@@ -141,5 +158,10 @@
         "text": "Thank you for your business."
       }
     ]
+  },
+  "images": {
+    "logo": {
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 160\" width=\"400\" height=\"160\">\n  <title>Sample logo</title>\n  <rect x=\"3\" y=\"3\" width=\"394\" height=\"154\" rx=\"14\" fill=\"none\" stroke=\"#B0B6BE\" stroke-width=\"4\" stroke-dasharray=\"16 10\"/>\n  <circle cx=\"84\" cy=\"80\" r=\"44\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"54\" width=\"206\" height=\"18\" rx=\"9\" fill=\"#2B4C7E\"/>\n  <rect x=\"150\" y=\"90\" width=\"146\" height=\"18\" rx=\"9\" fill=\"#B0B6BE\"/>\n</svg>\n"
+    }
   }
 }

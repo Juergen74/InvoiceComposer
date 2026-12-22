@@ -11,7 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use invoicecomposer::{
-    DocumentError, InvoiceDocument, RenderStatus, TaxCategory, document_to_json, parse_document,
+    DocumentError, Label, PrintDocument, PrintImage, TotalRole, document_to_json, parse_document,
 };
 
 fn demo_dir() -> PathBuf {
@@ -28,7 +28,7 @@ fn json_files(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-fn load(name: &str) -> InvoiceDocument {
+fn load(name: &str) -> PrintDocument {
     let text = fs::read_to_string(demo_dir().join(name)).unwrap();
     parse_document(&text).unwrap_or_else(|error| panic!("{name}: {error}"))
 }
@@ -53,54 +53,38 @@ fn every_demo_fixture_round_trips_byte_identically() {
     }
 }
 
+/// What the demos are for: themes and the designer are tried with them.
 #[test]
-fn demo_fixtures_cover_the_m1_cases() {
+fn demo_fixtures_cover_the_cases_a_theme_must_handle() {
+    for path in json_files(&demo_dir()) {
+        // Every label, so that any theme can be tried with any demo.
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let document = load(&name);
+        for label in Label::ALL {
+            assert!(document.labels.contains_key(label), "{name}: {label}");
+        }
+        assert!(document.images.logo.is_some(), "{name}");
+    }
     let domestic = load("domestic.json");
     assert_eq!(domestic.language.as_str(), "de");
-    assert!(domestic.recipient.address.country_name.is_none());
-    let rates: Vec<&str> = domestic
-        .totals
-        .vat
-        .iter()
-        .map(|v| v.rate.as_str())
-        .collect();
-    assert_eq!(rates, ["19", "7"]);
+    assert!(domestic.recipient.address.country.is_none());
 
     let international = load("international.json");
     assert_eq!(international.language.as_str(), "en");
-    assert_eq!(
-        international
-            .recipient
-            .address
-            .country_code
-            .as_ref()
-            .unwrap()
-            .as_str(),
-        "AT"
-    );
-    assert_eq!(
-        international.totals.vat[0].tax_category,
-        Some(TaxCategory::ReverseCharge)
-    );
-    assert!(international.totals.vat[0].exemption_reason.is_some());
+    assert!(international.recipient.address.country.is_some());
 
     let mixed = load("mixed-tax.json");
-    let codes: Vec<&str> = mixed
+    let vat: Vec<_> = mixed
         .totals
-        .vat
         .iter()
-        .map(|v| v.tax_category.as_ref().unwrap().code())
+        .filter(|line| line.role == TotalRole::Vat)
         .collect();
-    assert_eq!(codes, ["S", "S", "E", "K", "O", "Z"]);
-    assert!(matches!(
-        mixed.totals.vat[3].tax_category,
-        Some(TaxCategory::Other(_))
-    ));
-    assert_eq!(mixed.positions[2].tax_category, Some(TaxCategory::Exempt));
-    assert!(mixed.positions[2].tax_exemption_reason.is_some());
+    assert_eq!(vat.len(), 6);
+    assert!(vat.iter().any(|line| line.note.is_some()));
+    assert!(mixed.delivery.is_some());
 
     let long = load("long-texts.json");
-    assert_eq!(long.status, RenderStatus::Draft);
+    assert!(long.info.number.is_empty());
     assert!(long.positions[0].details.as_ref().unwrap().len() > 300);
     assert!(
         long.positions[0]
@@ -109,29 +93,10 @@ fn demo_fixtures_cover_the_m1_cases() {
             .iter()
             .any(|run| run.bold)
     );
-    assert!(!long.custom_fields.is_empty() && !long.footer.is_empty());
 
-    let many = load("many-positions.json");
-    assert!(many.positions.len() >= 30);
-}
-
-#[test]
-fn tax_categories_round_trip_unchanged_including_unknown_codes() {
-    let text = fs::read_to_string(demo_dir().join("domestic.json")).unwrap();
-    for code in ["S", "Z", "E", "O", "AE", "K", "L", "M", "G", "B", "x9"] {
-        let edited = text.replace(
-            "\"tax_category\": \"S\"",
-            &format!("\"tax_category\": \"{code}\""),
-        );
-        let document = parse_document(&edited).unwrap();
-        assert!(
-            document
-                .positions
-                .iter()
-                .all(|p| p.tax_category.as_ref().unwrap().code() == code)
-        );
-        assert_eq!(document_to_json(&document).unwrap(), edited, "code {code}");
-    }
+    let single = load("single-position.json");
+    assert!(matches!(single.images.side_image, Some(PrintImage::Svg(_))));
+    assert!(load("many-positions.json").positions.len() >= 30);
 }
 
 #[test]
@@ -143,13 +108,37 @@ fn invalid_fixtures_give_the_documented_errors() {
         assert!(expected(&error), "{name}: unexpected {error:?}");
         assert!(!error.to_string().is_empty());
     };
-    check("bad-decimal.json", &|e| {
+    check("number-amount.json", &|e| {
         matches!(e, DocumentError::Data { message, line, .. }
-            if message.contains("invalid decimal \"552,50\"") && *line > 1)
+            if message.contains("expected a string") && *line > 1)
     });
-    check("float-amount.json", &|e| {
-        matches!(e, DocumentError::Data { message, .. }
-            if message.contains("expected a decimal number as a JSON string"))
+    check("unknown-label.json", &|e| {
+        matches!(e, DocumentError::Data { message, line, .. }
+            if message.contains("unknown variant `ibn`") && *line > 1)
+    });
+    check("unknown-field.json", &|e| {
+        matches!(e, DocumentError::Data { message, line, .. }
+            if message.contains("unknown field `discount`") && *line > 1)
+    });
+    check("bad-png.json", &|e| {
+        matches!(e, DocumentError::Data { message, line, .. }
+            if message.contains("base64") && *line > 1)
+    });
+    check("blank-amount.json", &|e| {
+        *e == DocumentError::EmptyField {
+            path: "positions[0].net_amount".into(),
+        }
+    });
+    check("missing-gross.json", &|e| {
+        *e == DocumentError::TotalRows {
+            role: TotalRole::Gross,
+            count: 0,
+        }
+    });
+    check("page-label.json", &|e| {
+        *e == DocumentError::PageLabel {
+            value: "Seite {seite} von {pages}".into(),
+        }
     });
     check("unknown-version.json", &|e| {
         *e == DocumentError::UnsupportedVersion {
@@ -161,33 +150,7 @@ fn invalid_fixtures_give_the_documented_errors() {
     });
     check("wrong-model.json", &|e| {
         *e == DocumentError::UnsupportedModel {
-            found: Some("\"invoicetool-invoice\"".into()),
-        }
-    });
-    check("duplicate-vat-entry.json", &|e| {
-        *e == DocumentError::DuplicateVatEntry {
-            index: 2,
-            first_index: 0,
-            tax_category: Some("S".into()),
-            rate: "19.00".into(),
-        }
-    });
-    check("empty-number.json", &|e| {
-        *e == DocumentError::EmptyField {
-            path: "info.number".into(),
-        }
-    });
-    check(
-        "bad-date.json",
-        &|e| matches!(e, DocumentError::Data { message, .. } if message.contains("invalid date \"2026-02-30\"")),
-    );
-    check(
-        "unknown-field.json",
-        &|e| matches!(e, DocumentError::Data { message, .. } if message.contains("unknown field `discount`")),
-    );
-    check("reversed-period.json", &|e| {
-        *e == DocumentError::InvalidPeriod {
-            path: "info.service".into(),
+            found: Some("\"invoicecomposer-invoice\"".into()),
         }
     });
     check("not-json.json", &|e| {

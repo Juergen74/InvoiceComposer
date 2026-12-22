@@ -16,6 +16,7 @@
 //! Must not depend on `composer-raster` or any GUI crate (`tools/layer-check`).
 
 mod content;
+mod date;
 mod font;
 mod hash;
 mod image;
@@ -26,7 +27,8 @@ mod xmp;
 use std::fmt;
 
 use composer_core::display::{FontId, ImageId, LaidOutDocument};
-use composer_core::model::Date;
+
+pub use date::Date;
 
 /// Options for writing a PDF.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -235,7 +237,7 @@ mod tests {
 
     #[test]
     fn timestamps_are_checked() {
-        let date = Date::parse("2026-12-18").unwrap();
+        let date = Date::new(2026, 12, 18).unwrap();
         assert!(Timestamp::utc(date, 23, 59, 59).is_some());
         assert!(Timestamp::utc(date, 24, 0, 0).is_none());
         let file =

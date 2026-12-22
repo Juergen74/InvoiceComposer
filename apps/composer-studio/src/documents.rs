@@ -1,11 +1,11 @@
 //! Documents to preview a theme with: the demo invoices that ship with
-//! InvoiceComposer, or an invoice exported by InvoiceTool in the
-//! integration model's JSON form (`docs/INTEGRATION.md` §6).
+//! InvoiceComposer, or an invoice exported by InvoiceTool as a print
+//! document in its JSON form (`docs/INTEGRATION.md` §6).
 
 use std::io::Read;
 use std::path::Path;
 
-use invoicecomposer::InvoiceDocument;
+use invoicecomposer::PrintDocument;
 
 use crate::StudioError;
 
@@ -40,7 +40,7 @@ pub const DEMOS: [(&str, &str); 8] = [
 ];
 
 /// A demo document by name.
-pub fn demo(name: &str) -> Result<InvoiceDocument, StudioError> {
+pub fn demo(name: &str) -> Result<PrintDocument, StudioError> {
     let (_, json) = DEMOS
         .iter()
         .find(|(demo, _)| *demo == name)
@@ -49,7 +49,7 @@ pub fn demo(name: &str) -> Result<InvoiceDocument, StudioError> {
 }
 
 /// Reads a document file (an InvoiceTool JSON export), validated.
-pub fn load(path: &Path) -> Result<InvoiceDocument, StudioError> {
+pub fn load(path: &Path) -> Result<PrintDocument, StudioError> {
     let io = |error: std::io::Error| StudioError::io(path, &error);
     let mut bytes = Vec::new();
     std::fs::File::open(path)

@@ -63,13 +63,13 @@ theme as a portable folder.
 | Positions, quantities, unit prices, VAT rates | InvoiceTool |
 | Net/VAT/gross totals, VAT grouping and breakdown (same grouping as the CII export, including which groups are shown), rounding, discounts, paid/outstanding amounts | InvoiceTool |
 | Payment terms and payment information (content) | InvoiceTool |
-| Document language and document title text (Rechnung, Gutschrift, …) | InvoiceTool (passed in) |
+| Title, labels and every other word on the page; how numbers, dates and units are written | InvoiceTool (passed in as finished text) |
+| Logo and side image of the seller | InvoiceTool (passed in) |
 | CII/Factur-X XML generation | InvoiceTool |
 | XML validation (EN 16931, XRechnung) | StrictInvoice, called by InvoiceTool |
 | Export policy (what is allowed to be published), file naming, publishing | InvoiceTool |
 | Document layout, pagination, positioning | **InvoiceComposer** |
-| Visual themes, typography, colours, logos, graphics | **InvoiceComposer** |
-| Presentation formatting of values (number/date formats, labels) | **InvoiceComposer**, driven by theme + document locale |
+| Visual themes, typography, colours, decoration | **InvoiceComposer** |
 | PDF generation, font embedding, images, vector graphics | **InvoiceComposer** |
 | PDF/A-3b structure (XMP, output intent, associated file) | **InvoiceComposer** |
 | Embedding the XML bytes it is given as an associated file | **InvoiceComposer** |
@@ -77,10 +77,8 @@ theme as a portable folder.
 | PDF/A-3b validation of the produced bytes | StrictPDF (called by InvoiceTool for the final export; by InvoiceComposer's tests) |
 
 The hard rule: **InvoiceComposer never calculates business values.** To make the
-rule enforceable rather than a convention, InvoiceTool supplies final, already
-calculated and rounded display amounts, and they cross the boundary as exact
-decimal values that InvoiceComposer can format but has no arithmetic or
-rounding for (see `INTEGRATION.md` §4.3).
+rule enforceable rather than a convention, every value crosses the boundary as
+finished text: there is no number to calculate with (see `INTEGRATION.md` §4).
 
 ## 4. Relationship with the existing projects
 
@@ -90,7 +88,7 @@ rounding for (see `INTEGRATION.md` §4.3).
                  │  data, business rules, CII XML, export   │
                  │  policy, publishing, GUI                 │
                  └───────┬───────────────┬──────────────┬───┘
-     InvoiceDocument v1  │      XML bytes│      PDF bytes│
+     PrintDocument       │      XML bytes│      PDF bytes│
      + Theme + XML       │               ▼               ▼
                  ┌───────▼────────┐ ┌─────────────┐ ┌───────────┐
                  │ InvoiceComposer│ │StrictInvoice│ │ StrictPDF │

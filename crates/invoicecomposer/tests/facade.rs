@@ -1,5 +1,5 @@
-//! The public facade: building documents in code, validation, and the typed
-//! "not implemented" errors of the later milestones.
+//! The public facade: building documents in code, validation, and typed
+//! errors.
 
 // Clippy exempts only `#[test]` functions, not their helpers.
 #![allow(clippy::unwrap_used, clippy::panic)]
@@ -9,53 +9,39 @@ use std::path::Path;
 use invoicecomposer::display::{LaidOutDocument, Page, Size};
 use invoicecomposer::model::limits;
 use invoicecomposer::{
-    Address, ComposeError, CurrencyCode, CustomField, Date, Decimal, DocumentError, DocumentKind,
-    InvoiceDocument, InvoiceInfo, LanguageTag, Party, PdfError, PdfOptions, Position, RasterError,
-    RenderOptions, RichText, TaxCategory, Theme, ThemeError, Totals, VatLine, document_to_json,
-    hit_test, parse_document, render_page, render_page_with, tolerance, validate_document,
-    write_pdf,
+    Address, ComposeError, DocumentError, InvoiceInfo, Label, LanguageTag, Party, PdfError,
+    PdfOptions, Position, PrintDocument, PrintImage, RasterError, RenderOptions, RichText, Theme,
+    ThemeError, TotalLine, TotalRole, check_image, document_to_json, hit_test, parse_document,
+    render_page, render_page_with, tolerance, validate_document, write_pdf,
 };
 
-fn dec(text: &str) -> Decimal {
-    Decimal::parse(text).unwrap()
-}
-
-/// What InvoiceTool's adapter will do: constructors plus public fields.
-fn sample() -> InvoiceDocument {
+/// What InvoiceTool's adapter does: constructors plus public fields.
+fn sample() -> PrintDocument {
     let issuer = Party::new("Musterfirma GmbH", Address::new("12345", "Musterstadt"));
     let recipient = Party::new("Kunde AG", Address::new("54321", "Beispielstadt"));
-    let info = InvoiceInfo::new(
-        "26120001",
-        Date::parse("2026-12-18").unwrap(),
-        CurrencyCode::parse("EUR").unwrap(),
-    );
-    let mut totals = Totals::new(dec("100.00"), dec("119.00"));
-    totals.vat.push(VatLine::new(
-        Some(TaxCategory::StandardRated),
-        dec("19"),
-        dec("100.00"),
-        dec("19.00"),
-    ));
-    let mut document = InvoiceDocument::new(
-        DocumentKind::Invoice,
+    let mut document = PrintDocument::new(
         LanguageTag::parse("de").unwrap(),
         "Rechnung",
         issuer,
         recipient,
-        info,
-        totals,
+        InvoiceInfo::new("26120001", "18.12.2026"),
     );
-    let mut position = Position::new(
-        "1",
-        RichText::plain("Beratung"),
-        dec("1"),
-        "Stunden",
-        dec("100.00"),
-        dec("19"),
-        dec("100.00"),
-    );
-    position.tax_category = Some(TaxCategory::StandardRated);
+    document.labels.insert(Label::Date, "Datum".into());
+    let mut position = Position::default();
+    position.number = "1".into();
+    position.description = RichText::plain("Umsatzbeteiligung");
+    position.quantity = "10".into();
+    position.unit = "%".into();
+    position.unit_price = "60,40 €".into();
+    position.vat_rate = "19 %".into();
+    position.net_amount = "6,04 €".into();
+    position.running_total = "6,04 €".into();
     document.positions.push(position);
+    document.totals = vec![
+        TotalLine::new(TotalRole::Net, "Summe netto", "6,04 €"),
+        TotalLine::new(TotalRole::Vat, "zzgl. 19 % USt. auf 6,04 €", "1,15 €"),
+        TotalLine::new(TotalRole::Gross, "Rechnungsbetrag", "7,19 €"),
+    ];
     document
 }
 
@@ -65,65 +51,57 @@ fn a_document_built_in_code_round_trips() {
     validate_document(&document).unwrap();
     let json = document_to_json(&document).unwrap();
     assert!(
-        json.starts_with("{\n  \"model\": \"invoicecomposer-invoice\",\n  \"model_version\": 1,\n")
+        json.starts_with("{\n  \"model\": \"invoicecomposer-print\",\n  \"model_version\": 1,\n")
     );
     assert!(json.ends_with("}\n"));
     assert_eq!(parse_document(&json).unwrap(), document);
 }
 
+/// Text is text: nothing is parsed, rounded or normalised.
 #[test]
-fn amounts_are_kept_exactly_as_given() {
+fn values_are_kept_exactly_as_given() {
     let mut document = sample();
-    // Scale is preserved; nothing is rounded or normalised.
-    document.totals.net_total = dec("100.000");
-    document.positions[0].quantity = dec("1.250");
+    document.positions[0].quantity = "ca. 1,250".into();
+    document.totals[0].amount = "CHF 1’000.–".into();
     let json = document_to_json(&document).unwrap();
-    assert!(json.contains("\"net_total\": \"100.000\""));
-    assert!(json.contains("\"quantity\": \"1.250\""));
+    assert!(json.contains("\"quantity\": \"ca. 1,250\""));
+    assert_eq!(parse_document(&json).unwrap(), document);
 }
 
 #[test]
-fn equal_rates_written_differently_are_duplicates() {
-    let mut document = sample();
-    document.totals.vat.push(VatLine::new(
-        Some(TaxCategory::StandardRated),
-        dec("19.0"),
-        dec("1.00"),
-        dec("0.19"),
-    ));
-    assert!(matches!(
-        validate_document(&document),
-        Err(DocumentError::DuplicateVatEntry {
-            index: 1,
-            first_index: 0,
-            ..
-        })
-    ));
-}
-
-#[test]
-fn same_rate_in_different_categories_is_not_a_duplicate() {
-    let mut document = sample();
-    for category in [None, Some(TaxCategory::from_code("K").unwrap())] {
-        document
-            .totals
-            .vat
-            .push(VatLine::new(category, dec("19"), dec("0.00"), dec("0.00")));
+fn the_totals_have_one_net_and_one_gross_row() {
+    let result = |change: &dyn Fn(&mut Vec<TotalLine>)| {
+        let mut document = sample();
+        change(&mut document.totals);
+        validate_document(&document)
+    };
+    for role in [TotalRole::Net, TotalRole::Gross] {
+        assert_eq!(
+            result(&|rows| rows.retain(|row| row.role != role)),
+            Err(DocumentError::TotalRows { role, count: 0 })
+        );
     }
-    validate_document(&document).unwrap();
-    document
-        .totals
-        .vat
-        .push(VatLine::new(None, dec("19.00"), dec("0.00"), dec("0.00")));
-    assert!(matches!(
-        validate_document(&document),
-        Err(DocumentError::DuplicateVatEntry {
-            index: 3,
-            first_index: 1,
-            tax_category: None,
-            ..
+    let twice = |role| {
+        result(&|rows| {
+            rows.retain(|row| row.role != role);
+            rows.push(TotalLine::new(role, "a", "1"));
+            rows.push(TotalLine::new(role, "b", "2"));
         })
-    ));
+    };
+    for role in [
+        TotalRole::Net,
+        TotalRole::Gross,
+        TotalRole::Paid,
+        TotalRole::Due,
+    ] {
+        assert_eq!(
+            twice(role),
+            Err(DocumentError::TotalRows { role, count: 2 })
+        );
+    }
+    for role in [TotalRole::Vat, TotalRole::Adjustment] {
+        assert_eq!(twice(role), Ok(()));
+    }
 }
 
 #[test]
@@ -156,38 +134,28 @@ fn hostile_text_is_rejected() {
 }
 
 #[test]
-fn custom_field_keys_must_be_usable_bindings() {
+fn images_are_limited_and_can_be_checked_before_use() {
     let mut document = sample();
-    document
-        .custom_fields
-        .push(CustomField::new("customer_number", "Kundennummer", "K-1"));
-    validate_document(&document).unwrap();
-    document
-        .custom_fields
-        .push(CustomField::new("customer_number", "Kundennummer", "K-2"));
+    document.images.logo = Some(PrintImage::Png(vec![0; limits::MAX_IMAGE_BYTES + 1]));
     assert!(matches!(
         validate_document(&document),
-        Err(DocumentError::DuplicateCustomFieldKey {
-            index: 1,
-            first_index: 0,
-            ..
-        })
+        Err(DocumentError::ImageTooLarge { ref path, .. }) if path == "images.logo"
     ));
-    document.custom_fields[1].key = "Customer Number".into();
-    assert!(matches!(
-        validate_document(&document),
-        Err(DocumentError::InvalidCustomFieldKey { .. })
-    ));
+    assert!(check_image(&PrintImage::Png(vec![0; 10])).is_err());
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9"/></svg>"#;
+    assert_eq!(check_image(&PrintImage::Svg(svg.into())), Ok(Vec::new()));
 }
 
 #[test]
-fn to_json_refuses_an_invalid_document() {
+fn a_draft_may_have_no_number_but_every_amount_is_needed() {
     let mut document = sample();
-    document.info.number = "  ".into();
+    document.info.number = String::new();
+    validate_document(&document).unwrap();
+    document.positions[0].running_total = "  ".into();
     assert_eq!(
         document_to_json(&document),
         Err(DocumentError::EmptyField {
-            path: "info.number".into()
+            path: "positions[0].running_total".into()
         })
     );
 }
@@ -234,7 +202,7 @@ fn compose_pdf_goes_from_document_and_theme_to_pdf() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/classic");
     let theme = Theme::load_with(&folder, &invoicecomposer::ThemeOptions::new()).unwrap();
     assert_eq!(theme.name(), "Classic");
-    assert!(theme.languages().any(|language| language == "de"));
+    assert!(theme.labels().any(|label| label == Label::Iban));
     let json = include_str!("../../../demo/domestic.json");
     let document = invoicecomposer::parse_document(json).unwrap();
     let pdf = invoicecomposer::compose_pdf(&document, &theme, &PdfOptions::default()).unwrap();
@@ -244,7 +212,7 @@ fn compose_pdf_goes_from_document_and_theme_to_pdf() {
     assert!(warnings.is_empty(), "{warnings:?}");
     // An invalid document is refused before layout.
     let mut invalid = document.clone();
-    invalid.info.number = " ".into();
+    invalid.totals.clear();
     assert!(matches!(
         invoicecomposer::layout(&invalid, &theme),
         Err(invoicecomposer::ComposeError::Document(_))
