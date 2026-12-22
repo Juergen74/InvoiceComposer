@@ -346,7 +346,7 @@
         {
           "id": "description",
           "x": 8,
-          "w": 80,
+          "w": 75,
           "padding_left": 1,
           "padding_right": 2,
           "cell": [
@@ -367,7 +367,7 @@
         },
         {
           "id": "quantity",
-          "x": 88,
+          "x": 83,
           "w": 16,
           "padding_right": 1,
           "align": "right",
@@ -379,8 +379,8 @@
         },
         {
           "id": "unit",
-          "x": 104,
-          "w": 13,
+          "x": 99,
+          "w": 18,
           "padding_left": 1,
           "cell": [
             {

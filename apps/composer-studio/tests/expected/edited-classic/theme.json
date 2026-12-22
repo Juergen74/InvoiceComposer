@@ -100,7 +100,7 @@
       "columns": [
         { "id": "number", "x": 0, "w": 8, "padding_left": 1, "cell": [{ "text": "{position.number}" }] },
         {
-          "id": "description", "x": 8, "w": 80, "padding_left": 1, "padding_right": 2,
+          "id": "description", "x": 8, "w": 75, "padding_left": 1, "padding_right": 2,
           "cell": [
             { "text": "{position.description}" },
             { "text": "{position.service}", "style": "table_small", "gap_before": 0.4 },
@@ -108,10 +108,10 @@
           ]
         },
         {
-          "id": "quantity", "x": 88, "w": 16, "padding_right": 1, "align": "right",
+          "id": "quantity", "x": 83, "w": 16, "padding_right": 1, "align": "right",
           "cell": [{ "text": "{position.quantity}" }]
         },
-        { "id": "unit", "x": 104, "w": 13, "padding_left": 1, "cell": [{ "text": "{position.unit}" }] },
+        { "id": "unit", "x": 99, "w": 18, "padding_left": 1, "cell": [{ "text": "{position.unit}" }] },
         {
           "id": "unit_price", "x": 117, "w": 21, "padding_right": 1, "align": "right",
           "cell": [{ "text": "{position.unit_price}" }]
