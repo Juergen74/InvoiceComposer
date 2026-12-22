@@ -39,8 +39,21 @@ pub const DEMOS: [(&str, &str); 8] = [
     ("long-texts", include_str!("../../../demo/long-texts.json")),
 ];
 
-/// A demo document by name.
+/// The demo that has a side image.
+const WITH_SIDE_IMAGE: &str = "single-position";
+
+/// A demo document by name. All of them show the sample side image, so that
+/// its place in the theme is visible with each: only one of the files has
+/// it.
 pub fn demo(name: &str) -> Result<PrintDocument, StudioError> {
+    let mut document = parse_demo(name)?;
+    if document.images.side_image.is_none() {
+        document.images.side_image = parse_demo(WITH_SIDE_IMAGE)?.images.side_image;
+    }
+    Ok(document)
+}
+
+fn parse_demo(name: &str) -> Result<PrintDocument, StudioError> {
     let (_, json) = DEMOS
         .iter()
         .find(|(demo, _)| *demo == name)

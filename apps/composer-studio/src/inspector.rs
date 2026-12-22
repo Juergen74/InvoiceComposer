@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use composer_studio::columns;
 use composer_studio::project::snap;
 use composer_studio::{Block, Edit, Face, FontSource};
 use eframe::egui;
@@ -552,6 +553,7 @@ fn kind_fields(
             });
         }
         KindSpec::PositionsTable {
+            w: table_width,
             row_min_height,
             row_gap,
             row_gap_min,
@@ -580,6 +582,7 @@ fn kind_fields(
                     row(ui, "height on following pages", &mut following.h, " mm");
                 }
             });
+            column_widths(ui, columns, *table_width);
             let styles: Vec<String> = spec.text_styles.keys().cloned().collect();
             for (id, title, total) in [
                 ("subtotal", "Subtotal at the foot of a page", subtotal),
@@ -608,6 +611,35 @@ fn kind_fields(
                 row(ui, "padding left", &mut padding.left, " mm");
             });
         }
+    }
+}
+
+/// The width of every column of the table, from left to right.
+fn column_widths(ui: &mut egui::Ui, columns: &mut [TableColumnSpec], table_width: f64) {
+    ui.label(egui::RichText::new("Column widths").strong());
+    let mut order: Vec<usize> = (0..columns.len()).collect();
+    order.sort_by(|&a, &b| columns[a].x.total_cmp(&columns[b].x));
+    egui::Grid::new("column_widths")
+        .num_columns(2)
+        .show(ui, |ui| {
+            for index in order {
+                let mut width = columns[index].w;
+                ui.label(columns[index].id.replace('_', " "));
+                if number(ui, &mut width, " mm", 0.1).changed() {
+                    columns::set_width(columns, index, width, table_width);
+                }
+                ui.end_row();
+            }
+        });
+    if let Some(flexible) = columns::flexible_column(columns) {
+        ui.label(
+            egui::RichText::new(format!(
+                "`{}` gives or takes the space when another column changes.",
+                columns[flexible].id.replace('_', " ")
+            ))
+            .small()
+            .weak(),
+        );
     }
 }
 

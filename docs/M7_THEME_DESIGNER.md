@@ -19,13 +19,16 @@ a live preview:
   theme folder, save (atomic), save as, duplicate (new id), import a zip
   archive, export as a folder or a zip archive, export a sample PDF.
 - **Documents**: the eight demo invoices, or an invoice exported by
-  InvoiceTool as a print document (JSON).
+  InvoiceTool as a print document (JSON). The designer adds the sample side
+  image to the demos that have none.
 - **Preview**: every page, zoom 25–400 %, element bounds, click an element
   to select it (highlighted on the page), the selected element's whole
   extent highlighted, layout and render times shown.
 - **Editing**: position and size of every element (numeric fields, mm),
   its text style and alignment, kind-specific spacing (table row height and
   gaps incl. the flexible `row_gap_min`/`row_gap_max`, header height and gap,
+  column widths (the description gives or takes the space, the columns
+  between move along),
   the table frame on following pages, totals row spacing and padding, field
   and column gaps, line colour and width), text templates of text elements;
   text styles (font role, size, bold, colour, line height, first baseline;
@@ -251,7 +254,7 @@ cargo run --release -p composer-studio -- themes/layart \
 4. **Layout errors do not refuse an edit** (they depend on the document);
    theme errors do. Agreed?
 5. **Not editable yet**: adding or removing elements, text styles, label
-   keys or languages, table columns, footer column entries, date and
+   keys or languages, table columns (except their widths), footer column entries, date and
    amount formats; `pages` of an element. These remain hand edits of
    `theme.json` for now. Which of them matter for M7.1 besides drag handles?
 
